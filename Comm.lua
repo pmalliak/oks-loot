@@ -139,7 +139,7 @@ local function Payload(count)
         opts[#opts + 1] = table.concat({ o.id, o.label, o.max, o.plus and 1 or 0 }, "~")
     end
     local lines = { "U" .. (ns.db.updated or 0), ns.EncodePlus(),
-        ("O%d:%d:%s"):format(ns.db.optUpdated or 0, ns.db.officerRank or 1, table.concat(opts, ",")) }
+        ("O%d:%d:%s"):format(ns.db.optUpdated or 0, ns.db.officerRank or 0, table.concat(opts, ",")) }
     local h = ns.db.history
     for i = math.max(1, #h - count + 1), #h do lines[#lines + 1] = EncodeHistory(h[i]) end
     return table.concat(lines, "^")

@@ -448,9 +448,9 @@ local function RefreshOptions()
     if not op.secs:HasFocus() then op.secs:SetText(ns.db.rollSeconds) end
     if not op.de:HasFocus() then op.de:SetText(ns.db.disenchanter or "") end
     op.minimap:SetChecked(ns.db.minimap)
-    if not op.rank:HasFocus() then op.rank:SetText(ns.db.officerRank or 1) end
+    if not op.rank:HasFocus() then op.rank:SetText(ns.db.officerRank or 0) end
     local names = {}
-    for i = 0, ns.db.officerRank or 1 do names[#names + 1] = ns.RankName(i) end
+    for i = 0, ns.db.officerRank or 0 do names[#names + 1] = ns.RankName(i) end
     op.rankNames:SetText(table.concat(names, ", "))
 
     for i = 1, 8 do
@@ -493,6 +493,7 @@ RefreshMain = function()
     main.plusPane.readOnly:SetShown(not officer)
     for _, b in ipairs(main.histPane.editButtons) do b:SetShown(officer) end
     main.tabs.options.text:SetText(officer and "Options" or "Settings")
+    main.ver:SetText((officer and "Loot officer" or "Raider, read only") .. "  v" .. ns.version)
     if main.tab == "plus" then RefreshPlus()
     elseif main.tab == "history" then RefreshHistory()
     elseif main.tab == "cons" then if ns.RefreshCons then ns.RefreshCons() end
@@ -802,7 +803,7 @@ local function BuildOptionsPane(op)
     rankLabel:SetText("Guild ranks 0 to")
     op.rank = Edit(op, 26, function(text) return ns.SetOfficerRank(text) end, true)
     op.rank:SetPoint("LEFT", rankLabel, "RIGHT", 6, 0)
-    op.rank.restore = function() return ns.db.officerRank or 1 end
+    op.rank.restore = function() return ns.db.officerRank or 0 end
     op.rankNames = S.Text(op, "GameFontDisableSmall")
     op.rankNames:SetPoint("LEFT", op.rank, "RIGHT", 8, 0)
     op.rankNames:SetWidth(260)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- Only the Guild Master is a loot officer by default (was the top two ranks, which made members officers in some guilds). Set more ranks or names in Options.
+- The window shows "Loot officer" or "Raider, read only" next to the version. /okl who tells you your rank and why.
+
 ## 0.5.0
 
 - New Consumables tab for everyone: pick your role and the raid length, see the best consumable of each kind and the lower ranks, how many you need, have and must buy, and what it costs.

@@ -227,14 +227,14 @@ function ns.IsOfficer(name)
     if not name or IsSecret(name) then return false end
     if ns.ListHas(ns.db.officers, name) then return true end
     local r = ns.GuildRank(name)
-    return r ~= nil and r <= (ns.db.officerRank or 1)
+    return r ~= nil and r <= (ns.db.officerRank or 0)
 end
 
 -- Not in a guild = your own copy, full access. In a guild: rank or name decides.
 function ns.AmOfficer()
     if not (IsInGuild and IsInGuild()) then return true end
     local _, _, rankIndex = GetGuildInfo("player")
-    if rankIndex and rankIndex <= (ns.db.officerRank or 1) then return true end
+    if rankIndex and rankIndex <= (ns.db.officerRank or 0) then return true end
     return ns.ListHas(ns.db.officers, ns.MyName() or "")
 end
 
@@ -778,7 +778,9 @@ local function LoadDB()
     db.pos = db.pos or {}
     db.updated = db.updated or 0
     db.optUpdated = db.optUpdated or 0
-    if db.officerRank == nil then db.officerRank = 1 end
+    -- 0.5.1: only the Guild Master is an officer by default (rank 1 is often a big rank).
+    if db.officerRank == nil or not db.rankFix then db.officerRank = 0 end
+    db.rankFix = true
     if db.minimap == nil then db.minimap = true end
     if db.rollSeconds == nil then db.rollSeconds = 30 end
     if db.raidWarning == nil then db.raidWarning = true end
@@ -851,6 +853,12 @@ SlashCmdList.OKSLOOT = function(input)
         if ns.ToggleMain then ns.ToggleMain("cons") end
     elseif cmd == "buy" then
         if ns.Market and ns.Market.ToggleBuy then ns.Market.ToggleBuy() end
+    elseif cmd == "who" then
+        local guild, rankName, rankIndex = GetGuildInfo("player")
+        Print(("Guild: %s. Your rank: %s (number %s). Officers are ranks 0 to %d%s. You are %s."):format(
+            tostring(guild or "none"), tostring(rankName or "?"), tostring(rankIndex or "?"), ns.db.officerRank or 0,
+            #ns.db.officers > 0 and (" plus " .. table.concat(ns.db.officers, ", ")) or "",
+            ns.AmOfficer() and "a loot officer" or "a raider (read only)"))
     elseif cmd == "minimap" then
         if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
     elseif cmd == "test" then
@@ -862,6 +870,7 @@ SlashCmdList.OKSLOOT = function(input)
         Print("/okl test  show the raider roll popup")
         Print("/okl cons  consumables for your role and raid length")
         Print("/okl buy  your buy list")
+        Print("/okl who  your guild rank and whether you are a loot officer")
         Print("/okl minimap  show or hide the minimap button")
     end
 end
