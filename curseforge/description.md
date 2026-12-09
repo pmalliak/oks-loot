@@ -17,12 +17,14 @@ A loot addon from **One Knight Stands** for WoW Forever. You decide the roll opt
 - **Roll window** for the master looter: live rolls, passes, a tie warning with a Reroll button, and Award with master loot (or a reminder to trade).
 - **+1s tab**: every player's +1s per option. Click to add or remove, post them to raid chat, export, import or reset (for a new tier).
 - **History per raid night**: every award with time, item, player, option and roll. Browse raid by raid, post a raid's loot to chat, right click to undo a mistake.
-- **Loot officers**: add your officers and their copies of the +1s and history stay in sync through the guild channel. Data is only accepted from names on your own list.
+- **Loot officers by guild rank**: pick which guild ranks are loot officers (plus extra names). Officers keep +1s, history and loot options in sync through the guild channel.
+- **Raider view**: everyone else sees the +1s and loot history read only, with a small settings tab. They can't edit, award or reset anything.
+- **Minimap button** to open the window (drag to move, `/okl minimap` to hide).
 - **Flat, dark look** that fits EllesmereUI and similar UIs.
 
 ## Commands
 
-`/okl` window · `/okl options` loot options and settings · `/okl history` loot history · `/okl roll [item]` roll out an item · `/okl sync` ask the officers for data · `/okl test` show the roll popup
+`/okl` window · `/okl options` loot options and settings · `/okl history` loot history · `/okl roll [item]` roll out an item · `/okl sync` ask the officers for data · `/okl test` show the roll popup · `/okl minimap` show or hide the minimap button
 
 ## Notes
 

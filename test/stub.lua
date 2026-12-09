@@ -168,3 +168,15 @@ function CreateFrame(kind, name, parent, tmpl)
   return f
 end
 function StaticPopup_Show(n, a, b, data) local d = StaticPopupDialogs[n]; d.OnAccept(nil, data) end
+
+-- guild
+GUILD_RANK = 0
+GUILD_ROSTER = {}   -- { {name, rankIndex}, ... }
+function GetGuildInfo(unit) if not GUILD then return nil end return "One Knight Stands", "Rank", GUILD_RANK end
+function GetNumGuildMembers() return #GUILD_ROSTER end
+function GetGuildRosterInfo(i) local m = GUILD_ROSTER[i]; return m[1], "Rank", m[2] end
+function GuildControlGetRankName(i) return ({ "Guild Master", "Officer", "Raider", "Member" })[i] end
+C_GuildInfo = { GuildRoster = function() end }
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+Minimap = CreateFrame("Frame", "Minimap", UIParent)
+function GetCursorPosition() return 0, 0 end

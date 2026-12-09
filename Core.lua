@@ -43,6 +43,13 @@ local function DataEdited()
 end
 ns.DataEdited = DataEdited
 
+-- Loot options or officer ranks changed: shared with officers and raiders.
+local function OptionsEdited()
+    ns.db.optUpdated = (GetServerTime and GetServerTime()) or time()
+    DataEdited()
+end
+ns.OptionsEdited = OptionsEdited
+
 ---------------------------------------------------------------------------
 -- Names. Forever has no realms: a character is "First Last". UnitName gives
 -- the last name where the realm would be (or a server label). Chat, rolls and
@@ -181,6 +188,70 @@ function ns.OptionForRange(low, high)
     return nil
 end
 
+---------------------------------------------------------------------------
+-- Loot officers: guild ranks up to db.officerRank (0 = Guild Master), plus
+-- names added by hand. Officers edit and award; everyone else only reads.
+---------------------------------------------------------------------------
+local rankCache = {}
+function ns.ScanGuild()
+    wipe(rankCache)
+    if not (IsInGuild and IsInGuild()) or not GetNumGuildMembers then return end
+    for i = 1, GetNumGuildMembers() do
+        local name, _, rankIndex = GetGuildRosterInfo(i)
+        if name and not IsSecret(name) then
+            local key = ns.Key(name)
+            if key then rankCache[key] = rankIndex end
+        end
+    end
+end
+
+function ns.GuildRank(name)
+    local key = ns.Key(name)
+    if not key then return nil end
+    if rankCache[key] then return rankCache[key] end
+    -- First name only (rolls, chat): match when exactly one guild member has it.
+    if not key:find(" ", 1, true) then
+        local found
+        for k, r in pairs(rankCache) do
+            if k:match("^(%S+)") == key then
+                if found then return nil end
+                found = r
+            end
+        end
+        return found
+    end
+    return nil
+end
+
+function ns.IsOfficer(name)
+    if not name or IsSecret(name) then return false end
+    if ns.ListHas(ns.db.officers, name) then return true end
+    local r = ns.GuildRank(name)
+    return r ~= nil and r <= (ns.db.officerRank or 1)
+end
+
+-- Not in a guild = your own copy, full access. In a guild: rank or name decides.
+function ns.AmOfficer()
+    if not (IsInGuild and IsInGuild()) then return true end
+    local _, _, rankIndex = GetGuildInfo("player")
+    if rankIndex and rankIndex <= (ns.db.officerRank or 1) then return true end
+    return ns.ListHas(ns.db.officers, ns.MyName() or "")
+end
+
+function ns.RankName(i)
+    local n = GuildControlGetRankName and GuildControlGetRankName(i + 1)
+    if n and n ~= "" and not IsSecret(n) then return n end
+    return i == 0 and "Guild Master" or ("Rank " .. i)
+end
+
+function ns.SetOfficerRank(n)
+    n = tonumber(n)
+    if not n or n < 0 or n > 9 or n ~= math.floor(n) then return false, "Rank: 0 (Guild Master) to 9." end
+    ns.db.officerRank = n
+    OptionsEdited()
+    return true
+end
+
 function ns.AddOption()
     local opts = ns.db.options
     if #opts >= ns.MAX_OPTIONS then return nil, ("At most %d options."):format(ns.MAX_OPTIONS) end
@@ -191,7 +262,7 @@ function ns.AddOption()
     ns.db.nextId = (ns.db.nextId or 0) + 1
     local o = { id = "opt" .. ns.db.nextId, label = "Option " .. (#opts + 1), max = max, plus = false }
     opts[#opts + 1] = o
-    Changed()
+    OptionsEdited()
     return o
 end
 
@@ -201,7 +272,7 @@ function ns.RemoveOption(id)
     local _, i = ns.OptionById(id)
     if not i then return false, "No such option." end
     table.remove(opts, i)
-    Changed()
+    OptionsEdited()
     return true
 end
 
@@ -211,7 +282,7 @@ function ns.MoveOption(id, delta)
     local j = i and i + delta
     if not j or j < 1 or j > #opts then return false end
     opts[i], opts[j] = opts[j], opts[i]
-    Changed()
+    OptionsEdited()
     return true
 end
 
@@ -222,7 +293,7 @@ function ns.SetOptionLabel(id, label)
     if label == "" then return false, "The name can't be empty." end
     if #label > 16 then label = label:sub(1, 16) end
     o.label = label
-    Changed()
+    OptionsEdited()
     return true
 end
 
@@ -239,7 +310,7 @@ function ns.SetOptionMax(id, max)
         end
     end
     o.max = max
-    Changed()
+    OptionsEdited()
     return true
 end
 
@@ -247,7 +318,7 @@ function ns.SetOptionPlus(id, on)
     local o = ns.OptionById(id)
     if not o then return false end
     o.plus = on and true or false
-    Changed()
+    OptionsEdited()
     return true
 end
 
@@ -256,7 +327,7 @@ function ns.ResetOptions()
     for i, o in ipairs(ns.DEFAULT_OPTIONS) do
         ns.db.options[i] = { id = o.id, label = o.label, max = o.max, plus = o.plus }
     end
-    Changed()
+    OptionsEdited()
 end
 
 -- Label for an option id, also for options that were deleted later.
@@ -440,6 +511,10 @@ function ns.RemoveRoll(key)
 end
 
 function ns.StartRoll(link)
+    if not ns.AmOfficer() then
+        Print("Only loot officers can roll out items.")
+        return
+    end
     if ns.session then
         Print("Finish the current roll first (award it, No winner, or close the window).")
         return
@@ -702,6 +777,9 @@ local function LoadDB()
     db.trusted = db.trusted or {}
     db.pos = db.pos or {}
     db.updated = db.updated or 0
+    db.optUpdated = db.optUpdated or 0
+    if db.officerRank == nil then db.officerRank = 1 end
+    if db.minimap == nil then db.minimap = true end
     if db.rollSeconds == nil then db.rollSeconds = 30 end
     if db.raidWarning == nil then db.raidWarning = true end
     if db.altClick == nil then db.altClick = true end
@@ -716,10 +794,23 @@ ns.eventFrame = f
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("CHAT_MSG_SYSTEM")
 f:RegisterEvent("CHAT_MSG_ADDON")
+f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("GUILD_ROSTER_UPDATE")
+f:RegisterEvent("PLAYER_GUILD_UPDATE")
 f:SetScript("OnEvent", function(_, event, a1, ...)
     if event == "ADDON_LOADED" and a1 == ADDON then
         LoadDB()
         if ns.InitComm then ns.InitComm() end
+    elseif event == "PLAYER_LOGIN" then
+        if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
+        if ns.BuildMinimap then ns.BuildMinimap() end
+        -- Raiders ask the officers for the latest data once per login.
+        C_Timer.After(20, function()
+            if ns.RequestSync and IsInGuild and IsInGuild() then ns.RequestSync(true) end
+        end)
+    elseif (event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE") and ns.db then
+        ns.ScanGuild()
+        Changed()
     elseif event == "CHAT_MSG_SYSTEM" and ns.db then
         ns.OnSystemMessage(a1)
     elseif event == "CHAT_MSG_ADDON" and ns.db and ns.OnAddonMessage then
@@ -755,6 +846,8 @@ SlashCmdList.OKSLOOT = function(input)
         ns.StartRoll(rest)
     elseif cmd == "sync" then
         if ns.RequestSync then ns.RequestSync() end
+    elseif cmd == "minimap" then
+        if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
     elseif cmd == "test" then
         if ns.TestPopup then ns.TestPopup() end
     else
@@ -762,5 +855,6 @@ SlashCmdList.OKSLOOT = function(input)
         Print("/okl roll [item]  roll out an item (or Alt+click it)")
         Print("/okl sync  ask the officers for the latest +1s and history")
         Print("/okl test  show the raider roll popup")
+        Print("/okl minimap  show or hide the minimap button")
     end
 end

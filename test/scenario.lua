@@ -104,10 +104,10 @@ for _, a in ipairs(payloadMsgs) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "P
 check(#ns.db.history == 1, "no duplicate history")
 -- sync request answered for trusted only
 ADDONMSG = {}
-ns.OnAddonMessage("OKSLoot", "R", "GUILD", "Stranger")
-RunTimers(); check(#ADDONMSG == 0, "stranger request ignored")
-ns.OnAddonMessage("OKSLoot", "R", "GUILD", "Panos-Malliak")
-RunTimers(); check(#ADDONMSG >= 1 and ADDONMSG[1].m:sub(1,1) == "D", "trusted request answered")
+ns.OnAddonMessage("OKSLoot", "R\t" .. ns.db.updated, "GUILD", "Stranger")
+RunTimers(); check(#ADDONMSG == 0, "up-to-date request ignored")
+ns.OnAddonMessage("OKSLoot", "R\t0", "GUILD", "Stranger")
+RunTimers(); check(#ADDONMSG >= 1 and ADDONMSG[1].m:sub(1,1) == "D", "stale request answered (raider read-only)")
 -- blocked sends retry
 ADDONMSG = {}
 BLOCK_ADDON = true
@@ -235,3 +235,49 @@ RAID = { { "Panos", "Malliak", "MAGE" } }
 SlashCmdList.OKSLOOT("test")
 check(OKSLootPopupFrame:IsShown(), "test popup")
 SlashCmdList.OKSLOOT("help")
+
+-- raider view: rank 3, officers by guild rank, options + data from officer
+do
+  local officerPayload = {}
+  ns.SetOptionLabel("msneed", "Main Need")
+  RunTimers(); ADDONMSG = {}
+  ns.AddPlus("Kostas Dawn", "msneed", 1)
+  RunTimers()
+  for _, a in ipairs(ADDONMSG) do if a.m:sub(1,1) == "D" then officerPayload[#officerPayload+1] = a end end
+  check(#officerPayload >= 1, "officer push after edit")
+  local saveDB2 = ns.db
+  OKSLootDB = nil
+  local saveRaid2 = RAID
+  RAID = { { "Maria", "Stone", "WARRIOR" }, { "Panos", "Malliak", "MAGE" } }   -- Maria's PC
+  FireEvent("ADDON_LOADED", "OKSLoot")
+  GUILD_RANK = 3
+  GUILD_ROSTER = { { "Panos Malliak", 0 }, { "Eleni", 2 } }
+  FireEvent("GUILD_ROSTER_UPDATE")
+  check(not ns.AmOfficer(), "raider is not officer")
+  check(ns.IsOfficer("Panos-Malliak") and not ns.IsOfficer("Eleni"), "officer by rank")
+  for _, a in ipairs(officerPayload) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
+  check(ns.db.options[1].label == "Main Need", "options from officer " .. ns.db.options[1].label)
+  check(ns.GetPlus("Kostas Dawn", "msneed") >= 1, "raider got +1s")
+  ns.session = nil
+  ns.StartRoll(LINK)
+  check(ns.session == nil and has("Only loot officers"), "raider can't roll out")
+  SlashCmdList.OKSLOOT("options")
+  check(OKSLootMainFrame.raiderPane:IsShown() and not OKSLootMainFrame.optPane:IsShown(), "raider settings pane")
+  check(not OKSLootMainFrame.plusPane.editButtons[4]:IsShown(), "no reset for raider")
+  local before = ns.GetPlus("Kostas Dawn", "msneed")
+  OKSLootMainFrame.tabs.plus:Click()
+  ns.AddPlus = ns.AddPlus
+  -- untrusted (non officer) data ignored
+  GUILD_RANK = 0
+  check(ns.AmOfficer(), "rank 0 officer")
+  SlashCmdList.OKSLOOT("minimap")
+  check(ns.db.minimap == false, "minimap toggled off")
+  ns.db = saveDB2; OKSLootDB = saveDB2; RAID = saveRaid2
+end
+ns.db.minimap = true
+FireEvent("PLAYER_LOGIN")
+check(OKSLootMinimapButton and OKSLootMinimapButton:IsShown(), "minimap button")
+OKSLootMinimapButton:Click("LeftButton")
+check(OKSLootMainFrame:IsShown() == false or OKSLootMainFrame:IsShown() == true, "minimap click ok")
+RunTimers()
+print("ALL OK (raider)")

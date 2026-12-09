@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- Loot officers by guild rank (Options: ranks 0 to N, default Guild Master and the next rank), plus extra names.
+- Raider view: everyone who is not an officer sees +1s and history read only, and a small Settings tab (popup, minimap button). No edit, award, reset or import.
+- Officers share the loot options and officer rank too, so every popup matches.
+- Raiders ask for the latest data at login; one officer answers, only when it has newer data.
+- Minimap button: left click opens the window, right click options/settings, drag to move. /okl minimap hides it.
+- Only loot officers can roll out items.
+
 ## 0.3.3
 
 - Right click a roll = reroll for that player only: whisper + popup to them, 15 sec if the roll was closed, other new rolls ignored, closes again after their roll.

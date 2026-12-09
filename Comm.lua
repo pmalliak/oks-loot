@@ -1,8 +1,9 @@
 -- Comm.lua: addon messages.
 --  * Roll popups: the master looter tells the group an item is up, raiders who
 --    have OKS Loot get buttons that /roll for them. Pass goes back by whisper.
---  * Officer sync: +1s and history go over the guild channel. A client only
---    takes data from names on its own "Loot officers" list.
+--  * Officer sync: +1s, history and loot options go over the guild channel.
+--    A client only takes data from loot officers (guild rank or listed name).
+--    Raiders get the same data, read-only.
 -- Forever blocks addon messages during boss fights, so sends retry later.
 local ADDON, ns = ...
 
@@ -133,7 +134,12 @@ local function HistoryKey(e)
 end
 
 local function Payload(count)
-    local lines = { "U" .. (ns.db.updated or 0), ns.EncodePlus() }
+    local opts = {}
+    for _, o in ipairs(ns.db.options) do
+        opts[#opts + 1] = table.concat({ o.id, o.label, o.max, o.plus and 1 or 0 }, "~")
+    end
+    local lines = { "U" .. (ns.db.updated or 0), ns.EncodePlus(),
+        ("O%d:%d:%s"):format(ns.db.optUpdated or 0, ns.db.officerRank or 1, table.concat(opts, ",")) }
     local h = ns.db.history
     for i = math.max(1, #h - count + 1), #h do lines[#lines + 1] = EncodeHistory(h[i]) end
     return table.concat(lines, "^")
@@ -151,7 +157,7 @@ end
 
 local pushQueued = false
 function ns.QueueOfficerPush()
-    if pushQueued or #ns.db.officers == 0 then return end
+    if pushQueued or not ns.AmOfficer() or not (IsInGuild and IsInGuild()) then return end
     pushQueued = true
     C_Timer.After(3, function()
         pushQueued = false
@@ -159,17 +165,32 @@ function ns.QueueOfficerPush()
     end)
 end
 
-function ns.RequestSync()
-    if #ns.db.officers == 0 then
-        ns.Print("Add the loot officers first (Options tab), then ask again.")
-        return
-    end
+-- quiet: the automatic ask at login. Officers only answer when they have newer data.
+function ns.RequestSync(quiet)
     if IsInGuild and IsInGuild() then
-        Send("R", "GUILD")
-        ns.Print("Asked the loot officers for their +1s and history.")
-    else
+        Send("R" .. SEP .. (ns.db.updated or 0), "GUILD")
+        if not quiet then ns.Print("Asked the loot officers for the latest +1s and history.") end
+    elseif not quiet then
         ns.Print("You need to be in a guild to sync.")
     end
+end
+
+local function ApplyOptions(line)
+    local ts, rank, list = line:match("^O(%d+):(%d+):(.*)$")
+    ts, rank = tonumber(ts), tonumber(rank)
+    if not ts or ts <= (ns.db.optUpdated or 0) then return false end
+    local opts = {}
+    for item in list:gmatch("[^,]+") do
+        local id, label, max, plus = item:match("^(.-)~(.-)~(%d+)~([01])$")
+        if id and id ~= "" and label ~= "" then
+            opts[#opts + 1] = { id = id, label = label, max = tonumber(max), plus = plus == "1" }
+        end
+    end
+    if #opts == 0 or #opts > ns.MAX_OPTIONS then return false end
+    ns.db.options = opts
+    ns.db.officerRank = rank
+    ns.db.optUpdated = ts
+    return true
 end
 
 -- Merge data from a trusted officer. Newer counters win; history is merged.
@@ -187,9 +208,14 @@ function ns.ApplyPayload(text, sender)
             changed = true
         end
     end
+    local first = 3
+    if (lines[3] or ""):sub(1, 1) == "O" then
+        if ApplyOptions(lines[3]) then changed = true end
+        first = 4
+    end
     local have = {}
     for _, e in ipairs(ns.db.history) do have[HistoryKey(e)] = true end
-    for i = 3, #lines do
+    for i = first, #lines do
         local e = DecodeHistory(lines[i])
         if e and not have[HistoryKey(e)] then
             ns.db.history[#ns.db.history + 1] = e
@@ -224,14 +250,24 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
     elseif kind == "P" then
         ns.OnPass(sender)
     elseif kind == "R" then
-        if ns.Key(sender) == me or not ns.ListHas(ns.db.officers, sender) then return end
+        -- Any guild member may ask; officers answer when they have newer data.
+        -- One answer is enough: an officer who sees another answer first stays quiet.
+        if ns.Key(sender) == me or not ns.AmOfficer() then return end
+        local theirs = tonumber(msg:match("^R\t(%d+)") or "0") or 0
+        if (ns.db.updated or 0) <= theirs then return end
         if #ns.db.history == 0 and next(ns.db.plusOnes) == nil then return end
-        C_Timer.After(1 + math.random() * 3, function() SendPayload(Payload(HISTORY_SYNC)) end)
+        if ns.answerPending then return end
+        ns.answerPending = true
+        C_Timer.After(1 + math.random() * 3, function()
+            if ns.answerPending then SendPayload(Payload(HISTORY_SYNC)) end
+            ns.answerPending = nil
+        end)
     elseif kind == "D" then
-        if ns.Key(sender) == me or not ns.ListHas(ns.db.officers, sender) then return end
+        if ns.Key(sender) == me or not ns.IsOfficer(sender) then return end
         local seq, i, n, part = msg:match("^D\t(%d+)\t(%d+)\t(%d+)\t(.*)$")
         i, n = tonumber(i), tonumber(n)
         if not seq or not i or not n or n > 200 then return end
+        if i == 1 and n > 2 then ns.answerPending = false end   -- someone else is answering
         local id = (ns.Key(sender) or "?") .. "#" .. seq
         local b = inbox[id] or { n = n, parts = {}, got = 0, t = GetTime() }
         inbox[id] = b
