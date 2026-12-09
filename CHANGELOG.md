@@ -3,6 +3,7 @@
 ## 0.3.1
 
 - Roll popup and loot window follow the item's quality color (window edge, icon border, timer bar).
+- Item tooltip also shows when hovering the icon.
 
 ## 0.3.0
 

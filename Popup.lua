@@ -43,6 +43,11 @@ local function Build()
         end
     end)
     itemBtn:SetScript("OnLeave", GameTooltip_Hide)
+    -- Same tooltip when hovering the icon.
+    local iconBtn = CreateFrame("Button", nil, pop)
+    iconBtn:SetAllPoints(pop.icon)
+    iconBtn:SetScript("OnEnter", itemBtn:GetScript("OnEnter"))
+    iconBtn:SetScript("OnLeave", GameTooltip_Hide)
 
     pop.from = S.Text(pop, "GameFontDisableSmall")
     pop.from:SetPoint("TOPLEFT", pop.icon, "TOPRIGHT", 8, -18)

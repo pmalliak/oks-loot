@@ -204,6 +204,11 @@ local function BuildRoll()
         end
     end)
     itemBtn:SetScript("OnLeave", GameTooltip_Hide)
+    -- Same tooltip when hovering the icon.
+    local iconBtn = CreateFrame("Button", nil, roll)
+    iconBtn:SetAllPoints(roll.icon)
+    iconBtn:SetScript("OnEnter", itemBtn:GetScript("OnEnter"))
+    iconBtn:SetScript("OnLeave", GameTooltip_Hide)
 
     roll.timer = S.Text(roll, "GameFontHighlight", "RIGHT")
     roll.timer:SetPoint("TOPRIGHT", -12, -36)
