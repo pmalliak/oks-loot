@@ -445,6 +445,7 @@ local function RefreshOptions()
     op.add:SetEnabled(#opts < ns.MAX_OPTIONS)
     op.warn:SetChecked(ns.db.raidWarning)
     op.alt:SetChecked(ns.db.altClick)
+    op.key:SetText(ns.RollKeyText())
     op.popup:SetChecked(ns.db.popup)
     op.plusDefault:SetChecked(ns.db.addPlusOne)
     if not op.secs:HasFocus() then op.secs:SetText(ns.db.rollSeconds) end
@@ -475,6 +476,7 @@ local function RefreshRaider()
     if officer then
         rp.warn:SetChecked(ns.db.raidWarning)
         rp.alt:SetChecked(ns.db.altClick)
+        rp.key:SetText(ns.RollKeyText())
         rp.plusDefault:SetChecked(ns.db.addPlusOne)
         if not rp.secs:HasFocus() then rp.secs:SetText(ns.db.rollSeconds) end
         if not rp.de:HasFocus() then rp.de:SetText(ns.db.disenchanter or "") end
@@ -716,6 +718,10 @@ local function BuildHistoryPane(hp)
             if not self.e then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             if self.e.link and self.e.link:find("|Hitem:", 1, true) then GameTooltip:SetHyperlink(self.e.link) end
+            if self.e.id == "log" then
+                GameTooltip:SetText(self.e.link or "", 1, 1, 1, 1, true)       -- the whole line, it can be long
+                if (self.e.name or "") ~= "" then GameTooltip:AddLine(self.e.name, 0.9, 0.8, 0.5) end
+            end
             GameTooltip:AddLine(" ")
             local function names(list)
                 local out = {}
@@ -814,7 +820,10 @@ local function BuildOptionsPane(op)
     h2:SetPoint("TOPLEFT", 10, y)
     h2:SetText("Settings")
     op.warn = Toggle(op, "Announce roll-outs as raid warnings", 14, y - 20, function(_, on) ns.db.raidWarning = on end)
-    op.alt = Toggle(op, "Alt+click an item to roll it out", 14, y - 40, function(_, on) ns.db.altClick = on end)
+    op.alt = Toggle(op, "Key+click an item to roll it out", 14, y - 40, function(_, on) ns.db.altClick = on end)
+    op.key = S.Button(op, "Alt", 70, 18, function() ns.NextRollKey(); RefreshMain() end,
+        "The roll-out key, for the master looter only. Click to change it: Alt, Ctrl, Shift or two of them. Ctrl+click also opens the dressing room and Shift+click links the item, so Alt is the safest.")
+    op.key:SetPoint("TOPLEFT", 196, y - 40)
     op.popup = Toggle(op, "Show the roll popup when someone rolls out", 14, y - 60, function(_, on) ns.db.popup = on end)
     op.plusDefault = Toggle(op, "+1 switched on when awarding", 14, y - 80, function(_, on) ns.db.addPlusOne = on end)
     op.minimap = Toggle(op, "Minimap button", 14, y - 100, function(_, on) ns.SetMinimap(on) end)
@@ -860,22 +869,20 @@ local function BuildOptionsPane(op)
     local note = S.Text(op, "GameFontDisableSmall")
     note:SetPoint("TOPLEFT", 10, y - 16)
     note:SetWidth(500)
-    note:SetText("Officers and the raid's master looter see Options and can edit. Everyone else is read only. Extra officers by name:")
+    note:SetText("Guild Master, officers and the names below see Options. Only the Guild Master and guild officers change this list. Extra loot officers by name:")
     op.offName = Edit(op, 150, function() return true end)
     op.offName:SetPoint("TOPLEFT", 14, y - 34)
     local add = S.Button(op, "Add", 44, 20, function()
-        local name = op.offName:GetText() or ""
-        if not ns.ListAdd(ns.db.officers, name) then
-            ns.Print("Type a name (First Last), or that name is already on the list.")
-        else
-            op.offName:SetText("")
-            ns.Changed()
-        end
+        local ok, err = ns.AddOfficer(op.offName:GetText() or "")
+        if not ok then ns.Print(err) else op.offName:SetText("") end
     end)
     add:SetPoint("LEFT", op.offName, "RIGHT", 6, 0)
     local target = S.Button(op, "Add target", 70, 20, function()
         local name = UnitIsPlayer("target") and ns.FullName("target")
-        if name and ns.ListAdd(ns.db.officers, name) then ns.Changed() end
+        if name then
+            local ok, err = ns.AddOfficer(name)
+            if not ok then ns.Print(err) end
+        end
     end, "Add the player you have targeted.")
     target:SetPoint("LEFT", add, "RIGHT", 6, 0)
     local ask = S.Button(op, "Ask for data", 84, 20, function() ns.RequestSync() end,
@@ -891,7 +898,10 @@ local function BuildOptionsPane(op)
         r:SetPoint("TOPLEFT", 14 + ((i - 1) % 3) * 160, y - 60 - math.floor((i - 1) / 3) * (ROW_H + 2))
         S.Flat(r)
         r.name = S.Text(r); r.name:SetPoint("LEFT", 4, 0); r.name:SetWidth(126)
-        r.del = S.IconButton(r, "x", function() ns.ListRemove(ns.db.officers, r.who); ns.Changed() end)
+        r.del = S.IconButton(r, "x", function()
+            local ok, err = ns.RemoveOfficer(r.who)
+            if not ok then ns.Print(err) end
+        end)
         r.del:SetPoint("RIGHT", -2, 0)
         r:Hide()
         op.offRows[i] = r
@@ -950,7 +960,10 @@ local function BuildMain()
     rp.ml = ml
     local h3 = S.Text(ml, "GameFontNormal"); h3:SetPoint("TOPLEFT", 10, 0); h3:SetText("When you run the loot")
     rp.warn = Toggle(ml, "Announce roll-outs as raid warnings", 14, -20, function(_, on) ns.db.raidWarning = on end)
-    rp.alt = Toggle(ml, "Alt+click an item to roll it out", 14, -40, function(_, on) ns.db.altClick = on end)
+    rp.alt = Toggle(ml, "Key+click an item to roll it out", 14, -40, function(_, on) ns.db.altClick = on end)
+    rp.key = S.Button(ml, "Alt", 70, 18, function() ns.NextRollKey(); RefreshMain() end,
+        "The roll-out key, for the master looter only. Click to change it: Alt, Ctrl, Shift or two of them. Ctrl+click also opens the dressing room and Shift+click links the item, so Alt is the safest.")
+    rp.key:SetPoint("TOPLEFT", 196, -40)
     rp.plusDefault = Toggle(ml, "+1 switched on when awarding", 14, -60, function(_, on) ns.db.addPlusOne = on end)
     local sl = S.Text(ml, "GameFontHighlightSmall"); sl:SetPoint("TOPLEFT", 280, -20); sl:SetText("Roll time (sec)")
     rp.secs = Edit(ml, 40, function(text)

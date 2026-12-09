@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.5
+
+- History lines for changes are specific: which loot option was added,
+  removed, renamed, moved or got another roll or +1 pool, the old and new
+  officer rank, and who was made or removed as loot officer.
+- Roll-out key: choose the key that rolls an item out with a click (Alt,
+  Ctrl, Shift, or two of them) with the button next to the switch. The click
+  only works for the group's master looter (with no master looter set,
+  officers can still use it). `/okl roll` still works for officers.
+- Loot officer names: only the Guild Master and the guild officers can add or
+  remove them, or change the officer rank. A loot officer added by name
+  cannot add others. The names now sync to everyone.
+- A master looter who is not Guild Master, officer or a named loot officer
+  has no Options tab.
+
 ## 0.9.4
 
 - The window keeps one width on every tab (the wider Consumables width), so
