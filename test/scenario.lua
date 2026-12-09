@@ -42,6 +42,8 @@ check(ROLLS_DONE[1] == "1-98" and not OKSLootPopupFrame:IsShown(), "popup rolls 
 ns.OnAddonMessage("OKSLoot", start.m, "RAID", "Maria-Stone")
 OKSLootPopupFrame.buttons[5]:Click(); RunTimers()
 check(lastAddon().m == "P" and lastAddon().ch == "WHISPER" and lastAddon().target == "Maria-Stone", "pass whisper")
+check(OKSLootPopupFrame:IsShown() and OKSLootPopupFrame.live, "popup stays open for the rolls list")
+ns.HidePopup()
 -- popup off setting
 ns.db.popup = false
 ns.OnAddonMessage("OKSLoot", start.m, "RAID", "Panos-Malliak")
@@ -818,3 +820,71 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (item hint)")
+
+-- everyone's rolls in the roll popup
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  ns.session = nil
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" }, { "Kostas", "Dawn", "MAGE" } }; LOOTMETHOD = { "group" }
+  local pop = OKSLootPopupFrame
+  local function tick(n) for _ = 1, n or 30 do NOW = NOW + 0.1; pop:GetScript("OnUpdate")(pop, 0.1) end end
+  local opts = "MS Need~100,OS Need~98"
+  ns.OnAddonMessage("OKSLoot", "S\t30\t" .. opts .. "\t7910", "PARTY", "Maria-Stone")
+  check(pop:IsShown() and pop.live, "popup is live")
+  pop.buttons[1]:GetScript("OnClick")()
+  check(pop:IsShown() and pop.status:IsShown(), "popup stays open after my roll")
+  ns.OnAddonMessage("OKSLoot", "G\tKostas Dawn~1~40~1\tMaria Stone~2~99~-", "PARTY", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "G\t" .. ns.MyName() .. "~1~12~0", "PARTY", "Maria-Stone")
+  tick()
+  local d = pop.data
+  local mine = d[ns.Key(ns.MyName())]
+  check(mine and mine.rank == 1 and d["kostas dawn"].rank == 2 and d["maria stone"].rank == 3, "sorted: option, +1s, roll")
+  check(mine.shown == 12 and pop.h > 96 and mine.row:GetAlpha() == 1, "rows animated in")
+  -- a stranger cannot feed it
+  ns.OnAddonMessage("OKSLoot", "G\tKostas Dawn~1~100~0", "PARTY", "Kostas-Dawn")
+  check(d["kostas dawn"].roll == 40, "only the one who rolled out feeds the list")
+  -- pass and removed roll
+  ns.OnAddonMessage("OKSLoot", "G\tKostas Dawn~x\tKostas Dawn~0~0~-", "PARTY", "Maria-Stone")
+  check(pop.data["kostas dawn"] == nil and pop.passed["kostas dawn"] and pop.passedText:IsShown(), "removed roll, then pass")
+  -- time runs out: stays open
+  tick(320)
+  check(pop:IsShown(), "stays open after the timer")
+  ns.OnAddonMessage("OKSLoot", "W\t" .. ns.MyName() .. "\t1", "PARTY", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "E", "PARTY", "Maria-Stone")
+  check(pop:IsShown() and pop.winner == ns.Key(ns.MyName()) and pop.data[pop.winner].won, "winner shown")
+  tick(30)
+  check(pop:IsShown(), "result stays a few seconds")
+  tick(50)
+  check(not pop:IsShown() and not pop.live, "then it fades out")
+  -- cancelled roll: hides at once
+  ns.OnAddonMessage("OKSLoot", "S\t30\t" .. opts .. "\t7910", "PARTY", "Maria-Stone")
+  check(next(pop.data) == nil, "new roll starts empty")
+  ns.OnAddonMessage("OKSLoot", "E", "PARTY", "Maria-Stone")
+  check(not pop:IsShown(), "cancel hides")
+  -- switched off: old behaviour
+  ns.db.board = false
+  ns.OnAddonMessage("OKSLoot", "S\t30\t" .. opts .. "\t7910", "PARTY", "Maria-Stone")
+  pop.buttons[1]:GetScript("OnClick")()
+  check(not pop:IsShown(), "off: popup closes on my roll")
+  ns.db.board = true
+  -- the sender side
+  ADDONMSG = {}
+  ns.session = { link = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r", itemID = 19019, ends = NOW + 30, open = true, rolls = {}, ignored = 0, passed = {} }
+  ns.OnSystemMessage("Kostas Dawn rolls 55 (1-100)")
+  ns.OnPass("Maria-Stone")
+  check(ns.session.rolls["kostas dawn"], "roll recorded")
+  RunTimers()
+  local g
+  for _, a in ipairs(ADDONMSG) do if a.m:sub(1, 2) == "G\t" then g = a.m end end
+  check(g and g:find("Kostas Dawn~1~55~", 1, true) and g:find("Maria Stone~0~0~-", 1, true), "rolls go out together: " .. tostring(g))
+  ADDONMSG = {}
+  ns.Award("Kostas Dawn", ns.db.options[1].id, false, 55)
+  RunTimers()
+  local w, e
+  for i, a in ipairs(ADDONMSG) do if a.m == "W\tKostas Dawn\t1" then w = i elseif a.m == "E" then e = i end end
+  check(w and e and w < e, "winner goes out before the end")
+  if ns.HidePopup then ns.HidePopup() end
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (rolls in popup)")

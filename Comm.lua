@@ -115,6 +115,47 @@ function ns.SendTable()
     end
 end
 
+-- Rolls for everyone's popup. They go out together, at most about once a second.
+local boardQ, boardTimer = {}, false
+local function FlushBoard()
+    boardTimer = false
+    local q = boardQ
+    boardQ = {}
+    local ch = GroupChannel()
+    if not ch or #q == 0 then return end
+    local msg = "G"
+    for _, e in ipairs(q) do
+        if #msg + 1 + #e > 240 then Send(msg, ch); msg = "G" end
+        msg = msg .. SEP .. e
+    end
+    Send(msg, ch)
+end
+
+local function QueueBoard(e)
+    boardQ[#boardQ + 1] = e
+    if not boardTimer then
+        boardTimer = true
+        C_Timer.After(0.8, FlushBoard)
+    end
+end
+
+-- idx: the option's place in the list, 0 = pass. plus: +1s in that option's pool, nil = no pool.
+function ns.BoardRoll(name, idx, roll, plus)
+    name = (ns.Clean(name):gsub("[~\t]", " "))
+    QueueBoard(table.concat({ name, idx or 0, roll or 0, plus or "-" }, "~"))
+end
+
+function ns.BoardRemove(name)
+    QueueBoard((ns.Clean(name):gsub("[~\t]", " ")) .. "~x")
+end
+
+-- what: the option's place in the list, "de" or 0 (everyone passed). Goes out before the end.
+function ns.BoardWinner(name, what)
+    FlushBoard()
+    local ch = GroupChannel()
+    if ch then Send(table.concat({ "W", (ns.Clean(name or ""):gsub("\t", " ")), tostring(what or 0) }, SEP), ch) end
+end
+
 function ns.SendEnd()
     local ch = GroupChannel()
     if ch then Send("E", ch) elseif ns.HidePopup then ns.HidePopup() end
@@ -353,7 +394,9 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         if not ns.db.popup and ns.CanOptions() then return end     -- only the GM and officers may turn it off
         local list = {}
         for label, max in opts:gmatch("([^,~]+)~(%d+)") do list[#list + 1] = { label = label, max = tonumber(max) } end
-        if #list > 0 and ns.ShowPopup then ns.ShowPopup(sender, ns.ItemLink(tonumber(itemID)), tonumber(secs), list) end
+        if #list > 0 and ns.ShowPopup then
+            ns.ShowPopup(sender, ns.ItemLink(tonumber(itemID)), tonumber(secs), list, channel == "WHISPER")
+        end
     elseif kind == "I" then
         -- The item's real name and colour, from whoever rolled it out.
         local id, hex, name = msg:match("^I\t(%d+)\t(%x%x%x%x%x%x)\t(.+)$")
@@ -377,8 +420,23 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
             ns.pendingTable = id        -- a table we have not heard of yet: ask for the data
             ns.RequestSync(true)
         end
+    elseif kind == "G" then
+        -- Rolls, passes and removed rolls, for the list in the popup.
+        if not ns.PopupRoll or not ns.popupFrom or ns.Key(ns.popupFrom) ~= ns.Key(sender) or not MayRollOut(sender) then return end
+        for e in msg:sub(3):gmatch("[^\t]+") do
+            local name, a, roll, plus = e:match("^([^~]+)~([^~]+)~?([^~]*)~?([^~]*)$")
+            if name and a == "x" then
+                ns.PopupRoll(name)
+            elseif name and tonumber(a) then
+                ns.PopupRoll(name, tonumber(a), tonumber(roll) or 0, tonumber(plus))
+            end
+        end
+    elseif kind == "W" then
+        local name, what = msg:match("^W\t([^\t]*)\t(.+)$")
+        if not name or not ns.PopupWinner or not ns.popupFrom or ns.Key(ns.popupFrom) ~= ns.Key(sender) or not MayRollOut(sender) then return end
+        ns.PopupWinner(name, tonumber(what) or what)
     elseif kind == "E" then
-        if ns.HidePopup and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) then ns.HidePopup() end
+        if ns.PopupEnd and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) then ns.PopupEnd() end
     elseif kind == "P" then
         ns.OnPass(sender)
     elseif kind == "V" then

@@ -74,12 +74,31 @@ local function Build()
     bg:SetColorTexture(0.16, 0.165, 0.18, 1)
 
     pop.buttons = {}
-    pop:SetScript("OnUpdate", function(self)
-        if not self.ends then return end
-        local left = self.ends - GetTime()
-        if left <= 0 then self:Hide(); return end
-        self.bar:SetValue(left / self.total)
+
+    -- After your choice (or when time is up) this line takes the place of the buttons.
+    pop.status = S.Text(pop, "GameFontHighlight", "CENTER")
+    pop.status:SetPoint("TOP", 0, -68)
+    pop.status:Hide()
+
+    pop.close = CreateFrame("Button", nil, pop)
+    pop.close:SetSize(16, 16)
+    pop.close:SetPoint("TOPRIGHT", -4, -4)
+    pop.close.text = S.Text(pop.close, "GameFontDisable", "CENTER")
+    pop.close.text:SetPoint("CENTER")
+    pop.close.text:SetText("x")
+    pop.close:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+    pop.close:SetScript("OnLeave", function(self) self.text:SetTextColor(0.5, 0.5, 0.5) end)
+    pop.close:SetScript("OnClick", function() pop:Hide() end)
+
+    pop.passedText = S.Text(pop, "GameFontDisableSmall")
+    pop.passedText:SetPoint("BOTTOMLEFT", 10, 7)
+    pop.passedText:Hide()
+
+    pop.rows, pop.free, pop.data, pop.passed = {}, {}, {}, {}
+    pop:SetScript("OnHide", function(self)
+        self.live, self.ends, self.fadeAt, self.deadline, self.demo = nil, nil, nil, nil, nil
     end)
+    pop:SetScript("OnUpdate", function(self, elapsed) ns.PopupTick(self, elapsed or 0.016) end)
 end
 
 -- Same colours as the roll window: first option green, second gold, third blue...
@@ -108,6 +127,235 @@ local function Button(i)
     return b
 end
 
+---------------------------------------------------------------------------
+-- Everyone's rolls, in the same window. The master looter sends each roll with
+-- the player's +1s in that option; rows slide in and reorder as they arrive.
+---------------------------------------------------------------------------
+local BASE_H, LIST_TOP, ROW_H, ROW_GAP = 96, 94, 22, 2
+local GOLD = { 1, 0.82, 0.2 }
+
+local function NewRow()
+    local r = table.remove(pop.free)
+    if r then return r end
+    r = CreateFrame("Frame", nil, pop)
+    r:SetHeight(ROW_H)
+    r.bg = r:CreateTexture(nil, "BACKGROUND")
+    r.bg:SetAllPoints()
+    r.glow = r:CreateTexture(nil, "BORDER")
+    r.glow:SetAllPoints()
+    r.glow:SetColorTexture(1, 1, 1, 1)
+    r.glow:SetBlendMode("ADD")
+    r.strip = r:CreateTexture(nil, "ARTWORK")
+    r.strip:SetPoint("TOPLEFT")
+    r.strip:SetPoint("BOTTOMLEFT")
+    r.strip:SetWidth(3)
+    r.rank = S.Text(r, "GameFontDisableSmall", "CENTER")
+    r.rank:SetPoint("LEFT", 6, 0)
+    r.rank:SetWidth(14)
+    r.roll = S.Text(r, "GameFontNormalLarge", "RIGHT")
+    r.roll:SetPoint("RIGHT", -8, 0)
+    r.roll:SetWidth(34)
+    r.plus = S.Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.plus:SetPoint("RIGHT", r.roll, "LEFT", -4, 0)
+    r.plus:SetWidth(26)
+    r.opt = S.Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.opt:SetPoint("RIGHT", r.plus, "LEFT", -8, 0)
+    r.pill = r:CreateTexture(nil, "ARTWORK")
+    r.pill:SetPoint("TOPLEFT", r.opt, "TOPLEFT", -5, 3)
+    r.pill:SetPoint("BOTTOMRIGHT", r.opt, "BOTTOMRIGHT", 5, -3)
+    r.name = S.Text(r, "GameFontHighlight")
+    r.name:SetPoint("LEFT", 24, 0)
+    r.name:SetPoint("RIGHT", r.opt, "LEFT", -10, 0)
+    pop.rows[#pop.rows + 1] = r
+    return r
+end
+
+local function ClearBoard()
+    for _, d in pairs(pop.data) do
+        d.row:Hide()
+        pop.free[#pop.free + 1] = d.row
+    end
+    pop.data, pop.passed, pop.count = {}, {}, 0
+    pop.winner, pop.result = nil, nil
+    pop.passedText:Hide()
+end
+
+-- Same order as the master looter's list: option, fewer +1s, higher roll.
+local function SortBoard()
+    local list = {}
+    for _, d in pairs(pop.data) do list[#list + 1] = d end
+    table.sort(list, function(a, b)
+        if a.idx ~= b.idx then return a.idx < b.idx end
+        if a.plus ~= b.plus then return a.plus < b.plus end
+        if a.roll ~= b.roll then return a.roll > b.roll end
+        return a.name < b.name
+    end)
+    for i, d in ipairs(list) do
+        d.rank = i
+        d.ty = (i - 1) * (ROW_H + ROW_GAP)
+        if not d.y then d.y = d.ty end
+        d.row.rank:SetText(i)
+    end
+    pop.count = #list
+    local names = {}
+    for key, name in pairs(pop.passed) do
+        if not pop.data[key] then names[#names + 1] = name:match("^(%S+)") or name end
+    end
+    table.sort(names)
+    if #names > 0 then
+        pop.passedText:SetWidth((pop.w or 300) - 20)
+        pop.passedText:SetText("Passed: " .. table.concat(names, ", "))
+        pop.passedText:Show()
+    else
+        pop.passedText:Hide()
+    end
+    pop.targetH = BASE_H + (#list > 0 and (#list * (ROW_H + ROW_GAP) + 4) or 0) + (#names > 0 and 16 or 0)
+end
+
+local function Status(text)
+    for _, b in ipairs(pop.buttons) do b:Hide() end
+    pop.status:SetText(text)
+    pop.status:Show()
+end
+
+-- One roll (idx = place of the option in the list), a pass (idx 0) or a removed roll (idx nil).
+function ns.PopupRoll(name, idx, roll, plus)
+    if not pop or not pop.live then return end
+    local key = ns.Key(name)
+    if not key then return end
+    local old = pop.data[key]
+    if old and (not idx or idx == 0 or old.idx ~= idx or old.roll ~= roll) then
+        old.row:Hide()
+        pop.free[#pop.free + 1] = old.row
+        pop.data[key] = nil
+        old = nil
+    end
+    if idx == 0 then
+        pop.passed[key] = name
+    elseif idx and old then
+        old.plus = plus or 0
+    elseif idx then
+        pop.passed[key] = nil
+        local row = NewRow()
+        local c = COLORS[idx] or COLORS[#COLORS]
+        local m = ns.FindMember(name)
+        local cc = m and m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
+        local mine = key == ns.Key(ns.MyName())
+        local k = mine and 1.7 or 1
+        row.bg:SetColorTexture(S.PANEL[1] * k, S.PANEL[2] * k, S.PANEL[3] * k, 0.95)
+        row.strip:SetColorTexture(c[1], c[2], c[3], 1)
+        row.pill:SetColorTexture(c[1] * 0.28, c[2] * 0.28, c[3] * 0.28, 1)
+        row.opt:SetText(pop.options and pop.options[idx] and pop.options[idx].label or ("Option " .. idx))
+        row.opt:SetTextColor(c[1], c[2], c[3])
+        row.name:SetText(name)
+        if cc then row.name:SetTextColor(cc.r, cc.g, cc.b) else row.name:SetTextColor(1, 1, 1) end
+        row.plus:SetText(plus and ("+" .. plus) or "")
+        if plus and plus > 0 then row.plus:SetTextColor(1, 0.55, 0.3) else row.plus:SetTextColor(0.5, 0.5, 0.5) end
+        row.roll:SetText("0")
+        row.glow:SetAlpha(0)
+        row:SetAlpha(0)
+        row:SetWidth((pop.w or 300) - 16)
+        row:Show()
+        pop.data[key] = { key = key, name = name, idx = idx, roll = roll or 0, plus = plus or 0, hasPlus = plus ~= nil,
+            row = row, color = c, born = GetTime(), dim = 1, shown = -1 }
+    end
+    SortBoard()
+end
+
+-- what: the option's place in the list, "de" (disenchant) or 0 (everyone passed).
+function ns.PopupWinner(name, what)
+    if not pop or not pop.live then return end
+    pop.ends = nil
+    pop.bar:SetValue(0)
+    local short = name and name ~= "" and name or nil
+    if what == "de" then
+        pop.result = true
+        Status("Nobody wanted it" .. (short and (". Disenchant: " .. short) or ""))
+    elseif not short or what == 0 then
+        pop.result = true
+        Status("Everyone passed")
+    else
+        local key = ns.Key(short)
+        pop.winner = key
+        local d = pop.data[key]
+        if d then d.won, d.wonAt = true, GetTime() end
+        local label = pop.options and pop.options[what] and pop.options[what].label
+        Status(("|cffffd100Winner:|r %s%s"):format(short, label and (" (" .. label .. ")") or ""))
+        if key == ns.Key(ns.MyName()) and PlaySound and SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST then
+            pcall(PlaySound, SOUNDKIT.UI_EPICLOOT_TOAST)
+        end
+    end
+    pop.deadline = GetTime() + 60
+end
+
+-- The roll is over: show the result a little longer, then fade out.
+function ns.PopupEnd()
+    if not pop or not pop:IsShown() then return end
+    if pop.live and (pop.winner or pop.result) then
+        pop.fadeAt = GetTime() + 6
+    else
+        pop:Hide()
+    end
+end
+
+function ns.PopupTick(self, elapsed)
+    local now = GetTime()
+    if self.ends then
+        local left = self.ends - now
+        if left <= 0 then
+            self.ends = nil
+            if not self.live then self:Hide(); return end
+            self.bar:SetValue(0)
+            if not self.chosen then Status("Time is up") end
+            self.deadline = now + 180       -- never stays for ever if the end gets lost
+        else
+            self.bar:SetValue(left / self.total)
+        end
+    end
+    if not self.live then return end
+    local k = math.min(1, elapsed * 10)
+    for _, d in pairs(self.data) do
+        local row = d.row
+        d.y = d.y + (d.ty - d.y) * k
+        if math.abs(d.ty - d.y) < 0.3 then d.y = d.ty end
+        local age = now - d.born
+        local a = math.min(1, age / 0.3)
+        local dim = (self.winner and not d.won) and 0.35 or 1
+        d.dim = d.dim + (dim - d.dim) * k
+        row:SetAlpha(a * d.dim)
+        row:SetPoint("TOPLEFT", 8 + (1 - a) * (1 - a) * 50, -(LIST_TOP + d.y))
+        -- the number counts up
+        local n = math.floor(d.roll * math.min(1, age / 0.6) + 0.5)
+        if n ~= d.shown then d.shown = n; row.roll:SetText(n) end
+        if d.won then
+            local flash = math.max(0, 1 - (now - d.wonAt) / 0.7)
+            row.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+            row.glow:SetAlpha(0.16 + 0.06 * math.sin(now * 5) + flash * 0.5)
+            row.roll:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        elseif d.rank == 1 and not self.winner then
+            row.glow:SetVertexColor(d.color[1], d.color[2], d.color[3])
+            row.glow:SetAlpha(0.08 + 0.05 * math.sin(now * 3))
+            row.roll:SetTextColor(1, 1, 1)
+        else
+            row.glow:SetAlpha(0)
+            row.roll:SetTextColor(0.75, 0.75, 0.75)
+        end
+    end
+    if self.targetH then
+        self.h = (self.h or BASE_H) + (self.targetH - (self.h or BASE_H)) * k
+        if math.abs(self.targetH - self.h) < 0.5 then self.h = self.targetH end
+        self:SetHeight(self.h)
+    end
+    if self.fadeAt and now >= self.fadeAt then
+        local f = 1 - (now - self.fadeAt) / 0.6
+        if f <= 0 then self:SetAlpha(1); self:Hide(); return end
+        self:SetAlpha(f)
+    elseif self.deadline and now > self.deadline then
+        self:Hide()
+    end
+end
+
+
 local function ShowItem(l)
     local itemID = pop.itemID
     pop.link = l
@@ -135,8 +383,22 @@ function ns.PopupItem(itemID, link)
 end
 
 -- from: who rolled it out; options: { { label, max }, ... } in priority order.
-function ns.ShowPopup(from, link, secs, options)
+-- keep: a reroll for me only, the rolls already shown stay.
+function ns.ShowPopup(from, link, secs, options, keep)
     if not pop then Build() end
+    local me = ns.Key(ns.MyName())
+    -- Everyone's rolls show here too; the one who rolled out has the roll window for that.
+    local board = ns.db.board and (ns.popupDemo or ns.Key(from) ~= me) and true or false
+    if not (keep and pop:IsShown() and pop.live and board) then
+        ClearBoard()
+        pop.h, pop.targetH = BASE_H, BASE_H
+        pop:SetHeight(BASE_H)
+    end
+    pop.live, pop.demo, pop.options, pop.chosen = board, ns.popupDemo, options, nil
+    pop.fadeAt, pop.deadline = nil, nil
+    pop:SetAlpha(1)
+    pop.status:Hide()
+    pop.close:SetShown(board)
     pop.link, pop.ends, pop.total = link, GetTime() + (secs or 30), secs or 30
     ns.popupFrom = from
     local itemID = tonumber(link:match("|Hitem:(%d+)") or "")
@@ -151,6 +413,7 @@ function ns.ShowPopup(from, link, secs, options)
     local count = #options + 1
     local width = math.max(300, count * 74 + 14)
     pop:SetWidth(width)
+    pop.w = width
     local bw = math.floor((width - 20 - (count - 1) * 4) / count)
     for i = 1, math.max(count, #pop.buttons) do
         local b = Button(i)
@@ -158,20 +421,20 @@ function ns.ShowPopup(from, link, secs, options)
             local o = options[i]
             b:SetSize(bw, 22)
             b:ClearAllPoints()
-            b:SetPoint("BOTTOMLEFT", 10 + (i - 1) * (bw + 4), 10)
+            b:SetPoint("TOPLEFT", 10 + (i - 1) * (bw + 4), -64)
             b.tint = o and (COLORS[i] or COLORS[#COLORS]) or PASS_COLOR
             Paint(b, false)
             if o then
                 b:SetText(o.label)
                 b:SetScript("OnClick", function()
-                    RandomRoll(1, o.max)
-                    pop:Hide()
+                    if pop.demo then ns.PopupRoll(ns.MyName(), i, math.random(1, o.max), 0) else RandomRoll(1, o.max) end
+                    if pop.live then pop.chosen = true; Status("You rolled " .. o.label) else pop:Hide() end
                 end)
             else
                 b:SetText("Pass")
                 b:SetScript("OnClick", function()
-                    ns.SendPass(from)
-                    pop:Hide()
+                    if pop.demo then ns.PopupRoll(ns.MyName(), 0) else ns.SendPass(from) end
+                    if pop.live then pop.chosen = true; Status("You passed") else pop:Hide() end
                 end)
             end
             b:Show()
@@ -186,7 +449,32 @@ function ns.HidePopup()
     if pop then pop:Hide() end
 end
 
+-- A demo: the popup with made-up rolls coming in, then a winner.
 function ns.TestPopup()
     local link = "|cffff8000|Hitem:19019::::::::60:::::|h[Thunderfury, Blessed Blade of the Windseeker]|h|r"
-    ns.ShowPopup(ns.MyName() or "You", link, 30, ns.db.options)
+    ns.popupDemo = true
+    ns.ShowPopup(ns.MyName() or "You", link, 12, ns.db.options)
+    ns.popupDemo = nil
+    if not pop.live then return end
+    local run = {}
+    pop.run = run
+    local n = math.min(#ns.db.options, 3)
+    local fake = {
+        { 1.0, "Maria Stone", math.min(2, n), 41, 0 }, { 2.2, "Kostas Dawn", 1, 67, 1 },
+        { 3.4, "Eleni Frost", n, 88, 0 }, { 4.6, "Nikos Vale", 1, 23, 0 }, { 5.4, "Petros Ash", 0 },
+        { 6.6, "Anna Reed", 1, 95, 2 },
+    }
+    for _, f in ipairs(fake) do
+        C_Timer.After(f[1], function()
+            if pop.run == run and pop.demo then ns.PopupRoll(f[2], f[3], f[4], f[5]) end
+        end)
+    end
+    C_Timer.After(13.5, function()
+        if pop.run ~= run or not pop.demo then return end
+        -- the winner: first option, fewest +1s, highest roll
+        local best
+        for _, d in pairs(pop.data) do if d.rank == 1 then best = d end end
+        if best then ns.PopupWinner(best.name, best.idx) else ns.PopupWinner("", 0) end
+        ns.PopupEnd()
+    end)
 end
