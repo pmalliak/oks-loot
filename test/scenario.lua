@@ -269,7 +269,7 @@ do
   check(ns.session == nil and has("Only loot officers"), "raider can't roll out")
   SlashCmdList.OKSLOOT("options")
   check(OKSLootMainFrame.raiderPane:IsShown() and not OKSLootMainFrame.optPane:IsShown(), "raider settings pane")
-  check(not OKSLootMainFrame.plusPane.editButtons[4]:IsShown(), "no reset for raider")
+  check(not OKSLootMainFrame.plusPane.editButtons[3]:IsShown(), "no reset for raider")
   local before = ns.GetPlus("Kostas Dawn", "msneed")
   OKSLootMainFrame.tabs.plus:Click()
   ns.AddPlus = ns.AddPlus
