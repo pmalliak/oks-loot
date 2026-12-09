@@ -451,12 +451,15 @@ do
   check(ns.CanEdit(), "GM edits without a master looter")
   ns.AdjustPlus("Eleni", "msneed", 1)
   check(lastHist().id == "log" and lastHist().name == "Eleni" and lastHist().link:find("MS Need", 1, true) or lastHist().link:find("+1", 1, true), "manual +1 logged: " .. tostring(lastHist().link))
-  -- someone else is master looter: the GM can look but not change
+  -- someone else is master looter: officers still edit; a raider does not
   LOOTMETHOD = { "master", nil, 2 }
-  check(not ns.CanEdit() and ns.AmOfficer(), "officer is view only while another is master looter")
+  check(ns.CanEdit() and ns.AmOfficer(), "officer edits while another is master looter")
+  GUILD_RANK = 3
+  check(not ns.CanEdit(), "raider cannot edit")
   local n = #ns.db.history
   local before = ns.GetPlus("Eleni", "msneed")
   check(ns.AdjustPlus("Eleni", "msneed", 1) == nil and ns.GetPlus("Eleni", "msneed") == before and #ns.db.history == n, "blocked edit, no log")
+  GUILD_RANK = 0
   check(ns.IsOfficer(ns.FullName("raid2")), "the master looter's data is trusted")
   -- I am master looter
   LOOTMETHOD = { "master", nil, 1 }

@@ -507,7 +507,7 @@ RefreshMain = function()
     main.plusPane.readOnly:SetText(officer and ns.WhyNoEdit() or "Read only. The loot officers keep these numbers.")
     for _, b in ipairs(main.histPane.editButtons) do b:SetShown(edit) end
     main.tabs.options.text:SetText(master and "Options" or "Settings")
-    main.ver:SetText((ns.IsMasterLooter() and "Master looter" or (officer and edit) and "Loot officer" or officer and "Loot officer, view only" or "Raider, read only") .. "  v" .. ns.version)
+    main.ver:SetText((ns.IsMasterLooter() and "Master looter" or officer and "Loot officer" or "Raider, read only") .. "  v" .. ns.version)
     if main.tab == "plus" then RefreshPlus()
     elseif main.tab == "history" then RefreshHistory()
     elseif main.tab == "cons" then if ns.RefreshCons then ns.RefreshCons() end
