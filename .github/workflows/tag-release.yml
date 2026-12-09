@@ -3,7 +3,7 @@ name: Tag release
 on:
   push:
     branches: [main]
-    paths: [CHANGELOG.md]
+    paths: [CHANGELOG.md, .github/workflows/tag-release.yml]
   workflow_dispatch:
 
 permissions:
