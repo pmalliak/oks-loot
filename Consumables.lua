@@ -225,7 +225,7 @@ function C.My()
         my.v2, my.pick, my.on, my.need, my.potions = true, {}, {}, {}, 2
     end
     my.potions = my.potions or 2     -- potions per hour of raid
-    my.wipes = my.wipes or 0         -- elixirs end when you die: one more set per wipe
+    my.wph = my.wph or 4             -- wipes per hour: elixirs and food end when you die
     my.pick = my.pick or {}          -- [row key] = itemID chosen
     my.on = my.on or {}              -- [row key] = true/false (nil = default)
     my.need = my.need or {}          -- [row key] = amount typed by hand
@@ -243,8 +243,10 @@ function C.NeedFor(g, info, my)
     if g.one then return 1 end
     local minutes = Minutes(g.kind, info)
     if not minutes then return math.max(1, math.ceil(my.hours * my.potions)) end
-    local n = math.max(1, math.ceil(my.hours * 60 / minutes))
-    if g.kind == "elixir" then n = n + (my.wipes or 0) end   -- elixirs end when you die
+    -- Elixirs and food end when you die, so they never last longer than the time between wipes.
+    local wph = my.wph or 0
+    if (g.kind == "elixir" or g.kind == "food") and wph > 0 then minutes = math.min(minutes, 60 / wph) end
+    local n = math.max(1, math.ceil(my.hours * 60 / minutes - 0.001))
     return n
 end
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1
+
+- Consumables: the Wipes box is now wipes per hour and starts at 4. Elixirs
+  and food are counted so that you can use a new one after every wipe.
+  Flasks, oils and stones stay through death and are not affected.
+
 ## 0.6.0
 
 - Consumables: the list is rebuilt from the stacking groups of the Wowhead

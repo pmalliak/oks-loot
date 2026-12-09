@@ -315,7 +315,8 @@ do
   BAGS[13452] = 1
   local my = C.My()
   check(my.v2 and my.potions == 2, "new defaults")
-  my.role, my.hours, my.potions = "melee", 3, 4
+  check(my.wph == 4, "4 wipes per hour by default")
+  my.role, my.hours, my.potions, my.wph = "melee", 3, 4, 0
   local function Rows()
     local t = {}
     for _, r in ipairs(C.Rows()) do t[r.key] = r end
@@ -347,11 +348,11 @@ do
   byKey = Rows()
   local fire = byKey["r_fire"]
   check(fire and fire.on == false and fire.need == 12 and fire.minutes == nil, "fire protection potion row " .. tostring(fire and fire.need))
-  my.wipes = 2
+  my.wph = 4
   my.pick = {}
   byKey = Rows()
-  check(byKey["e_agi"].need == 5 and byKey["flask_m"].need == 2, "wipes add elixirs, not flasks")
-  my.wipes = 0
+  check(byKey["e_agi"].need == 12 and byKey["flask_m"].need == 2, "wipes add elixirs, not flasks " .. byKey["e_agi"].need)
+  my.wph = 0
   local n = 0
   for _ in pairs(byKey) do n = n + 1 end
   check(n <= 15, "short list " .. n)
