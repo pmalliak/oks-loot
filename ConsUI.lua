@@ -340,14 +340,15 @@ function ns.RefreshCons()
             local bags = r.have - r.bank
             row.have:SetText((bags > 0 and bags or "|cff5555550|r") .. (r.bank > 0 and (" |cff66bbff+%d|r"):format(r.bank) or ""))
             row.buy:SetText(r.buy > 0 and ("|cffffd100%d|r"):format(r.buy) or "|cff55ff55ok|r")
-            -- Blue "mats" = this row buys the materials; a green dot = the materials are cheaper.
+            -- Blue "mats" = this row buys the materials.
             local costText = ""
             if r.buy > 0 then
                 if r.useMats then
                     costText = "|cff66bbffmats|r " .. ((r.matsCost and r.matsCost > 0) and M.ShortMoney(r.matsCost) or "?")
                 else
                     local cheaper = r.mats and r.cost and r.matsCost and r.matsCost > 0 and not r.matsUnknown and r.matsCost < r.cost
-                    costText = (cheaper and "|cff55ff55*|r " or "") .. (r.cost and M.ShortMoney(r.cost) or "?")
+                    -- "m" = can be made from materials (grey), green when that is cheaper
+                    costText = (r.mats and (cheaper and "|cff55ff55m|r " or "|cff888888m|r ") or "") .. (r.cost and M.ShortMoney(r.cost) or "?")
                 end
             end
             row.cost.text:SetText(costText)
