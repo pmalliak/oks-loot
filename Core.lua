@@ -35,9 +35,49 @@ local function Changed()
 end
 ns.Changed = Changed
 
+-- Every +1 counter remembers when it last changed (db.plusT[player key][option] = time),
+-- so two raids running at once can merge their +1s instead of one copy replacing the other.
+-- StampPlus compares the counters with what was last seen and stamps what changed.
+local function PlusSnapshot()
+    local cur = {}
+    for name, e in pairs(ns.db.plusOnes) do
+        local key = ns.Key(name)
+        if key then
+            cur[key] = cur[key] or {}
+            for id, n in pairs(e) do cur[key][id] = n end
+        end
+    end
+    return cur
+end
+
+function ns.StampPlus(now)
+    local db = ns.db
+    db.plusT, db.plusSeen = db.plusT or {}, db.plusSeen or {}
+    local cur = PlusSnapshot()
+    for key, e in pairs(cur) do
+        local seen = db.plusSeen[key] or {}
+        for id, n in pairs(e) do
+            if (seen[id] or 0) ~= n then
+                db.plusT[key] = db.plusT[key] or {}
+                db.plusT[key][id] = now
+            end
+        end
+    end
+    for key, seen in pairs(db.plusSeen) do      -- counters that went back to 0
+        for id, n in pairs(seen) do
+            if n ~= 0 and not (cur[key] and cur[key][id]) then
+                db.plusT[key] = db.plusT[key] or {}
+                db.plusT[key][id] = now
+            end
+        end
+    end
+    db.plusSeen = cur
+end
+
 -- Counters or history changed: remember when, and tell the officers.
 local function DataEdited()
     ns.db.updated = (GetServerTime and GetServerTime()) or time()
+    ns.StampPlus(ns.db.updated)
     Changed()
     if ns.QueueOfficerPush then ns.QueueOfficerPush() end
 end
@@ -471,6 +511,66 @@ function ns.DecodePlus(text)
     return fresh
 end
 
+-- "player key=option:time:count,...;..." with every counter that ever changed, zeros included.
+local EPOCH = 1790000000
+function ns.EncodePlusStamps()
+    local db = ns.db
+    local cur = {}
+    for name, e in pairs(db.plusOnes) do
+        local key = ns.Key(name)
+        if key then cur[key] = { e = e, name = name } end
+    end
+    local parts = {}
+    for key, stamps in pairs(db.plusT or {}) do
+        local cats = {}
+        for id, t in pairs(stamps) do
+            local n = cur[key] and cur[key].e[id] or 0
+            cats[#cats + 1] = ("%s:%d:%d"):format(id, math.max(0, t - EPOCH), n)
+        end
+        table.sort(cats)
+        if #cats > 0 then parts[#parts + 1] = (cur[key] and cur[key].name or key) .. "=" .. table.concat(cats, ",") end
+    end
+    table.sort(parts)
+    return table.concat(parts, ";")
+end
+
+-- Take every counter that changed later on the other copy.
+-- Returns changed (we took something) and ahead (we hold something the sender lacks).
+function ns.MergePlusStamps(text)
+    local db = ns.db
+    ns.StampPlus(db.updated or 0)       -- anything not stamped yet counts as our last change
+    local changed, ahead, theirs = false, false, {}
+    for part in (text or ""):gmatch("[^;]+") do
+        local name, rest = part:match("^(.-)=(.+)$")
+        local key = name and ns.Key(name)
+        if key then
+            theirs[key] = theirs[key] or {}
+            for id, t, n in rest:gmatch("([^,:]+):(%d+):(%d+)") do
+                t, n = tonumber(t) + EPOCH, tonumber(n)
+                theirs[key][id] = t
+                local mine = db.plusT[key] and db.plusT[key][id] or 0
+                local have = ns.GetPlus(name, id)
+                if t > mine or (t == mine and n > have) then
+                    local e = ns.Entry(name, n > 0)
+                    if e then e[id] = n > 0 and n or nil end
+                    db.plusT[key] = db.plusT[key] or {}
+                    db.plusT[key][id] = t
+                    if n ~= have then changed = true end
+                elseif mine > t or have > n then
+                    ahead = true
+                end
+            end
+        end
+    end
+    for key, stamps in pairs(db.plusT) do
+        for id in pairs(stamps) do
+            if not (theirs[key] and theirs[key][id]) then ahead = true end
+        end
+    end
+    db.plusSeen = PlusSnapshot()        -- what we took is not an edit of our own
+    return changed, ahead
+end
+
 function ns.Export()
     return "OKSLOOT3;" .. ns.EncodePlus()
 end
@@ -880,6 +980,7 @@ local function LoadDB()
     if db.popup == nil then db.popup = true end
     db.version = ns.version
     ns.db = db
+    if not db.plusT then ns.StampPlus(db.updated) end
 end
 
 local f = CreateFrame("Frame")

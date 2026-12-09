@@ -141,6 +141,7 @@ local function Payload(count)
     end
     local lines = { "U" .. (ns.db.updated or 0), ns.EncodePlus(),
         ("O%d:%d:%s"):format(ns.db.optUpdated or 0, ns.db.officerRank or 0, table.concat(opts, ",")) }
+    lines[#lines + 1] = "T" .. ns.EncodePlusStamps()    -- per counter times; older versions skip this line
     local h = ns.db.history
     for i = math.max(1, #h - count + 1), #h do lines[#lines + 1] = EncodeHistory(h[i]) end
     return table.concat(lines, "^")
@@ -201,18 +202,27 @@ function ns.ApplyPayload(text, sender)
     local updated = tonumber((lines[1] or ""):match("^U(%d+)$"))
     if not updated then return false end
     local changed = false
-    if updated > (ns.db.updated or 0) then
-        local plus = ns.DecodePlus(lines[2] or "")
-        if plus then
-            ns.db.plusOnes = plus
-            ns.db.updated = updated
-            changed = true
-        end
-    end
     local first = 3
     if (lines[3] or ""):sub(1, 1) == "O" then
         if ApplyOptions(lines[3]) then changed = true end
         first = 4
+    end
+    if (lines[first] or ""):sub(1, 1) == "T" then
+        -- 0.9.0 and newer: merge counter by counter, the later change of each one wins.
+        local took, ahead = ns.MergePlusStamps(lines[first]:sub(2))
+        if took then changed = true end
+        if updated > (ns.db.updated or 0) then ns.db.updated = updated end
+        if ahead then ns.QueueOfficerPush() end     -- we hold changes the sender lacks: send them back
+        first = first + 1
+    elseif updated > (ns.db.updated or 0) then
+        -- An older version sent this: its whole table replaces ours, as before.
+        local plus = ns.DecodePlus(lines[2] or "")
+        if plus then
+            ns.db.plusOnes = plus
+            ns.db.updated = updated
+            ns.StampPlus(updated)
+            changed = true
+        end
     end
     local have, undone = {}, {}
     local function AwardKey(t, e)
@@ -275,11 +285,12 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
             if v then ns.versions[ns.Key(sender)] = { name = sender, version = v } end
         end
     elseif kind == "R" then
-        -- Any guild member may ask; officers answer when they have newer data.
+        -- Any guild member may ask; officers answer when their data differs (the +1s merge,
+        -- and an asker who is ahead sends back what we lack).
         -- One answer is enough: an officer who sees another answer first stays quiet.
         if ns.Key(sender) == me or not ns.AmOfficer() then return end
         local theirs = tonumber(msg:match("^R\t(%d+)") or "0") or 0
-        if (ns.db.updated or 0) <= theirs then return end
+        if (ns.db.updated or 0) == theirs then return end
         if #ns.db.history == 0 and next(ns.db.plusOnes) == nil then return end
         if ns.answerPending then return end
         ns.answerPending = true
