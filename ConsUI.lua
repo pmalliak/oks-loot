@@ -136,6 +136,9 @@ local function Build(p)
                 GameTooltip:AddLine("The icons to the right do not stack with this one. Click one to bring it instead.", 0.5, 0.8, 1, true)
             end
             if r.minutes then GameTooltip:AddLine("Lasts " .. TimeText(r.minutes), 0.8, 0.8, 0.8) end
+            if r.have > r.haveItem then
+                GameTooltip:AddLine(("In your bags: %d of this one, %d of the others in this row. All of them count."):format(r.haveItem, r.have - r.haveItem), 0.8, 0.8, 0.8, true)
+            end
             local price, source = M.Price(r.item.id)
             if price then GameTooltip:AddLine(("Price each: %s (%s)"):format(M.Money(price), source or "?"), 0.8, 0.8, 0.8) end
             GameTooltip:Show()

@@ -332,6 +332,11 @@ do
   local pot = byKey["p_heal"]
   check(pot and pot.item.id == 13446 and pot.need == 6, "potions per pull " .. tostring(pot and pot.need))
   check(byKey["bl_str"] and byKey["bl_str"].need == 1, "Blasted Lands buff: one")
+  -- what you own of any item in the row counts
+  BAGS[9187] = 2
+  byKey = Rows()
+  check(byKey["agi"].have == 3 and byKey["agi"].buy == 0 and byKey["agi"].haveItem == 1, "have is the sum of the row")
+  BAGS[9187] = nil
   -- pick the cheaper one
   my.pick["agi"] = 9187
   byKey = Rows()

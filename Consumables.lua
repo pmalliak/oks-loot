@@ -349,11 +349,13 @@ function C.Rows()
             local on = my.on[e.key]
             if on == nil then on = e.on end
             local need = my.need[e.key] or C.NeedFor(g, item, my)
-            local have = M.Owned(item.id)
+            -- Everything in a row does the same job, so what you own of any of them counts.
+            local have, haveItem = 0, M.Owned(item.id)
+            for _, info in ipairs(items) do have = have + M.Owned(info.id) end
             local buy = math.max(0, need - have)
             rows[#rows + 1] = {
                 key = e.key, kind = g.kind, label = g.label, items = items, item = item, on = on and true or false,
-                need = need, typed = my.need[e.key] ~= nil, have = have, buy = buy, one = g.one,
+                need = need, typed = my.need[e.key] ~= nil, have = have, haveItem = haveItem, buy = buy, one = g.one,
                 minutes = Minutes(g.kind, item), price = M.Price(item.id), cost = M.CostFor(item.id, buy),
             }
         end

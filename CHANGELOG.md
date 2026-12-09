@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- Consumables: Have counts everything in the row. If you own an alternative
+  that does the same job, the row shows ok whichever one is selected.
+
 ## 0.7.0
 
 - Consumables are now listed per spec, not per role. Pick your spec at the
