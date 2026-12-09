@@ -497,7 +497,7 @@ RefreshMain = function()
     if main and main.baseWidth then main:SetWidth(main.tab == "cons" and main.baseWidth + 76 or main.baseWidth) end
     if not main or not main:IsShown() then return end
     local officer, edit = ns.AmOfficer(), ns.CanEdit()
-    local master = officer   -- Options are shown to officers, the Guild Master and the master looter
+    local master = ns.CanOptions()   -- Options: the Guild Master and the officers only
     for name, pane in pairs(main.panes) do
         pane:SetShown(main.tab == name and not (name == "options" and not master))
         main.tabs[name]:SetSelected(main.tab == name)

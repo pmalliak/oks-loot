@@ -626,3 +626,17 @@ do
   C_GuildInfo = g0; ns.db.officerRank = db0
 end
 print("ALL OK (officer ranks)")
+
+-- Options belong to the Guild Master and the officers; a master looter who is a raider only edits data
+do
+  local g0, r0, lm0, rank0 = GUILD, GUILD_RANK, LOOTMETHOD, ns.db.officerRank
+  GUILD, GUILD_RANK, ns.db.officerRank = true, 5, 0
+  LOOTMETHOD = { "master", 0 }
+  check(ns.IsMasterLooter() and ns.CanEdit() and not ns.CanOptions(), "raider master looter: edits, no options")
+  local ok = ns.AddOption()
+  check(not ok, "raider master looter cannot add a loot option")
+  GUILD_RANK = 0; LOOTMETHOD = { "group" }
+  check(ns.CanOptions() and ns.CanEdit(), "guild master has options")
+  GUILD, GUILD_RANK, LOOTMETHOD, ns.db.officerRank = g0, r0, lm0, rank0
+end
+print("ALL OK (options rights)")
