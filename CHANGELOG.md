@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2
+
+- The Options tab (loot options, officer rank, officer names) is for the
+  Guild Master and the officers only. A master looter who is not an officer
+  still changes +1s, awards and history, and sees the roll settings under
+  Settings.
+
 ## 0.9.1
 
 - Guild officers are loot officers with no setup: every rank that can talk in

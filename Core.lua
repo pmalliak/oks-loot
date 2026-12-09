@@ -321,6 +321,12 @@ end
 function ns.AmOfficer()
     if not (IsInGuild and IsInGuild()) then return true end
     if ns.IsMasterLooter() then return true end
+    return ns.AmGuildOfficer()
+end
+
+-- The Guild Master and the officers only (not the master looter): they own the Options.
+function ns.AmGuildOfficer()
+    if not (IsInGuild and IsInGuild()) then return true end
     local _, _, rankIndex = GetGuildInfo("player")
     if ns.RankIsOfficer(rankIndex) then return true end
     if C_GuildInfo and C_GuildInfo.IsGuildOfficer then
@@ -342,6 +348,14 @@ function ns.CanEdit()
     return ns.AmOfficer() and true or false
 end
 
+function ns.CanOptions()
+    return ns.AmGuildOfficer() and true or false
+end
+
+function ns.WhyNoOptions()
+    return "Only the Guild Master and the officers can change the loot options."
+end
+
 function ns.WhyNoEdit()
     return "Only loot officers and the master looter can change this."
 end
@@ -353,7 +367,7 @@ function ns.RankName(i)
 end
 
 function ns.SetOfficerRank(n)
-    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
     n = tonumber(n)
     if not n or n < 0 or n > 9 or n ~= math.floor(n) then return false, "Rank: 0 (Guild Master) to 9." end
     ns.db.officerRank = n
@@ -362,7 +376,7 @@ function ns.SetOfficerRank(n)
 end
 
 function ns.AddOption()
-    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
     local opts = ns.db.options
     if #opts >= ns.MAX_OPTIONS then return nil, ("At most %d options."):format(ns.MAX_OPTIONS) end
     local used = {}
@@ -377,7 +391,7 @@ function ns.AddOption()
 end
 
 function ns.RemoveOption(id)
-    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
     local opts = ns.db.options
     if #opts <= 1 then return false, "Keep at least one option." end
     local _, i = ns.OptionById(id)
@@ -388,7 +402,7 @@ function ns.RemoveOption(id)
 end
 
 function ns.MoveOption(id, delta)
-    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
     local opts = ns.db.options
     local _, i = ns.OptionById(id)
     local j = i and i + delta
@@ -399,7 +413,7 @@ function ns.MoveOption(id, delta)
 end
 
 function ns.SetOptionLabel(id, label)
-    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
     local o = ns.OptionById(id)
     if not o or type(label) ~= "string" then return false, "No such option." end
     label = Trim((label:gsub("[|\t:,;=~]", "")))
@@ -411,7 +425,7 @@ function ns.SetOptionLabel(id, label)
 end
 
 function ns.SetOptionMax(id, max)
-    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
     local o = ns.OptionById(id)
     max = tonumber(max)
     if not o then return false, "No such option." end
@@ -429,7 +443,7 @@ function ns.SetOptionMax(id, max)
 end
 
 function ns.SetOptionPlus(id, on)
-    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
     local o = ns.OptionById(id)
     if not o then return false end
     o.plus = on and true or false
@@ -438,7 +452,7 @@ function ns.SetOptionPlus(id, on)
 end
 
 function ns.ResetOptions()
-    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
     ns.db.options = {}
     for i, o in ipairs(ns.DEFAULT_OPTIONS) do
         ns.db.options[i] = { id = o.id, label = o.label, max = o.max, plus = o.plus }
