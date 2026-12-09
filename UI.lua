@@ -174,7 +174,16 @@ local function RefreshRoll()
 
     local sel = Selected()
     roll.award:SetEnabled(sel ~= nil)
-    roll.award:SetText(sel and ("Award to " .. (sel.name:match("^(%S+)") or sel.name)) or "Award")
+    -- Can the item be handed over right now (boss loot window open, player eligible)?
+    -- If not the button turns grey and says "trade": it still records the award.
+    local direct = sel and ns.GiveFromCorpse(s.link, sel.name, true) or false
+    roll.award.direct = direct
+    roll.award:SetText(sel and ("Award to " .. (sel.name:match("^(%S+)") or sel.name) .. (direct and "" or " (trade)")) or "Award")
+    if sel then
+        local c = direct and S.BTN_TEXT or { 0.6, 0.6, 0.6 }
+        roll.award.text:SetTextColor(c[1], c[2], c[3])
+        S.Edge(roll.award, direct and S.GOLD or S.EDGE)
+    end
     local o = sel and ns.OptionById(sel.id)
     roll.plusToggle:SetShown(o and o.plus or false)
     roll.tie:SetShown(anyTie)
@@ -324,6 +333,18 @@ local function BuildRoll()
         if r then ns.Award(r.name, r.id, roll.plusToggle:GetChecked(), r.roll) end
     end, "Give the item to the selected player (master loot if the corpse is open, otherwise trade it).", true)
     roll.award:SetPoint("BOTTOMLEFT", 10, 10)
+    roll.award:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        if self.direct then
+            GameTooltip:SetText("Award", 1, 1, 1)
+            GameTooltip:AddLine("Gives the item to the selected player from the boss loot window and records it.", nil, nil, nil, true)
+        else
+            GameTooltip:SetText("Award, then trade", 1, 1, 1)
+            GameTooltip:AddLine("The item cannot be handed over from here: the boss loot window is closed, the item is not in it, or the player cannot receive it. Open the boss loot and the button lights up. Clicking now only records the award (history and +1); you then trade the item yourself.", nil, nil, nil, true)
+        end
+        GameTooltip:Show()
+    end)
+    roll.award:SetScript("OnLeave", GameTooltip_Hide)
 
     roll.plusToggle = S.Toggle(roll, "+1", nil)
     roll.plusToggle:SetPoint("LEFT", roll.award, "RIGHT", 10, 0)
