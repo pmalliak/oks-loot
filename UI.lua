@@ -155,6 +155,11 @@ local function RefreshRoll()
     roll.plusToggle:SetShown(o and o.plus or false)
     roll.tie:SetShown(anyTie)
     roll.stop:SetShown(s.open)
+    roll.allPass:SetShown(not s.open)
+    local hasDE = not s.open and (ns.db.disenchanter or "") ~= ""
+    roll.de:SetShown(hasDE)
+    roll.tie:ClearAllPoints()
+    roll.tie:SetPoint("RIGHT", s.open and roll.stop or (hasDE and roll.de or roll.allPass), "LEFT", -6, 0)
 
     local notes = {}
     local passed = {}
@@ -236,9 +241,22 @@ local function BuildRoll()
         row.plus = S.Text(row, nil, "CENTER"); row.plus:SetPoint("LEFT", 196, 0); row.plus:SetWidth(34)
         row.roll = S.Text(row, nil, "CENTER"); row.roll:SetPoint("LEFT", 230, 0); row.roll:SetWidth(34)
         row.flag = S.Text(row, nil, "RIGHT"); row.flag:SetPoint("RIGHT", -4, 0); row.flag:SetWidth(44)
-        row:SetScript("OnClick", function(self)
-            if self.r then roll.selectedKey = self.r.key; roll.manualSelect = true; RefreshRoll() end
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row:SetScript("OnClick", function(self, button)
+            if not self.r then return end
+            if button == "RightButton" then
+                if roll.selectedKey == self.r.key then roll.selectedKey, roll.manualSelect = nil, nil end
+                ns.RemoveRoll(self.r.key)
+                return
+            end
+            roll.selectedKey = self.r.key; roll.manualSelect = true; RefreshRoll()
         end)
+        row:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine("Left click: select. Right click: remove this roll so they can roll again.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", GameTooltip_Hide)
         row:Hide()
         roll.rows[i] = row
     end
@@ -261,6 +279,13 @@ local function BuildRoll()
 
     roll.stop = S.Button(roll, "Stop", 50, 20, function() ns.StopRoll() end, "Close the roll now.")
     roll.stop:SetPoint("BOTTOMRIGHT", -10, 10)
+
+    roll.allPass = S.Button(roll, "No winner", 66, 20, function() ns.NoWinner("pass") end,
+        "Nobody gets it: log it as All passed and end the roll.")
+    roll.allPass:SetPoint("BOTTOMRIGHT", -10, 10)
+    roll.de = S.Button(roll, "DE", 30, 20, function() ns.NoWinner("de") end,
+        "Give it to your disenchanter (set in Options) and log it as Disenchanted.")
+    roll.de:SetPoint("RIGHT", roll.allPass, "LEFT", -6, 0)
 
     roll.tie = S.Button(roll, "Reroll tie", 70, 20, function() ns.RerollTie() end,
         "Announce the tie and let the tied players roll again.")
@@ -377,8 +402,9 @@ local function RefreshHistory()
             row.e = e
             row.when:SetText(date("%H:%M", e.t))
             row.item:SetText(e.link)
-            row.who:SetText(e.name)
+            row.who:SetText(e.name ~= "" and e.name or "|cff888888-|r")
             local c = ns.OptionById(e.id) and OptionColor(e.id) or S.TEXT
+            if e.id == "pass" or e.id == "de" then c = { 0.6, 0.6, 0.6 } end
             row.cat:SetText((e.label or ns.LabelFor(e.id)) .. (e.plus == 1 and " +1" or ""))
             row.cat:SetTextColor(c[1], c[2], c[3])
             row.roll:SetText(e.roll and e.roll > 0 and e.roll or "")
@@ -414,6 +440,7 @@ local function RefreshOptions()
     op.popup:SetChecked(ns.db.popup)
     op.plusDefault:SetChecked(ns.db.addPlusOne)
     if not op.secs:HasFocus() then op.secs:SetText(ns.db.rollSeconds) end
+    if not op.de:HasFocus() then op.de:SetText(ns.db.disenchanter or "") end
 
     for i = 1, 8 do
         local r, name = op.offRows[i], ns.db.officers[i]
@@ -606,7 +633,18 @@ local function BuildHistoryPane(hp)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             if self.e.link and self.e.link:find("|Hitem:", 1, true) then GameTooltip:SetHyperlink(self.e.link) end
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(("Awarded by %s. Right click to undo."):format(self.e.by or "?"), 0.7, 0.7, 0.7, true)
+            local function names(list)
+                local out = {}
+                for n in (list or ""):gmatch("[^,]+") do out[#out + 1] = n end
+                return #out > 0 and table.concat(out, ", ") or nil
+            end
+            local p, q = names(self.e.passed), names(self.e.silent)
+            if p then GameTooltip:AddLine("Passed: " .. p, 0.9, 0.9, 0.9, true) end
+            if q then GameTooltip:AddLine("No answer: " .. q, 1, 0.6, 0.4, true) end
+            if not p and not q and self.e.passed == nil then
+                GameTooltip:AddLine("No pass info (older entry).", 0.5, 0.5, 0.5, true)
+            end
+            GameTooltip:AddLine(("Logged by %s. Right click to undo."):format(self.e.by or "?"), 0.7, 0.7, 0.7, true)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", GameTooltip_Hide)
@@ -623,7 +661,11 @@ local function BuildHistoryPane(hp)
         ns.Say(("Loot %s %s:"):format(r.day, r.zone))
         for i = #r.items, 1, -1 do
             local e = r.items[i]
-            ns.Say(("%s - %s (%s)"):format(e.link or "?", e.name or "?", e.label or "?"))
+            if (e.name or "") == "" then
+                ns.Say(("%s - %s"):format(e.link or "?", e.label or "?"))
+            else
+                ns.Say(("%s - %s (%s)"):format(e.link or "?", e.name, e.label or "?"))
+            end
         end
     end, "Post this raid's loot in raid or party chat.")
     post:SetPoint("BOTTOMLEFT", 10, 10)
@@ -700,6 +742,15 @@ local function BuildOptionsPane(op)
     op.secs.restore = function() return ns.db.rollSeconds end
     local test = S.Button(op, "Test popup", 80, 20, function() ns.TestPopup() end, "Show the raider roll popup.")
     test:SetPoint("TOPLEFT", 280, y - 44)
+    local deLabel = S.Text(op, "GameFontHighlightSmall")
+    deLabel:SetPoint("TOPLEFT", 280, y - 74)
+    deLabel:SetText("Disenchanter")
+    op.de = Edit(op, 130, function(text)
+        ns.db.disenchanter = ns.Clean(text or "")
+        return true
+    end)
+    op.de:SetPoint("LEFT", deLabel, "RIGHT", 8, 0)
+    op.de.restore = function() return ns.db.disenchanter or "" end
 
     y = y - 110
     local h3 = S.Text(op, "GameFontNormal")

@@ -78,6 +78,8 @@ check(has("goes to Kostas Dawn (MS Need, MS Need +1s: 1)"), "award announced")
 local sawE = false; for _, a in ipairs(ADDONMSG) do if a.m == "E" then sawE = true end end
 check(sawE, "end msg")
 check(#ns.db.history == 1 and ns.db.history[1].zone == "Hyjal Summit", "history with zone")
+check(ns.db.history[1].passed == "Panos Malliak", "passed saved " .. tostring(ns.db.history[1].passed))
+print("silent: " .. tostring(ns.db.history[1].silent))
 local dmsgs = {}
 for _, a in ipairs(ADDONMSG) do if a.m:sub(1,1) == "D" then dmsgs[#dmsgs+1] = a end end
 check(#dmsgs >= 1 and dmsgs[1].ch == "GUILD", "officer push")
@@ -96,6 +98,7 @@ ns.db.officers = { "Panos" }   -- first name only matches
 for _, a in ipairs(payloadMsgs) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
 check(#ns.db.history == 1 and ns.GetPlus("Kostas Dawn", "msneed") == 1 and ns.GetPlus("Nikos Vale", "msneed") == 1, "officer synced")
 check(ns.db.history[1].link == LINK and ns.db.history[1].label == "MS Need", "history fields survive")
+check(ns.db.history[1].passed == "Panos Malliak", "passed survives sync")
 -- same data again: no duplicates
 for _, a in ipairs(payloadMsgs) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
 check(#ns.db.history == 1, "no duplicate history")
@@ -137,6 +140,34 @@ INSTANCE = { "Barrow Deeps", "raid" }
 ns.StartRoll(LINK)
 FireEvent("CHAT_MSG_SYSTEM", "Nikos Vale rolls 10 (1-100)")
 OKSLootRollFrame.award:Click()
+-- wrong button: remove a roll, roll again; overlapping roll-outs blocked
+ns.StartRoll(LINK)
+FireEvent("CHAT_MSG_SYSTEM", "Nikos Vale rolls 30 (1-97)")
+ns.StopRoll()
+local sess = ns.session
+ns.StartRoll(LINK)
+check(ns.session == sess, "second roll-out blocked")
+OKSLootRollFrame.rows[1]:Click("RightButton")
+check(next(ns.session.rolls) == nil and ns.session.open, "roll removed, reopened")
+FireEvent("CHAT_MSG_SYSTEM", "Nikos Vale rolls 88 (1-100)")
+check(ns.SortedRolls()[1].id == "msneed", "rerolled as MS Need")
+ns.CancelRoll()
+
+-- no winner and disenchant
+local before = #ns.db.history
+ns.StartRoll(LINK); ns.StopRoll(); ns.RefreshRoll = ns.RefreshRoll
+check(OKSLootRollFrame.allPass:IsShown() and not OKSLootRollFrame.de:IsShown(), "no winner button, no DE without name")
+OKSLootRollFrame.allPass:Click()
+check(#ns.db.history == before + 1 and ns.db.history[#ns.db.history].label == "All passed" and ns.session == nil, "all passed logged")
+check(has("everyone passed"), "all passed announced")
+ns.db.disenchanter = "Giorgos Ash"
+ns.StartRoll(LINK); ns.StopRoll()
+check(OKSLootRollFrame.de:IsShown(), "DE button shown")
+OKSLootRollFrame.de:Click()
+local last = ns.db.history[#ns.db.history]
+check(last.label == "Disenchanted" and last.name == "Giorgos Ash" and last.plus == 0, "DE logged")
+ns.db.disenchanter = nil
+
 local raids = ns.Raids()
 check(#raids >= 2, "raids grouped: " .. #raids)
 SlashCmdList.OKSLOOT("history")

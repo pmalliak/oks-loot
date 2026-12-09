@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2
+
+- History keeps who passed and who did not answer for each item (hover the row).
+- No winner button logs "All passed". DE button gives the item to your disenchanter (Options) and logs "Disenchanted".
+- Right click a roll in the loot window to remove it (wrong button): the player can roll again.
+- Only one roll-out at a time; a second Alt+click waits until the current one is finished.
+
 ## 0.3.1
 
 - Roll popup and loot window follow the item's quality color (window edge, icon border, timer bar).

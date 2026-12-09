@@ -111,15 +111,17 @@ local function Safe(s) return (tostring(s or ""):gsub("[~%^\n\t]", " ")) end
 
 local function EncodeHistory(e)
     return table.concat({ e.t or 0, Safe(e.zone), Safe(e.link), Safe(e.name), Safe(e.id),
-        Safe(e.label), e.roll or 0, e.plus or 0, Safe(e.by) }, "~")
+        Safe(e.label), e.roll or 0, e.plus or 0, Safe(e.by), Safe(e.passed), Safe(e.silent) }, "~")
 end
 
 local function DecodeHistory(line)
-    local t, zone, link, name, id, label, roll, plus, by =
-        line:match("^(%d+)~(.-)~(.-)~(.-)~(.-)~(.-)~(%d+)~(%d+)~(.-)$")
-    if not t then return nil end
-    return { t = tonumber(t), zone = zone, link = link, name = name, id = id, label = label,
-        roll = tonumber(roll), plus = tonumber(plus), by = by ~= "" and by or nil }
+    local f = {}
+    for v in (line .. "~"):gmatch("(.-)~") do f[#f + 1] = v end
+    local t, roll, plus = tonumber(f[1]), tonumber(f[7]), tonumber(f[8])
+    if not t or not roll or not plus or #f < 9 then return nil end
+    local function opt(v) return v ~= nil and v ~= "" and v or nil end
+    return { t = t, zone = f[2], link = f[3], name = f[4], id = f[5], label = f[6],
+        roll = roll, plus = plus, by = opt(f[9]), passed = opt(f[10]), silent = opt(f[11]) }
 end
 
 local function HistoryKey(e)

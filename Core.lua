@@ -421,7 +421,25 @@ function ns.RollText()
     return table.concat(parts, ", ")
 end
 
+-- Remove one player's roll (wrong button): they can roll again. Reopens a closed roll for 15 sec.
+function ns.RemoveRoll(key)
+    local s = ns.session
+    if not s or not s.rolls[key] then return end
+    local name = s.rolls[key].name
+    s.rolls[key] = nil
+    if not s.open then
+        s.open = true
+        s.ends = GetTime() + 15
+    end
+    Print(("Removed %s's roll. They can roll again now."):format(name))
+    Changed()
+end
+
 function ns.StartRoll(link)
+    if ns.session then
+        Print("Finish the current roll first (award it, No winner, or close the window).")
+        return
+    end
     if type(link) ~= "string" or not link:find("|Hitem:", 1, true) then
         Print("Alt+click an item, or type /okl roll and shift+click the item.")
         return
@@ -563,9 +581,53 @@ function ns.GiveFromCorpse(link, name)
     return false
 end
 
+-- Who passed and who said nothing, as sorted name lists (full names).
+function ns.PassInfo(s)
+    s = s or ns.session
+    local passed, silent = {}, {}
+    if not s then return passed, silent end
+    for _, name in pairs(s.passed) do passed[#passed + 1] = name end
+    for _, m in ipairs(ns.Roster()) do
+        if not s.rolls[m.key] and not s.passed[m.key] then silent[#silent + 1] = m.name end
+    end
+    table.sort(passed); table.sort(silent)
+    return passed, silent
+end
+
+-- End the roll with nobody winning: "pass" = all passed, "de" = given to the disenchanter.
+function ns.NoWinner(kind)
+    local s = ns.session
+    if not s then return end
+    local passed, silent = ns.PassInfo(s)
+    local name, label, given = "", "All passed", true
+    if kind == "de" then
+        name = ns.Clean(ns.db.disenchanter or "")
+        if name == "" then Print("Set a disenchanter in Options first."); return end
+        label = "Disenchanted"
+        given = ns.GiveFromCorpse(s.link, name)
+    end
+    local entry = {
+        t = time(), zone = ns.CurrentRaidName(), link = s.link, name = name,
+        id = kind, label = label, roll = 0, plus = 0, by = ns.MyName(),
+        passed = table.concat(passed, ","), silent = table.concat(silent, ","),
+    }
+    ns.AddHistory(entry)
+    if kind == "de" then
+        ns.Say(("%s: nobody wanted it, %s will disenchant it."):format(s.link, name))
+        if not given then Print(("Trade %s to %s."):format(s.link, name)) end
+    else
+        ns.Say(("%s: everyone passed."):format(s.link))
+    end
+    ns.session = nil
+    if ns.SendEnd then ns.SendEnd() end
+    if ns.QueueAwardPush then ns.QueueAwardPush(entry) end
+    DataEdited()
+end
+
 function ns.Award(name, id, addPlusOne, roll)
     local s = ns.session
     if not s then return end
+    local passed, silent = ns.PassInfo(s)
     local o = ns.OptionById(id)
     local label = o and o.label or id
     ns.db.labels[id] = label
@@ -580,6 +642,7 @@ function ns.Award(name, id, addPlusOne, roll)
     local entry = {
         t = time(), zone = ns.CurrentRaidName(), link = s.link, name = ns.Clean(name),
         id = id, label = label, roll = roll, plus = addPlusOne and 1 or 0, by = ns.MyName(),
+        passed = table.concat(passed, ","), silent = table.concat(silent, ","),
     }
     ns.AddHistory(entry)
     local msg = ("%s goes to %s (%s"):format(s.link, name, label)
