@@ -310,6 +310,7 @@ end
 -- Rows ----------------------------------------------------------------------------
 local function Minutes(kind, info)
     if kind == "potion" or kind == "protect" then return nil end
+    if kind == "flask" then return C.DEFAULT_MINUTES.flask end   -- always 2 hours, whatever else the tooltip mentions
     if info.minutes and info.minutes >= 1 then return info.minutes end
     return C.DEFAULT_MINUTES[kind]
 end

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- Consumables: a flask always counts as 2 hours, so a 4 hour raid needs 2.
+  Before, another time in the flask's tooltip could be read as its duration.
+
 ## 0.7.1
 
 - Consumables: Have counts everything in the row. If you own an alternative

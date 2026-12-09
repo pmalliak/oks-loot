@@ -348,6 +348,10 @@ do
   my.spec = "WARRIOR:prot"
   byKey = Rows()
   check(byKey["fl_titans"] and byKey["fl_titans"].on and byKey["fl_titans"].need == 2, "tank flask 2 for 3h")
+  ITEMS[13510][3] = "Increases the player's maximum health by 1200. Lasts through death. Cannot be used again for 6 hrs."
+  C.Forget(); my.hours = 4
+  check(Rows()["fl_titans"].need == 2, "2 flasks for 4 hours whatever the tooltip says")
+  my.hours = 3
   my.spec = "MAGE:fire"
   byKey = Rows()
   check(byKey["fl_power"] and byKey["fl_power"].item.id == 13512 and not byKey["agi"], "caster rows")
