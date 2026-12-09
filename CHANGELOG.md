@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.4
+
+- Edit rights: the Guild Master and the loot officers can always change +1s,
+  awards, history and loot options, whoever is master looter. The master
+  looter can change them too, even when not an officer. Every change by hand
+  is still logged in History for everyone.
+
 ## 0.8.3
 
 - The window is wider on the Consumables tab. Item names and the Cost column

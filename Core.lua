@@ -278,23 +278,14 @@ function ns.AmMaster()
     return ns.CanEdit()
 end
 
--- Who may change anything (+1s, awards, undo, loot options). In a group with
--- master loot only the master looter can, so two people never edit at once.
--- Without a master looter: the Guild Master and the loot officers.
+-- Who may change anything (+1s, awards, undo, loot options): the Guild Master
+-- and the loot officers always, and whoever is the group's master looter, even
+-- when that player is not an officer. Every change by hand is logged in History.
 function ns.CanEdit()
-    if not (IsInGuild and IsInGuild()) then return true end
-    local unit = ns.MasterLooterUnit()
-    if unit and UnitExists(unit) then return UnitIsUnit(unit, "player") and true or false end
-    local _, _, rankIndex = GetGuildInfo("player")
-    if rankIndex and rankIndex <= (ns.db.officerRank or 0) then return true end
-    return ns.ListHas(ns.db.officers, ns.MyName() or "")
+    return ns.AmOfficer() and true or false
 end
 
 function ns.WhyNoEdit()
-    local unit = ns.MasterLooterUnit()
-    if unit and UnitExists(unit) then
-        return ("Only the master looter (%s) can change this now."):format(ns.FullName(unit) or "?")
-    end
     return "Only loot officers and the master looter can change this."
 end
 
