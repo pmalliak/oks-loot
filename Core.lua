@@ -1126,7 +1126,8 @@ function ns.RerollTie()
     Changed()
 end
 
-function ns.GiveFromCorpse(link, name)
+-- check: only say whether it could be given (loot window open, item there, player eligible).
+function ns.GiveFromCorpse(link, name, check)
     if not GetNumLootItems or not GiveMasterLoot or not GetMasterLootCandidate then return false end
     local itemID = tonumber(link:match("|Hitem:(%d+)"))
     local key = ns.Key(name)
@@ -1139,7 +1140,7 @@ function ns.GiveFromCorpse(link, name)
                 if cand and not IsSecret(cand) then
                     local ck = ns.Key(cand)
                     if ck == key or (ck and not ck:find(" ", 1, true) and ck == first) then
-                        GiveMasterLoot(slot, i)
+                        if not check then GiveMasterLoot(slot, i) end
                         return true
                     end
                 end
@@ -1317,6 +1318,7 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("GUILD_ROSTER_UPDATE")
 f:RegisterEvent("PLAYER_GUILD_UPDATE")
 f:RegisterEvent("PARTY_LOOT_METHOD_CHANGED")
+for _, ev in ipairs({ "LOOT_OPENED", "LOOT_CLOSED", "LOOT_SLOT_CLEARED" }) do pcall(f.RegisterEvent, f, ev) end
 f:SetScript("OnEvent", function(_, event, a1, ...)
     if event == "ADDON_LOADED" and a1 == ADDON then
         LoadDB()
@@ -1329,6 +1331,8 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
         C_Timer.After(20, function()
             if ns.RequestSync and IsInGuild and IsInGuild() then ns.RequestSync(true) end
         end)
+    elseif (event == "LOOT_OPENED" or event == "LOOT_CLOSED" or event == "LOOT_SLOT_CLEARED") and ns.db then
+        if ns.session then Changed() end      -- the Award button shows whether it can hand the item over
     elseif event == "PARTY_LOOT_METHOD_CHANGED" and ns.db then
         -- Just became the master looter: fetch the newest +1s and history first,
         -- so a fresh copy does not start from zero.
