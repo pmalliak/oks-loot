@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1
+
+- Minimap button: round, with a small icon inside the gold ring, like other
+  addons' minimap buttons.
+
 ## 0.11.0
 
 - Look: the windows now use the game's own look by default (rounded border,
