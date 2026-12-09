@@ -106,7 +106,7 @@ local function Build(p)
     Head("Need", 392, 36, "CENTER")
     Head("Have +bank", 422, 46, "CENTER")
     Head("Buy", 460, 28, "CENTER")
-    Head("Cost", 482, 54, "RIGHT")
+    Head("Cost (click)", 468, 68, "RIGHT")
 
     p.rows = {}
     for i = 1, VISIBLE do
@@ -186,7 +186,45 @@ local function Build(p)
         row.need.restore = function() return row.r and row.r.need or "" end
         row.have = S.Text(row, "GameFontHighlightSmall", "CENTER"); row.have:SetPoint("LEFT", 416, 0); row.have:SetWidth(38)
         row.buy = S.Text(row, "GameFontHighlightSmall", "CENTER"); row.buy:SetPoint("LEFT", 450, 0); row.buy:SetWidth(28)
-        row.cost = S.Text(row, "GameFontHighlightSmall", "RIGHT"); row.cost:SetPoint("RIGHT", -4, 0); row.cost:SetWidth(56)
+        -- Cost: click to switch between buying the item and buying what it is made from.
+        row.cost = CreateFrame("Button", nil, row)
+        row.cost:SetSize(62, ROW_H); row.cost:SetPoint("RIGHT", -2, 0)
+        row.cost.text = S.Text(row.cost, "GameFontHighlightSmall", "RIGHT")
+        row.cost.text:SetPoint("RIGHT", -2, 0); row.cost.text:SetWidth(60)
+        row.cost:SetScript("OnClick", function()
+            local r = row.r
+            if not r or not r.mats or r.quest then return end
+            local my = C.My()
+            my.mats[r.key] = not my.mats[r.key] or nil
+            ns.RefreshCons()
+        end)
+        row.cost:SetScript("OnEnter", function(self)
+            local r = row.r
+            if not r then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(r.item.name, 1, 1, 1)
+            if r.buy <= 0 then
+                GameTooltip:AddLine("You have enough.", 0.33, 1, 0.33)
+            elseif not r.quest then
+                GameTooltip:AddDoubleLine(("Buy %d ready made"):format(r.buy), r.cost and M.Money(r.cost) or "no price", 1, 1, 1, 1, 1, 1)
+            end
+            if r.mats and r.buy > 0 then
+                GameTooltip:AddDoubleLine(r.quest and "Hand in at the quest" or "Buy the materials",
+                    (r.matsCost and r.matsCost > 0) and (M.Money(r.matsCost) .. (r.matsUnknown and " +?" or "")) or "no price", 0.4, 0.73, 1, 1, 1, 1)
+                for _, m in ipairs(r.mats) do
+                    GameTooltip:AddLine(("  %d x %s%s"):format(m.need, M.ItemName(m.id) or ("item " .. m.id),
+                        m.vendor and " |cff888888(vendor)|r" or ""), 0.8, 0.8, 0.8)
+                end
+                if r.quest then
+                    GameTooltip:AddLine("This one binds when picked up, so the buy list gets what the quest asks for.", 0.5, 0.8, 1, true)
+                else
+                    GameTooltip:AddLine("Someone with the profession has to make it for you.", 0.6, 0.6, 0.6, true)
+                    GameTooltip:AddLine(r.useMats and "Click: buy the item ready made instead." or "Click: buy the materials instead.", 0.5, 0.8, 1, true)
+                end
+            end
+            GameTooltip:Show()
+        end)
+        row.cost:SetScript("OnLeave", GameTooltip_Hide)
         row:Hide()
         p.rows[i] = row
     end
@@ -213,10 +251,18 @@ local function Build(p)
     p.list:SetPoint("LEFT", p.add, "RIGHT", 6, 0)
     p.check = S.Button(p, "Check prices", 90, 20, function()
         local only = {}
-        for _, r in ipairs(C.Rows()) do if r.on then only[r.item.id] = math.max(1, r.buy) end end
+        for _, r in ipairs(C.Rows()) do
+            if r.on then
+                if not r.quest then only[r.item.id] = math.max(1, r.buy) end
+                -- the materials too, so both ways can be compared
+                for _, m in ipairs(r.mats or {}) do
+                    if not m.vendor then only[m.id] = math.max(only[m.id] or 0, math.max(1, m.need)) end
+                end
+            end
+        end
         if next(only) == nil then return ns.Print("Tick something first.") end
         M.CheckPrices(only)
-    end, "At the auction house: look up today's price of everything ticked.")
+    end, "At the auction house: look up today's price of everything ticked and of its materials.")
     p.check:SetPoint("LEFT", p.list, "RIGHT", 6, 0)
     p.src = S.Text(p, "GameFontDisableSmall", "RIGHT")
     p.src:SetPoint("BOTTOMRIGHT", -12, 14)
@@ -294,7 +340,17 @@ function ns.RefreshCons()
             local bags = r.have - r.bank
             row.have:SetText((bags > 0 and bags or "|cff5555550|r") .. (r.bank > 0 and (" |cff66bbff+%d|r"):format(r.bank) or ""))
             row.buy:SetText(r.buy > 0 and ("|cffffd100%d|r"):format(r.buy) or "|cff55ff55ok|r")
-            row.cost:SetText(r.buy > 0 and M.ShortMoney(r.cost) or "")
+            -- Blue "mats" = this row buys the materials; a green dot = the materials are cheaper.
+            local costText = ""
+            if r.buy > 0 then
+                if r.useMats then
+                    costText = "|cff66bbffmats|r " .. ((r.matsCost and r.matsCost > 0) and M.ShortMoney(r.matsCost) or "?")
+                else
+                    local cheaper = r.mats and r.cost and r.matsCost and r.matsCost > 0 and not r.matsUnknown and r.matsCost < r.cost
+                    costText = (cheaper and "|cff55ff55*|r " or "") .. (r.cost and M.ShortMoney(r.cost) or "?")
+                end
+            end
+            row.cost.text:SetText(costText)
             local a = r.on and 1 or 0.45
             row.what:SetAlpha(a); row.pick:SetAlpha(a); row.have:SetAlpha(a)
             row.buy:SetAlpha(a); row.cost:SetAlpha(a)

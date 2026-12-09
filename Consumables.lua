@@ -240,16 +240,17 @@ local function TooltipText(id)
     if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return nil end
     local ok, data = pcall(C_TooltipInfo.GetItemByID, id)
     if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
-    local parts = {}
+    local parts, charges = {}, nil
     for _, line in ipairs(data.lines) do
         local text = line.leftText
         if type(text) == "string" and not ns.IsSecret(text) then
             local low = text:lower()
             if low:find("^use:") or low:find("well fed") or low:find("^equip:") then parts[#parts + 1] = text end
+            charges = charges or tonumber(low:match("^(%d+) charges?$"))
         end
     end
     if #parts == 0 then return nil end
-    return table.concat(parts, " ")
+    return table.concat(parts, " "), charges
 end
 
 local cache = {}
@@ -264,11 +265,11 @@ function C.Info(id)
         C.pending = true
         return nil
     end
-    local text = TooltipText(id)
+    local text, charges = TooltipText(id)
     if not text then C.pending = true end
     local parsed = C.Parse(text or "")
     local info = { id = id, name = name, level = level or 0, icon = M.ItemIcon(id), stats = parsed.stats,
-        minutes = parsed.minutes }
+        minutes = parsed.minutes, charges = charges or C.CHARGES[id] or 1 }
     if text then cache[id] = info end
     return info
 end
@@ -304,6 +305,7 @@ function C.My()
     my.pick = my.pick or {}          -- [row key] = itemID chosen
     my.on = my.on or {}              -- [row key] = true/false (nil = default)
     my.need = my.need or {}          -- [row key] = amount typed by hand
+    my.mats = my.mats or {}          -- [row key] = true: buy the materials, not the item
     return my
 end
 
@@ -325,6 +327,7 @@ function C.NeedFor(g, info, my)
     local wph = my.wph or 0
     if (g.kind == "elixir" or g.kind == "food") and wph > 0 then minutes = math.min(minutes, 60 / wph) end
     local n = math.max(1, math.ceil(my.hours * 60 / minutes - 0.001))
+    if (info.charges or 1) > 1 then n = math.ceil(n / info.charges) end   -- one oil is good for several uses
     return n
 end
 
@@ -359,27 +362,54 @@ function C.Rows()
             end
             local bank = math.max(0, have - bags)   -- still in the bank: take it out before the raid
             local buy = math.max(0, need - have)
+            local mats, matsCost, matsUnknown = C.MatsFor(item.id, buy)
+            local quest = C.MADE[item.id] and C.MADE[item.id].quest or false
             rows[#rows + 1] = {
                 key = e.key, kind = g.kind, label = g.label, items = items, item = item, on = on and true or false,
                 need = need, typed = my.need[e.key] ~= nil, have = have, haveItem = haveItem, bank = bank, buy = buy, one = g.one,
                 minutes = Minutes(g.kind, item), price = M.Price(item.id), cost = M.CostFor(item.id, buy),
+                mats = mats, matsCost = matsCost, matsUnknown = matsUnknown, quest = quest,
+                useMats = mats ~= nil and (quest or my.mats[e.key] == true),
             }
         end
     end
     return rows
 end
 
--- What is ticked and still missing: { [itemID] = qty }, total cost, whether a price is unknown.
+-- What it takes to make qty of an item: { { id, need, vendor = price or nil }, ... },
+-- what the materials cost together (nil when none has a price), and whether a price is missing.
+function C.MatsFor(item, qty)
+    local made = C.MADE and C.MADE[item]
+    if not made then return nil end
+    local crafts = math.ceil(math.max(qty, 0) / (made.made or 1))
+    local list, total, unknown = {}, 0, false
+    for i = 1, #made, 2 do
+        local id, n = made[i], made[i + 1] * crafts
+        local vendor = C.VENDOR[id]
+        local cost = vendor and vendor * n or M.CostFor(id, n)
+        if cost then total = total + cost else unknown = true end
+        list[#list + 1] = { id = id, need = n, vendor = vendor }
+    end
+    return list, total, unknown
+end
+
+-- What is ticked and still missing: { [itemID] = qty } for the auction house, total cost,
+-- whether a price is unknown. Rows set to materials add their materials (not the vendor ones).
 function C.Shopping(rows)
     local want, total, unknown = {}, 0, false
     for _, r in ipairs(rows or C.Rows()) do
         if r.on and r.buy > 0 then
-            want[r.item.id] = math.max(want[r.item.id] or 0, r.buy)
+            if r.useMats then
+                for _, m in ipairs(r.mats) do
+                    if not m.vendor then want[m.id] = (want[m.id] or 0) + m.need end
+                end
+                total = total + (r.matsCost or 0)
+                if r.matsUnknown then unknown = true end
+            else
+                want[r.item.id] = math.max(want[r.item.id] or 0, r.buy)
+                if r.cost then total = total + r.cost else unknown = true end
+            end
         end
-    end
-    for id, qty in pairs(want) do
-        local cost = M.CostFor(id, qty)
-        if cost then total = total + cost else unknown = true end
     end
     return want, total, unknown
 end

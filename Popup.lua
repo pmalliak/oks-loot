@@ -141,6 +141,6 @@ function ns.HidePopup()
 end
 
 function ns.TestPopup()
-    local link = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury, Blessed Blade of the Windseeker]|h|r"
+    local link = "|cffff8000|Hitem:19019::::::::60:::::|h[Thunderfury, Blessed Blade of the Windseeker]|h|r"
     ns.ShowPopup(ns.MyName() or "You", link, 30, ns.db.options)
 end

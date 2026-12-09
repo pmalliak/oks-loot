@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- Consumables: item or materials. The Cost column compares buying the item
+  with buying what it is made from. A green star means the materials are
+  cheaper; hover Cost for both prices and the list of materials, click it to
+  put the materials on your buy list instead. Vendor materials (vials,
+  spices) are priced but never put on the auction house list.
+- Quest rewards that bind when picked up (the Blasted Lands buffs, Juju
+  Power, Juju Might) put what the quest asks for on the buy list.
+- Oils with charges count as several uses, so you need fewer of them.
+- Test popup: Thunderfury now shows in legendary orange.
+
 ## 0.7.3
 
 - Version check for loot officers and the master looter: the "Raid versions"

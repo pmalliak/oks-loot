@@ -369,6 +369,31 @@ do
   check(byKey["agi"].need == 12 and byKey["fl_titans"].need == 2, "wipes add elixirs, not flasks " .. byKey["agi"].need)
   my.wph = 0
 
+  -- materials: compare, switch per row, quest items always by their quest materials
+  PRICES[13465] = 4000; PRICES[13466] = 3000   -- silversage, plaguebloom
+  byKey = Rows()
+  agi = byKey["agi"]   -- need 3, have 1 mongoose: buy 2 = 2 crafts: 4 + 4 herbs + 2 vials
+  check(agi.mats and #agi.mats == 3 and agi.matsCost == 4 * 4000 + 4 * 3000 + 2 * 500 and not agi.matsUnknown, "mats cost " .. tostring(agi.matsCost))
+  check(not agi.useMats and agi.cost == 60000, "item mode by default")
+  my.mats["agi"] = true
+  local want, total = C.Shopping(C.Rows())
+  check(want[13465] == 4 and want[13466] == 4 and want[8925] == nil and want[13452] == nil, "mats on the list, no vendor vials")
+  my.mats["agi"] = nil
+  PRICES[8391] = 100; PRICES[8392] = 100; PRICES[8393] = 100
+  local bl = Rows()["bl_str"]
+  check(bl.quest and bl.useMats and bl.mats[1].id == 8391 and bl.mats[1].need == 3 and bl.matsCost == 600, "quest item by its materials")
+  PRICES[12431] = 200
+  ITEMS[12451] = { "Juju Power", 46, "Increases Strength by 30 for 30 min." }
+  my.wph = 4; my.hours = 4
+  local juju = Rows()["str"]
+  check(juju.item.id == 12451 and juju.need == 16 and juju.mats[1].need == 18 and juju.useMats, "juju: 3 e'ko give 3 " .. juju.need .. " " .. juju.mats[1].need)
+  my.wph = 0; my.hours = 3; ITEMS[12451] = nil; C.Forget()
+  -- oils: 5 charges each
+  ITEMS[20750] = { "Wizard Oil", 40, "Use: While applied to target weapon it increases spell damage by up to 24. Lasts for 30 minutes." }
+  my.spec = "MAGE:fire"
+  check(Rows()["w_wiz"].need == 2, "oil charges: 6 uses = 2 oils " .. Rows()["w_wiz"].need)
+  my.spec = "WARRIOR:arms"
+
   -- UI: header lines, alternative icons
   SlashCmdList.OKSLOOT("cons")
   local pane = OKSLootMainFrame.panes.cons
