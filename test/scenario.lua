@@ -1,0 +1,203 @@
+local ns = NS
+local function check(c, msg) if not c then error("FAIL: " .. msg, 2) end end
+local function has(pat) for _, m in ipairs(CHAT) do if m:find(pat, 1, true) then return true end end return false end
+local function lastAddon() return ADDONMSG[#ADDONMSG] end
+
+-- old 0.2.0 data is dropped cleanly
+OKSLootDB = { plusOnes = { ["Nikos Vale"] = { Need = 1 } }, pos = {} }
+FireEvent("ADDON_LOADED", "OKSLoot")
+check(#ns.db.options == 4 and ns.db.options[1].label == "MS Need" and ns.db.options[4].max == 97, "default options")
+check(next(ns.db.plusOnes) == nil, "old data cleared")
+check(PREFIXES == "OKSLoot", "prefix registered")
+
+RAID = {
+  { "Panos", "Malliak", "MAGE" }, { "Maria", "Stone", "WARRIOR" }, { "Nikos", "Vale", "MAGE" },
+  { "Eleni", "Forever EU", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Giorgos", "Ash", "MAGE" },
+}
+-- roll pattern incl. %1$s style
+check(("Nikos Vale rolls 55 (1-100)"):match(ns.RollPattern()) == "Nikos Vale", "pattern")
+
+-- Alt+click starts a roll: chat + addon start message
+local LINK = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
+KEYS.alt = true; HandleModifiedItemClick(LINK); KEYS.alt = false
+check(ns.session and ns.session.open, "roll started")
+check(has("RAID_WARNING Roll for "), "announced")
+check(has("MS Need /roll 100, MS Greed /roll 99, OS Need /roll 98, OS Greed /roll 97"), "roll text")
+local start = lastAddon()
+check(start.ch == "RAID" and start.m == "S\t30\tMS Need~100,MS Greed~99,OS Need~98,OS Greed~97\t19019", "start msg " .. start.m)
+
+-- raider side: popup from leader (Panos is leader in stub)
+ns.OnAddonMessage("OKSLoot", start.m, "RAID", "Panos-Malliak")
+check(OKSLootPopupFrame:IsShown(), "popup shown")
+check(OKSLootPopupFrame.buttons[1].text._text == "MS Need" and OKSLootPopupFrame.buttons[5].text._text == "Pass", "popup buttons")
+OKSLootPopupFrame.buttons[3]:Click()
+check(ROLLS_DONE[1] == "1-98" and not OKSLootPopupFrame:IsShown(), "popup rolls OS Need")
+-- pass button whispers the ML (here: ML is someone else)
+ns.OnAddonMessage("OKSLoot", start.m, "RAID", "Maria-Stone")
+OKSLootPopupFrame.buttons[5]:Click(); RunTimers()
+check(lastAddon().m == "P" and lastAddon().ch == "WHISPER" and lastAddon().target == "Maria-Stone", "pass whisper")
+-- popup off setting
+ns.db.popup = false
+ns.OnAddonMessage("OKSLoot", start.m, "RAID", "Panos-Malliak")
+check(not OKSLootPopupFrame:IsShown(), "popup disabled")
+ns.db.popup = true
+
+-- rolls with per-option pools
+ns.AddPlus("Nikos Vale", "msneed", 1)
+ns.AddPlus("Maria Stone", "msgreed", 2)
+FireEvent("CHAT_MSG_SYSTEM", "Nikos Vale rolls 95 (1-100)")
+FireEvent("CHAT_MSG_SYSTEM", "Kostas rolls 20 (1-100)")
+FireEvent("CHAT_MSG_SYSTEM", "Maria Stone rolls 99 (1-99)")
+FireEvent("CHAT_MSG_SYSTEM", "Giorgos Ash rolls 80 (1-99)")
+FireEvent("CHAT_MSG_SYSTEM", "Eleni rolls 70 (1-97)")
+FireEvent("CHAT_MSG_SYSTEM", "Panos Malliak rolls 40 (1-50)")
+ns.OnAddonMessage("OKSLoot", "P", "WHISPER", "Panos-Malliak")
+local order = {}
+for i, r in ipairs(ns.SortedRolls()) do order[i] = r.name .. ":" .. r.id .. ":" .. r.plus end
+local got = table.concat(order, " ")
+check(got == "Kostas Dawn:msneed:0 Nikos Vale:msneed:1 Giorgos Ash:msgreed:0 Maria Stone:msgreed:2 Eleni:osgreed:0", got)
+check(OKSLootRollFrame.note._text:find("Passed: Panos") and OKSLootRollFrame.note._text:find("1 roll"), "notes " .. tostring(OKSLootRollFrame.note._text))
+
+-- option without pool: plus ignored and toggle hidden
+ns.SetOptionPlus("osgreed", false)
+OKSLootRollFrame.rows[5]:Click()
+check(OKSLootRollFrame.plusToggle:IsShown() == false, "no +1 toggle for poolless option")
+OKSLootRollFrame.rows[1]:Click()
+check(OKSLootRollFrame.plusToggle:IsShown(), "toggle back")
+ns.SetOptionPlus("osgreed", true)
+
+-- award via ML, officer push queued
+ns.db.officers = { "Maria Stone" }
+LOOT = { LINK }; CANDS = { "Panos", "Kostas" }
+RunTimers(); ADDONMSG = {}
+OKSLootRollFrame.award:Click()
+RunTimers()
+check(#GIVEN == 1 and GIVEN[1][2] == "Kostas", "gave via ML")
+check(ns.GetPlus("Kostas Dawn", "msneed") == 1, "pool +1")
+check(has("goes to Kostas Dawn (MS Need, MS Need +1s: 1)"), "award announced")
+local sawE = false; for _, a in ipairs(ADDONMSG) do if a.m == "E" then sawE = true end end
+check(sawE, "end msg")
+check(#ns.db.history == 1 and ns.db.history[1].zone == "Hyjal Summit", "history with zone")
+local dmsgs = {}
+for _, a in ipairs(ADDONMSG) do if a.m:sub(1,1) == "D" then dmsgs[#dmsgs+1] = a end end
+check(#dmsgs >= 1 and dmsgs[1].ch == "GUILD", "officer push")
+
+-- officer receives: only from trusted
+local saveDB = ns.db
+local payloadMsgs = dmsgs
+OKSLootDB = nil
+local saveRaid = RAID
+RAID = { { "Maria", "Stone", "WARRIOR" }, { "Panos", "Malliak", "MAGE" } }   -- Maria's PC
+FireEvent("ADDON_LOADED", "OKSLoot")   -- fresh officer client
+check(ns.db ~= saveDB and #ns.db.history == 0, "fresh db")
+for _, a in ipairs(payloadMsgs) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
+check(#ns.db.history == 0, "untrusted ignored")
+ns.db.officers = { "Panos" }   -- first name only matches
+for _, a in ipairs(payloadMsgs) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
+check(#ns.db.history == 1 and ns.GetPlus("Kostas Dawn", "msneed") == 1 and ns.GetPlus("Nikos Vale", "msneed") == 1, "officer synced")
+check(ns.db.history[1].link == LINK and ns.db.history[1].label == "MS Need", "history fields survive")
+-- same data again: no duplicates
+for _, a in ipairs(payloadMsgs) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
+check(#ns.db.history == 1, "no duplicate history")
+-- sync request answered for trusted only
+ADDONMSG = {}
+ns.OnAddonMessage("OKSLoot", "R", "GUILD", "Stranger")
+RunTimers(); check(#ADDONMSG == 0, "stranger request ignored")
+ns.OnAddonMessage("OKSLoot", "R", "GUILD", "Panos-Malliak")
+RunTimers(); check(#ADDONMSG >= 1 and ADDONMSG[1].m:sub(1,1) == "D", "trusted request answered")
+-- blocked sends retry
+ADDONMSG = {}
+BLOCK_ADDON = true
+ns.CommSend("X", "GUILD")
+check(#ADDONMSG == 0, "blocked")
+BLOCK_ADDON = false
+RunTimers()
+check(#ADDONMSG == 1, "retried after block")
+ns.db = saveDB; OKSLootDB = saveDB; RAID = saveRaid
+
+-- tie + reroll
+LOOT, CANDS = {}, {}
+ns.StartRoll(LINK)
+FireEvent("CHAT_MSG_SYSTEM", "Giorgos Ash rolls 50 (1-99)")
+FireEvent("CHAT_MSG_SYSTEM", "Eleni rolls 50 (1-99)")
+local l = ns.SortedRolls()
+check(l[1].tie and l[2].tie, "tie")
+OKSLootRollFrame.tie:Click()
+check(has("Tie for"), "tie announced")
+FireEvent("CHAT_MSG_SYSTEM", "Eleni rolls 60 (1-99)")
+check(ns.SortedRolls()[1].name == "Eleni", "tie resolved")
+OKSLootRollFrame.plusToggle:Click()
+OKSLootRollFrame.award:Click()
+check(ns.GetPlus("Eleni", "msgreed") == 0, "no +1 when off")
+check(has("Trade "), "trade hint")
+
+-- history per raid; another raid next day
+SERVERTIME = 1765300000
+INSTANCE = { "Barrow Deeps", "raid" }
+ns.StartRoll(LINK)
+FireEvent("CHAT_MSG_SYSTEM", "Nikos Vale rolls 10 (1-100)")
+OKSLootRollFrame.award:Click()
+local raids = ns.Raids()
+check(#raids >= 2, "raids grouped: " .. #raids)
+SlashCmdList.OKSLOOT("history")
+check(OKSLootMainFrame:IsShown() and OKSLootMainFrame.panes.history:IsShown(), "history tab")
+local hp = OKSLootMainFrame.histPane
+check(hp.raidLabel._text:find("Barrow Deeps"), "newest raid first " .. hp.raidLabel._text)
+hp.prev:Click()
+check(hp.raidLabel._text:find("Hyjal Summit"), "older raid")
+-- undo via right click
+local before = ns.GetPlus("Kostas Dawn", "msneed")
+local row1 = hp.rows[1]
+local target = row1.e
+row1:Click("RightButton")
+check(ns.GetPlus(target.name, target.id) <= before, "undo")
+
+-- options tab editing
+SlashCmdList.OKSLOOT("options")
+local op = OKSLootMainFrame.optPane
+check(op:IsShown() and op.rows[1].label:GetText() == "MS Need", "options shown")
+op.rows[2].max:SetFocus(); op.rows[2].max:SetText("100"); op.rows[2].max:ClearFocus()
+check(ns.db.options[2].max == 99 and op.rows[2].max:GetText() == 99, "duplicate range refused + restored")
+op.rows[2].label:SetFocus(); op.rows[2].label:SetText("Main Greed"); op.rows[2].label:ClearFocus()
+check(ns.db.options[2].label == "Main Greed", "rename")
+op.rows[2].up:Click()
+check(ns.db.options[1].id == "msgreed", "move up")
+op.add:Click()
+check(#ns.db.options == 5 and ns.db.options[5].max == 96 and ns.db.options[5].plus == false, "add option")
+op.rows[5].plus:Click()
+check(ns.db.options[5].plus == true, "pool toggled")
+op.rows[5].del:Click()
+check(#ns.db.options == 4, "deleted")
+for i = 1, 3 do ns.RemoveOption(ns.db.options[1].id) end
+check(not ns.RemoveOption(ns.db.options[1].id), "keep one")
+ns.ResetOptions()
+check(#ns.db.options == 4 and ns.db.options[1].id == "msneed", "defaults back")
+op.secs:SetFocus(); op.secs:SetText("2"); op.secs:ClearFocus()
+check(ns.db.rollSeconds == 30, "bad seconds refused")
+op.offName:SetText("Giorgos Ash")
+-- officer add button is the 2nd button after the edit; find by text
+-- (use API directly)
+check(ns.ListAdd(ns.db.officers, "Giorgos Ash"), "officer add")
+check(not ns.ListAdd(ns.db.officers, "giorgos ash"), "no dup")
+
+-- +1 tab
+OKSLootMainFrame.tabs.plus:Click()
+local pp = OKSLootMainFrame.plusPane
+check(pp.heads[1]._text == "MS Need" and pp.heads[4]._text == "OS Greed", "plus headers")
+local nikos = pp.rows[3]
+check(nikos.name._text == "Nikos Vale", "row3")
+nikos.cells[2]:Click("LeftButton"); check(ns.GetPlus("Nikos Vale", "msgreed") == 1, "click +1")
+nikos.cells[2]:Click("RightButton"); nikos.cells[2]:Click("RightButton"); check(ns.GetPlus("Nikos Vale", "msgreed") == 0, "floor")
+
+-- export/import
+local ex = ns.Export()
+ns.ResetPlus()
+local ok, n = ns.Import(ex)
+check(ok and ns.GetPlus("Kostas Dawn", "msneed") >= 0, "import")
+check(not ns.Import("OKSLOOT2;x"), "old format refused")
+
+-- solo test popup
+RAID = { { "Panos", "Malliak", "MAGE" } }
+SlashCmdList.OKSLOOT("test")
+check(OKSLootPopupFrame:IsShown(), "test popup")
+SlashCmdList.OKSLOOT("help")

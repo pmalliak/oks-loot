@@ -1,0 +1,246 @@
+-- Comm.lua: addon messages.
+--  * Roll popups: the master looter tells the group an item is up, raiders who
+--    have OKS Loot get buttons that /roll for them. Pass goes back by whisper.
+--  * Officer sync: +1s and history go over the guild channel. A client only
+--    takes data from names on its own "Loot officers" list.
+-- Forever blocks addon messages during boss fights, so sends retry later.
+local ADDON, ns = ...
+
+local PREFIX = "OKSLoot"
+local SEP = "\t"
+local CHUNK = 200
+local HISTORY_PUSH = 25     -- newest entries sent after an edit
+local HISTORY_SYNC = 200    -- newest entries sent when someone asks
+local outbox, sending = {}, false
+local inbox = {}
+local msgSeq = 0
+
+local function Ok(sent, res)
+    -- Older clients return nothing or true, newer ones an enum (0 = success).
+    return sent and (res == nil or res == true or res == 0)
+end
+
+local function RawSend(msg, channel, target)
+    if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return false end
+    return Ok(pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, channel, target))
+end
+
+-- Queue messages; send a few per second; retry for a while when blocked.
+local function Pump()
+    if #outbox == 0 then sending = false; return end
+    sending = true
+    local m = outbox[1]
+    if RawSend(m.msg, m.channel, m.target) then
+        table.remove(outbox, 1)
+        C_Timer.After(0.15, Pump)
+    else
+        m.tries = (m.tries or 0) + 1
+        if m.tries > 40 then table.remove(outbox, 1) end   -- about 7 minutes
+        C_Timer.After(10, Pump)
+    end
+end
+
+local function Send(msg, channel, target)
+    if #msg > 255 then return end
+    outbox[#outbox + 1] = { msg = msg, channel = channel, target = target }
+    if not sending then Pump() end
+end
+ns.CommSend = Send
+
+local function GroupChannel()
+    if IsInRaid() then return "RAID" end
+    if IsInGroup() then return "PARTY" end
+    return nil
+end
+
+---------------------------------------------------------------------------
+-- Roll popups.
+---------------------------------------------------------------------------
+-- A link for an item ID; "item:ID" until the client has the item cached.
+function ns.ItemLink(itemID)
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local _, link = getInfo and getInfo(itemID)
+    if link then return link end
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
+    return ("|cffffffff|Hitem:%d|h[Item %d]|h|r"):format(itemID, itemID)
+end
+---------------------------------------------------------------------------
+local function EncodeOptions()
+    local parts = {}
+    for _, o in ipairs(ns.db.options) do parts[#parts + 1] = o.label .. "~" .. o.max end
+    return table.concat(parts, ",")
+end
+
+function ns.SendStart(link, secs)
+    local ch = GroupChannel()
+    if ch then
+        -- Send the item ID, not the link: links can be long and messages stop at 255 bytes.
+        local itemID = link:match("|Hitem:(%d+)") or "0"
+        Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), ch)
+    elseif ns.ShowPopup then
+        ns.ShowPopup(ns.MyName(), link, secs, ns.db.options)   -- solo: show it to yourself
+    end
+end
+
+function ns.SendEnd()
+    local ch = GroupChannel()
+    if ch then Send("E", ch) elseif ns.HidePopup then ns.HidePopup() end
+end
+
+function ns.SendPass(ml)
+    if ml and ns.Key(ml) == ns.Key(ns.MyName()) then
+        ns.OnPass(ml)
+    elseif ml then
+        Send("P", "WHISPER", ns.WhisperName(ml))
+    end
+end
+
+-- Only take roll-outs from the leader or an assistant (any member in a party).
+local function MayRollOut(sender)
+    local m = ns.FindMember(sender)
+    if not m then return false end
+    if not IsInRaid() then return true end
+    return UnitIsGroupLeader(m.unit) or UnitIsGroupAssistant(m.unit)
+end
+
+---------------------------------------------------------------------------
+-- Officer sync.
+---------------------------------------------------------------------------
+-- Lines are joined with "^" and fields with "~" (no newlines in addon messages).
+local function Safe(s) return (tostring(s or ""):gsub("[~%^\n\t]", " ")) end
+
+local function EncodeHistory(e)
+    return table.concat({ e.t or 0, Safe(e.zone), Safe(e.link), Safe(e.name), Safe(e.id),
+        Safe(e.label), e.roll or 0, e.plus or 0, Safe(e.by) }, "~")
+end
+
+local function DecodeHistory(line)
+    local t, zone, link, name, id, label, roll, plus, by =
+        line:match("^(%d+)~(.-)~(.-)~(.-)~(.-)~(.-)~(%d+)~(%d+)~(.-)$")
+    if not t then return nil end
+    return { t = tonumber(t), zone = zone, link = link, name = name, id = id, label = label,
+        roll = tonumber(roll), plus = tonumber(plus), by = by ~= "" and by or nil }
+end
+
+local function HistoryKey(e)
+    return ("%d|%s|%s"):format(e.t or 0, ns.Key(e.name) or "", tostring((e.link or ""):match("item:(%d+)") or e.link))
+end
+
+local function Payload(count)
+    local lines = { "U" .. (ns.db.updated or 0), ns.EncodePlus() }
+    local h = ns.db.history
+    for i = math.max(1, #h - count + 1), #h do lines[#lines + 1] = EncodeHistory(h[i]) end
+    return table.concat(lines, "^")
+end
+
+local function SendPayload(text)
+    if not (IsInGuild and IsInGuild()) then return false end
+    msgSeq = msgSeq + 1
+    local n = math.max(1, math.ceil(#text / CHUNK))
+    for i = 1, n do
+        Send(table.concat({ "D", msgSeq, i, n, text:sub((i - 1) * CHUNK + 1, i * CHUNK) }, SEP), "GUILD")
+    end
+    return true
+end
+
+local pushQueued = false
+function ns.QueueOfficerPush()
+    if pushQueued or #ns.db.officers == 0 then return end
+    pushQueued = true
+    C_Timer.After(3, function()
+        pushQueued = false
+        SendPayload(Payload(HISTORY_PUSH))
+    end)
+end
+
+function ns.RequestSync()
+    if #ns.db.officers == 0 then
+        ns.Print("Add the loot officers first (Options tab), then ask again.")
+        return
+    end
+    if IsInGuild and IsInGuild() then
+        Send("R", "GUILD")
+        ns.Print("Asked the loot officers for their +1s and history.")
+    else
+        ns.Print("You need to be in a guild to sync.")
+    end
+end
+
+-- Merge data from a trusted officer. Newer counters win; history is merged.
+function ns.ApplyPayload(text, sender)
+    local lines = {}
+    for line in (text .. "^"):gmatch("(.-)%^") do lines[#lines + 1] = line end
+    local updated = tonumber((lines[1] or ""):match("^U(%d+)$"))
+    if not updated then return false end
+    local changed = false
+    if updated > (ns.db.updated or 0) then
+        local plus = ns.DecodePlus(lines[2] or "")
+        if plus then
+            ns.db.plusOnes = plus
+            ns.db.updated = updated
+            changed = true
+        end
+    end
+    local have = {}
+    for _, e in ipairs(ns.db.history) do have[HistoryKey(e)] = true end
+    for i = 3, #lines do
+        local e = DecodeHistory(lines[i])
+        if e and not have[HistoryKey(e)] then
+            ns.db.history[#ns.db.history + 1] = e
+            have[HistoryKey(e)] = true
+            changed = true
+        end
+    end
+    if changed then
+        table.sort(ns.db.history, function(a, b) return (a.t or 0) < (b.t or 0) end)
+        ns.lastSync = { from = ns.Clean(sender), at = time() }
+        ns.Changed()
+    end
+    return changed
+end
+
+---------------------------------------------------------------------------
+-- Receiving.
+---------------------------------------------------------------------------
+function ns.OnAddonMessage(prefix, msg, channel, sender)
+    if prefix ~= PREFIX or type(msg) ~= "string" or ns.IsSecret(msg) or ns.IsSecret(sender) then return end
+    local kind = msg:sub(1, 1)
+    local me = ns.Key(ns.MyName())
+
+    if kind == "S" then
+        local secs, opts, itemID = msg:match("^S\t(%d+)\t(.-)\t(%d+)$")
+        if not secs or not ns.db.popup or not MayRollOut(sender) then return end
+        local list = {}
+        for label, max in opts:gmatch("([^,~]+)~(%d+)") do list[#list + 1] = { label = label, max = tonumber(max) } end
+        if #list > 0 and ns.ShowPopup then ns.ShowPopup(sender, ns.ItemLink(tonumber(itemID)), tonumber(secs), list) end
+    elseif kind == "E" then
+        if ns.HidePopup and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) then ns.HidePopup() end
+    elseif kind == "P" then
+        ns.OnPass(sender)
+    elseif kind == "R" then
+        if ns.Key(sender) == me or not ns.ListHas(ns.db.officers, sender) then return end
+        if #ns.db.history == 0 and next(ns.db.plusOnes) == nil then return end
+        C_Timer.After(1 + math.random() * 3, function() SendPayload(Payload(HISTORY_SYNC)) end)
+    elseif kind == "D" then
+        if ns.Key(sender) == me or not ns.ListHas(ns.db.officers, sender) then return end
+        local seq, i, n, part = msg:match("^D\t(%d+)\t(%d+)\t(%d+)\t(.*)$")
+        i, n = tonumber(i), tonumber(n)
+        if not seq or not i or not n or n > 200 then return end
+        local id = (ns.Key(sender) or "?") .. "#" .. seq
+        local b = inbox[id] or { n = n, parts = {}, got = 0, t = GetTime() }
+        inbox[id] = b
+        if not b.parts[i] then b.parts[i] = part; b.got = b.got + 1 end
+        if b.got == b.n then
+            inbox[id] = nil
+            ns.ApplyPayload(table.concat(b.parts), sender)
+        end
+        -- Drop half-received data older than two minutes.
+        for k, v in pairs(inbox) do if GetTime() - v.t > 120 then inbox[k] = nil end end
+    end
+end
+
+function ns.InitComm()
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+        C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+    end
+end

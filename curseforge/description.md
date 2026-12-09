@@ -1,0 +1,30 @@
+# OKS Loot
+
+A loot addon from **One Knight Stands** for WoW Forever. You decide the roll options, and each option keeps its own +1 pool, so a player who won an MS Need item last week still has a fair chance on an OS Greed roll tonight.
+
+## How it works
+
+1. The master looter Alt+clicks an item in the loot window, bags or a chat link.
+2. The raid sees a raid warning with the roll ranges, for example: MS Need /roll 100, MS Greed /roll 99, OS Need /roll 98, OS Greed /roll 97.
+3. Raiders with OKS Loot get a small popup with one button per option and Pass. Everyone else just types /roll. Pugs don't need the addon.
+4. The master looter sees the rolls sorted by option (top option first), then by fewest +1s in that option, then by the roll. One click on Award hands the item over by master loot and adds a +1 to that option's pool.
+
+## Features
+
+- **Your own loot options**: up to 6, each with a name, a roll range, a place in the order and a +1 pool you can switch on or off. Pass is always there.
+- **Separate +1 pools**: winning an MS Need item only raises MS Need +1s.
+- **Roll popup** for raiders who have the addon. One click rolls the right range.
+- **Roll window** for the master looter: live rolls, passes, a tie warning with a Reroll button, and Award with master loot (or a reminder to trade).
+- **+1s tab**: every player's +1s per option. Click to add or remove, post them to raid chat, export, import or reset (for a new tier).
+- **History per raid night**: every award with time, item, player, option and roll. Browse raid by raid, post a raid's loot to chat, right click to undo a mistake.
+- **Loot officers**: add your officers and their copies of the +1s and history stay in sync through the guild channel. Data is only accepted from names on your own list.
+- **Flat, dark look** that fits EllesmereUI and similar UIs.
+
+## Commands
+
+`/okl` window · `/okl options` loot options and settings · `/okl history` loot history · `/okl roll [item]` roll out an item · `/okl sync` ask the officers for data · `/okl test` show the roll popup
+
+## Notes
+
+- WoW Forever blocks addon messages during boss fights. Popups and officer sync wait and send after the fight; /roll in chat always works.
+- Only one person needs to run the loot. Officers and raiders install it for the popup and the shared +1s.

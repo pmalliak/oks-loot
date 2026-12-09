@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.3.0
+
+- First release.
+- Loot options you set yourself: name, roll range, order (the top one wins first) and whether winning it costs a +1 from that option's own pool. Default: MS Need (/roll 100), MS Greed (99), OS Need (98), OS Greed (97), all with +1s. Pass is always there.
+- Alt+click an item (bags, loot window or chat link) to roll it out. Raiders with OKS Loot get a popup with a button per option and Pass; everyone else types /roll.
+- Roll window for the master looter: rolls sorted by option, then fewest +1s in that option, then the roll. Ties get a Reroll button. Award hands the item over by master loot and adds the +1.
+- +1s tab (click to change, post to raid, export, import, reset), History tab grouped per raid night (right click to undo an award) and Options tab.
+- Loot officers: +1s and history are shared through the guild with the officers on your list.

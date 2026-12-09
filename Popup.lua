@@ -1,0 +1,129 @@
+-- Popup.lua: the raider's roll popup. One button per loot option, plus Pass.
+local ADDON, ns = ...
+local S = ns.Style
+
+local pop
+
+local function Build()
+    pop = CreateFrame("Frame", "OKSLootPopupFrame", UIParent, S.TEMPLATE)
+    pop:SetSize(300, 96)
+    pop:SetFrameStrata("DIALOG")
+    pop:SetClampedToScreen(true)
+    pop:EnableMouse(true)
+    pop:SetMovable(true)
+    pop:RegisterForDrag("LeftButton")
+    pop:SetScript("OnDragStart", pop.StartMoving)
+    pop:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local p, _, rp, x, y = self:GetPoint(1)
+        ns.db.pos.popup = { p, rp, x, y }
+    end)
+    local pos = ns.db.pos.popup
+    if pos then pop:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else pop:SetPoint("TOP", 0, -160) end
+    S.Flat(pop); S.Fill(pop, S.BG); S.Shadow(pop)
+    pop:Hide()
+
+    pop.icon = pop:CreateTexture(nil, "ARTWORK")
+    pop.icon:SetSize(32, 32)
+    pop.icon:SetPoint("TOPLEFT", 10, -10)
+    pop.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local itemBtn = CreateFrame("Button", nil, pop)
+    itemBtn:SetPoint("TOPLEFT", pop.icon, "TOPRIGHT", 8, 0)
+    itemBtn:SetSize(240, 16)
+    pop.item = S.Text(itemBtn, "GameFontHighlight")
+    pop.item:SetPoint("LEFT")
+    pop.item:SetWidth(240)
+    itemBtn:SetScript("OnEnter", function(self)
+        if pop.link then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink(pop.link)
+            GameTooltip:Show()
+        end
+    end)
+    itemBtn:SetScript("OnLeave", GameTooltip_Hide)
+
+    pop.from = S.Text(pop, "GameFontDisableSmall")
+    pop.from:SetPoint("TOPLEFT", pop.icon, "TOPRIGHT", 8, -18)
+
+    pop.bar = CreateFrame("StatusBar", nil, pop)
+    pop.bar:SetPoint("TOPLEFT", 10, -48)
+    pop.bar:SetPoint("TOPRIGHT", -10, -48)
+    pop.bar:SetHeight(4)
+    pop.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    pop.bar:SetStatusBarColor(S.ACCENT[1], S.ACCENT[2], S.ACCENT[3], 1)
+    pop.bar:SetMinMaxValues(0, 1)
+    local bg = pop.bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.16, 0.165, 0.18, 1)
+
+    pop.buttons = {}
+    pop:SetScript("OnUpdate", function(self)
+        if not self.ends then return end
+        local left = self.ends - GetTime()
+        if left <= 0 then self:Hide(); return end
+        self.bar:SetValue(left / self.total)
+    end)
+end
+
+local function Button(i)
+    local b = pop.buttons[i]
+    if not b then
+        b = S.Button(pop, "", 60, 22, nil)
+        pop.buttons[i] = b
+    end
+    return b
+end
+
+-- from: who rolled it out; options: { { label, max }, ... } in priority order.
+function ns.ShowPopup(from, link, secs, options)
+    if not pop then Build() end
+    pop.link, pop.ends, pop.total = link, GetTime() + (secs or 30), secs or 30
+    ns.popupFrom = from
+    pop.item:SetText(link)
+    local itemID = tonumber(link:match("|Hitem:(%d+)") or "")
+    local icon = itemID and (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
+        or GetItemIcon and GetItemIcon(itemID))
+    pop.icon:SetTexture(icon or 134400)
+    pop.from:SetText("Rolled out by " .. (ns.Clean(from):match("^(%S+)") or from))
+
+    local count = #options + 1
+    local width = math.max(300, count * 74 + 14)
+    pop:SetWidth(width)
+    local bw = math.floor((width - 20 - (count - 1) * 4) / count)
+    for i = 1, math.max(count, #pop.buttons) do
+        local b = Button(i)
+        if i <= count then
+            local o = options[i]
+            b:SetSize(bw, 22)
+            b:ClearAllPoints()
+            b:SetPoint("BOTTOMLEFT", 10 + (i - 1) * (bw + 4), 10)
+            if o then
+                b:SetText(o.label)
+                b:SetScript("OnClick", function()
+                    RandomRoll(1, o.max)
+                    pop:Hide()
+                end)
+            else
+                b:SetText("Pass")
+                b:SetScript("OnClick", function()
+                    ns.SendPass(from)
+                    pop:Hide()
+                end)
+            end
+            b:Show()
+        else
+            b:Hide()
+        end
+    end
+    pop:Show()
+end
+
+function ns.HidePopup()
+    if pop then pop:Hide() end
+end
+
+function ns.TestPopup()
+    local link = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury, Blessed Blade of the Windseeker]|h|r"
+    ns.ShowPopup(ns.MyName() or "You", link, 30, ns.db.options)
+end

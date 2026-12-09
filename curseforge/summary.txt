@@ -1,0 +1,1 @@
+Loot rolls with your own options (MS Need, MS Greed, OS Need...), a separate +1 pool per option, a roll popup and per-raid history.

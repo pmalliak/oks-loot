@@ -1,0 +1,697 @@
+-- Core.lua: loot roll-outs with options you define (name, roll range, order,
+-- and whether winning it costs a +1 from that option's own pool).
+-- Whoever runs the loot (the master looter) needs it; raiders with it get a
+-- roll popup, raiders without it type /roll.
+local ADDON, ns = ...
+
+ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version"))
+    or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or "dev"
+
+ns.MAX_OPTIONS = 6
+
+-- Options in priority order: the first one wins over the second, and so on.
+-- Pass is always there and is not an option.
+ns.DEFAULT_OPTIONS = {
+    { id = "msneed", label = "MS Need", max = 100, plus = true },
+    { id = "msgreed", label = "MS Greed", max = 99, plus = true },
+    { id = "osneed", label = "OS Need", max = 98, plus = true },
+    { id = "osgreed", label = "OS Greed", max = 97, plus = true },
+}
+
+local HISTORY_MAX = 1000
+
+local function Print(msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd100OKS Loot|r: " .. tostring(msg))
+end
+ns.Print = Print
+
+local function IsSecret(v)
+    return issecretvalue ~= nil and issecretvalue(v) == true
+end
+ns.IsSecret = IsSecret
+
+local function Changed()
+    if ns.OnDataChanged then ns.OnDataChanged() end
+end
+ns.Changed = Changed
+
+-- Counters or history changed: remember when, and tell the officers.
+local function DataEdited()
+    ns.db.updated = (GetServerTime and GetServerTime()) or time()
+    Changed()
+    if ns.QueueOfficerPush then ns.QueueOfficerPush() end
+end
+ns.DataEdited = DataEdited
+
+---------------------------------------------------------------------------
+-- Names. Forever has no realms: a character is "First Last". UnitName gives
+-- the last name where the realm would be (or a server label). Chat, rolls and
+-- the loot API may use "First", "First Last" or "First-Last".
+---------------------------------------------------------------------------
+local function Trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+ns.Trim = Trim
+
+local function RealmKey()
+    local r = GetRealmName and GetRealmName() or ""
+    if IsSecret(r) or type(r) ~= "string" then return "" end
+    return (r:gsub("[%s%-]", "")):lower()
+end
+
+function ns.Clean(name)
+    name = Trim((name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+    local before, after = name:match("^(.-)%-([^%-]+)$")
+    if before and before ~= "" and (after:gsub("[%s%-]", "")):lower() == RealmKey() then
+        name = before
+    end
+    return name
+end
+
+function ns.Key(name)
+    if type(name) ~= "string" or IsSecret(name) then return nil end
+    local k = ns.Clean(name):gsub("%-", " "):gsub("%s+", " ")
+    if k == "" then return nil end
+    return k:lower()
+end
+
+-- "First Last" becomes "First-Last": the spelling whispers want.
+function ns.WhisperName(name)
+    local first, last = ns.Clean(name):match("^(%S+)%s+(.+)$")
+    if first then return first .. "-" .. last end
+    return ns.Clean(name)
+end
+
+function ns.FullName(unit)
+    local first, last = UnitName(unit)
+    if first == nil or IsSecret(first) or first == "" then return nil end
+    if last ~= nil and not IsSecret(last) and last ~= "" and not first:find(" ", 1, true)
+        and (last:gsub("[%s%-]", "")):lower() ~= RealmKey() then
+        return first .. " " .. last
+    end
+    return first
+end
+
+function ns.MyName() return ns.FullName("player") end
+
+function ns.Roster()
+    local list = {}
+    local function add(unit)
+        if not UnitExists(unit) then return end
+        local name = ns.FullName(unit)
+        if not name then return end
+        local _, class = UnitClass(unit)
+        list[#list + 1] = {
+            unit = unit, name = name, key = ns.Key(name),
+            first = (name:match("^(%S+)") or name):lower(), class = class,
+        }
+    end
+    if IsInRaid() then
+        for i = 1, GetNumGroupMembers() do add("raid" .. i) end
+    else
+        add("player")
+        if IsInGroup() then
+            for i = 1, GetNumSubgroupMembers() do add("party" .. i) end
+        end
+    end
+    return list
+end
+
+-- A bare first name only matches when exactly one member has it.
+function ns.FindMember(name, roster)
+    local key = ns.Key(name)
+    if not key then return nil end
+    roster = roster or ns.Roster()
+    for _, m in ipairs(roster) do
+        if m.key == key then return m end
+    end
+    if not key:find(" ", 1, true) then
+        local hit
+        for _, m in ipairs(roster) do
+            if m.first == key then
+                if hit then return nil end
+                hit = m
+            end
+        end
+        return hit
+    end
+    return nil
+end
+
+-- Name lists (officers, trusted senders) hold "First Last" strings.
+function ns.ListHas(list, name)
+    local key = ns.Key(name)
+    if not key then return false end
+    for _, n in ipairs(list) do
+        if ns.Key(n) == key then return true end
+        -- A list entry without a last name matches any last name.
+        local k = ns.Key(n)
+        if k and not k:find(" ", 1, true) and key:match("^(%S+)") == k then return true end
+    end
+    return false
+end
+
+function ns.ListAdd(list, name)
+    name = ns.Clean(name or "")
+    if name == "" or ns.ListHas(list, name) then return false end
+    list[#list + 1] = name
+    return true
+end
+
+function ns.ListRemove(list, name)
+    local key = ns.Key(name)
+    for i = #list, 1, -1 do
+        if ns.Key(list[i]) == key then table.remove(list, i) end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Loot options.
+---------------------------------------------------------------------------
+function ns.OptionById(id)
+    for i, o in ipairs(ns.db.options) do
+        if o.id == id then return o, i end
+    end
+    return nil
+end
+
+function ns.OptionForRange(low, high)
+    if low ~= 1 then return nil end
+    for i, o in ipairs(ns.db.options) do
+        if o.max == high then return o, i end
+    end
+    return nil
+end
+
+function ns.AddOption()
+    local opts = ns.db.options
+    if #opts >= ns.MAX_OPTIONS then return nil, ("At most %d options."):format(ns.MAX_OPTIONS) end
+    local used = {}
+    for _, o in ipairs(opts) do used[o.max] = true end
+    local max = 100
+    while used[max] and max > 2 do max = max - 1 end
+    ns.db.nextId = (ns.db.nextId or 0) + 1
+    local o = { id = "opt" .. ns.db.nextId, label = "Option " .. (#opts + 1), max = max, plus = false }
+    opts[#opts + 1] = o
+    Changed()
+    return o
+end
+
+function ns.RemoveOption(id)
+    local opts = ns.db.options
+    if #opts <= 1 then return false, "Keep at least one option." end
+    local _, i = ns.OptionById(id)
+    if not i then return false, "No such option." end
+    table.remove(opts, i)
+    Changed()
+    return true
+end
+
+function ns.MoveOption(id, delta)
+    local opts = ns.db.options
+    local _, i = ns.OptionById(id)
+    local j = i and i + delta
+    if not j or j < 1 or j > #opts then return false end
+    opts[i], opts[j] = opts[j], opts[i]
+    Changed()
+    return true
+end
+
+function ns.SetOptionLabel(id, label)
+    local o = ns.OptionById(id)
+    if not o or type(label) ~= "string" then return false, "No such option." end
+    label = Trim((label:gsub("[|\t:,;=~]", "")))
+    if label == "" then return false, "The name can't be empty." end
+    if #label > 16 then label = label:sub(1, 16) end
+    o.label = label
+    Changed()
+    return true
+end
+
+function ns.SetOptionMax(id, max)
+    local o = ns.OptionById(id)
+    max = tonumber(max)
+    if not o then return false, "No such option." end
+    if not max or max ~= math.floor(max) or max < 2 or max > 10000 then
+        return false, "The roll must be a whole number from 2 to 10000."
+    end
+    for _, other in ipairs(ns.db.options) do
+        if other ~= o and other.max == max then
+            return false, ("%s already uses /roll %d."):format(other.label, max)
+        end
+    end
+    o.max = max
+    Changed()
+    return true
+end
+
+function ns.SetOptionPlus(id, on)
+    local o = ns.OptionById(id)
+    if not o then return false end
+    o.plus = on and true or false
+    Changed()
+    return true
+end
+
+function ns.ResetOptions()
+    ns.db.options = {}
+    for i, o in ipairs(ns.DEFAULT_OPTIONS) do
+        ns.db.options[i] = { id = o.id, label = o.label, max = o.max, plus = o.plus }
+    end
+    Changed()
+end
+
+-- Label for an option id, also for options that were deleted later.
+function ns.LabelFor(id)
+    local o = ns.OptionById(id)
+    if o then return o.label end
+    return ns.db.labels[id] or id
+end
+
+---------------------------------------------------------------------------
+-- +1 pools: one counter per option that has a pool, per player.
+---------------------------------------------------------------------------
+local function Entry(name, create)
+    local key = ns.Key(name)
+    if not key then return nil end
+    for stored, e in pairs(ns.db.plusOnes) do
+        if ns.Key(stored) == key then return e, stored end
+    end
+    if not create then return nil end
+    local clean = ns.Clean(name)
+    ns.db.plusOnes[clean] = {}
+    return ns.db.plusOnes[clean], clean
+end
+ns.Entry = Entry
+
+function ns.GetPlus(name, id)
+    local e = Entry(name)
+    return e and (e[id] or 0) or 0
+end
+
+function ns.AddPlus(name, id, delta)
+    local e = Entry(name, true)
+    if not e or not id then return 0 end
+    local n = math.max(0, (e[id] or 0) + (delta or 1))
+    e[id] = n > 0 and n or nil
+    DataEdited()
+    return n
+end
+
+function ns.ResetPlus()
+    wipe(ns.db.plusOnes)
+    DataEdited()
+end
+
+-- Text form of the counters: "name=id:n,id:n;name=..."
+function ns.EncodePlus()
+    local parts = {}
+    for name, e in pairs(ns.db.plusOnes) do
+        local cats = {}
+        for id, n in pairs(e) do
+            if n > 0 then cats[#cats + 1] = id .. ":" .. n end
+        end
+        table.sort(cats)
+        if #cats > 0 then parts[#parts + 1] = name .. "=" .. table.concat(cats, ",") end
+    end
+    table.sort(parts)
+    return table.concat(parts, ";")
+end
+
+function ns.DecodePlus(text)
+    local fresh = {}
+    for part in (text or ""):gmatch("[^;]+") do
+        local name, rest = part:match("^(.-)=(.+)$")
+        if not name or Trim(name) == "" then return nil, "Broken entry: " .. part end
+        local e = {}
+        for id, v in rest:gmatch("([^,:]+):(%d+)") do e[id] = tonumber(v) end
+        fresh[Trim(name)] = e
+    end
+    return fresh
+end
+
+function ns.Export()
+    return "OKSLOOT3;" .. ns.EncodePlus()
+end
+
+function ns.Import(text)
+    if type(text) ~= "string" then return false, "Nothing to import." end
+    text = Trim(text)
+    if text:sub(1, 9) ~= "OKSLOOT3;" then return false, "This is not an OKS Loot export." end
+    local fresh, err = ns.DecodePlus(text:sub(10))
+    if not fresh then return false, err end
+    local n = 0
+    for _ in pairs(fresh) do n = n + 1 end
+    ns.db.plusOnes = fresh
+    DataEdited()
+    return true, n
+end
+
+---------------------------------------------------------------------------
+-- History, grouped per raid night: the date plus the instance name.
+---------------------------------------------------------------------------
+function ns.CurrentRaidName()
+    local name, kind = GetInstanceInfo()
+    if name and not IsSecret(name) and kind and kind ~= "none" then return name end
+    return "Outside"
+end
+
+function ns.AddHistory(e)
+    local h = ns.db.history
+    h[#h + 1] = e
+    while #h > HISTORY_MAX do table.remove(h, 1) end
+end
+
+-- Raids, newest first: { key, date, zone, items = { entries, newest first } }
+function ns.Raids()
+    local byKey, list = {}, {}
+    for i = #ns.db.history, 1, -1 do
+        local e = ns.db.history[i]
+        local day = date("%Y-%m-%d", e.t)
+        local key = day .. " " .. (e.zone or "?")
+        local r = byKey[key]
+        if not r then
+            r = { key = key, day = day, zone = e.zone or "?", t = e.t, items = {} }
+            byKey[key] = r
+            list[#list + 1] = r
+        end
+        r.items[#r.items + 1] = e
+    end
+    return list
+end
+
+---------------------------------------------------------------------------
+-- Chat out. Only call these from a click: Forever may block chat that an
+-- addon sends from a timer or an event.
+---------------------------------------------------------------------------
+local function SendChat(msg, channel)
+    local f = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if not f or not pcall(f, msg, channel) then Print(msg) end
+end
+
+function ns.CanWarn()
+    return UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")
+end
+
+function ns.Say(msg, warn)
+    if IsInRaid() then
+        SendChat(msg, (warn and ns.db.raidWarning and ns.CanWarn()) and "RAID_WARNING" or "RAID")
+    elseif IsInGroup() then
+        SendChat(msg, "PARTY")
+    else
+        Print(msg)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Roll-outs (master looter side).
+---------------------------------------------------------------------------
+local ROLL_PATTERN
+function ns.RollPattern()
+    if ROLL_PATTERN then return ROLL_PATTERN end
+    local p = RANDOM_ROLL_RESULT or "%s rolls %d (%d-%d)"
+    p = p:gsub("%%(%d)%$", "%%")   -- "%1$s" style becomes "%s"
+    p = p:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
+    p = p:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
+    ROLL_PATTERN = "^" .. p .. "$"
+    return ROLL_PATTERN
+end
+
+function ns.RollText()
+    local parts = {}
+    for _, o in ipairs(ns.db.options) do parts[#parts + 1] = ("%s /roll %d"):format(o.label, o.max) end
+    return table.concat(parts, ", ")
+end
+
+function ns.StartRoll(link)
+    if type(link) ~= "string" or not link:find("|Hitem:", 1, true) then
+        Print("Alt+click an item, or type /okl roll and shift+click the item.")
+        return
+    end
+    local secs = ns.db.rollSeconds
+    ns.session = {
+        link = link, itemID = tonumber(link:match("|Hitem:(%d+)")),
+        ends = GetTime() + secs, open = true, rolls = {}, ignored = 0, passed = {},
+    }
+    ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
+    if ns.SendStart then ns.SendStart(link, secs) end
+    if ns.ShowRollWindow then ns.ShowRollWindow() end
+end
+
+function ns.StopRoll()
+    local s = ns.session
+    if s and s.open then
+        s.open = false
+        Changed()
+    end
+end
+
+function ns.CancelRoll()
+    if ns.session then
+        ns.session = nil
+        if ns.SendEnd then ns.SendEnd() end
+        Changed()
+    end
+end
+
+function ns.OnSystemMessage(msg)
+    local s = ns.session
+    if not s or not s.open then return nil end
+    if IsSecret(msg) then
+        if not s.warnedSecret then
+            s.warnedSecret = true
+            Print("Rolls are hidden from addons here. Read them in chat and award by hand.")
+        end
+        return nil
+    end
+    if type(msg) ~= "string" then return nil end
+    local who, roll, low, high = msg:match(ns.RollPattern())
+    if not who then return nil end
+    roll, low, high = tonumber(roll), tonumber(low), tonumber(high)
+    local opt = ns.OptionForRange(low, high)
+    if not opt then
+        s.ignored = s.ignored + 1
+        Changed()
+        return nil
+    end
+    local m = ns.FindMember(who)
+    if not m then return nil end
+    if s.rolls[m.key] then
+        s.rolls[m.key].rerolled = true   -- the first roll stands
+        Changed()
+        return nil
+    end
+    s.passed[m.key] = nil
+    local r = { name = m.name, key = m.key, class = m.class, id = opt.id, roll = roll }
+    s.rolls[m.key] = r
+    Changed()
+    return r
+end
+
+function ns.OnPass(sender)
+    local s = ns.session
+    local m = ns.FindMember(sender)
+    if not s or not m or s.rolls[m.key] then return end
+    s.passed[m.key] = m.name
+    Changed()
+end
+
+-- Rolls sorted: option order, then fewer +1s in that option's pool, then the roll.
+function ns.SortedRolls()
+    local list = {}
+    local s = ns.session
+    if not s then return list end
+    for _, r in pairs(s.rolls) do
+        local o, idx = ns.OptionById(r.id)
+        r.order = idx or 99
+        r.hasPool = o and o.plus or false
+        r.plus = r.hasPool and ns.GetPlus(r.name, r.id) or 0
+        list[#list + 1] = r
+    end
+    table.sort(list, function(a, b)
+        if a.order ~= b.order then return a.order < b.order end
+        if a.plus ~= b.plus then return a.plus < b.plus end
+        if a.roll ~= b.roll then return a.roll > b.roll end
+        return a.name < b.name
+    end)
+    for _, r in ipairs(list) do r.tie = nil end
+    local top, second = list[1], list[2]
+    if top and second and top.order == second.order and top.plus == second.plus and top.roll == second.roll then
+        for _, r in ipairs(list) do
+            if r.order == top.order and r.plus == top.plus and r.roll == top.roll then r.tie = true end
+        end
+    end
+    return list
+end
+
+function ns.RerollTie()
+    local s = ns.session
+    if not s then return end
+    local names = {}
+    for _, r in ipairs(ns.SortedRolls()) do
+        if r.tie then
+            names[#names + 1] = r.name
+            s.rolls[r.key] = nil
+        end
+    end
+    if #names < 2 then return end
+    s.open = true
+    s.ends = GetTime() + ns.db.rollSeconds
+    ns.Say(("Tie for %s between %s. Roll again, same range."):format(s.link, table.concat(names, ", ")), true)
+    Changed()
+end
+
+function ns.GiveFromCorpse(link, name)
+    if not GetNumLootItems or not GiveMasterLoot or not GetMasterLootCandidate then return false end
+    local itemID = tonumber(link:match("|Hitem:(%d+)"))
+    local key = ns.Key(name)
+    local first = key and key:match("^(%S+)")
+    for slot = 1, GetNumLootItems() do
+        local l = GetLootSlotLink(slot)
+        if l and (l == link or tonumber(l:match("|Hitem:(%d+)") or "") == itemID) then
+            for i = 1, 40 do
+                local cand = GetMasterLootCandidate(slot, i)
+                if cand and not IsSecret(cand) then
+                    local ck = ns.Key(cand)
+                    if ck == key or (ck and not ck:find(" ", 1, true) and ck == first) then
+                        GiveMasterLoot(slot, i)
+                        return true
+                    end
+                end
+            end
+            return false
+        end
+    end
+    return false
+end
+
+function ns.Award(name, id, addPlusOne, roll)
+    local s = ns.session
+    if not s then return end
+    local o = ns.OptionById(id)
+    local label = o and o.label or id
+    ns.db.labels[id] = label
+    addPlusOne = (addPlusOne and o and o.plus) and true or false
+    local plus = 0
+    if addPlusOne then
+        local e = Entry(name, true)
+        plus = (e[id] or 0) + 1
+        e[id] = plus
+    end
+    local given = ns.GiveFromCorpse(s.link, name)
+    local entry = {
+        t = time(), zone = ns.CurrentRaidName(), link = s.link, name = ns.Clean(name),
+        id = id, label = label, roll = roll, plus = addPlusOne and 1 or 0, by = ns.MyName(),
+    }
+    ns.AddHistory(entry)
+    local msg = ("%s goes to %s (%s"):format(s.link, name, label)
+    if addPlusOne then msg = msg .. (", %s +1s: %d"):format(label, plus) end
+    ns.Say(msg .. ")")
+    if not given then Print(("Trade %s to %s."):format(s.link, name)) end
+    ns.session = nil
+    if ns.SendEnd then ns.SendEnd() end
+    if ns.QueueAwardPush then ns.QueueAwardPush(entry) end
+    DataEdited()
+end
+
+-- Undo an award from the history: remove it and give back the +1.
+function ns.UndoAward(entry)
+    for i = #ns.db.history, 1, -1 do
+        if ns.db.history[i] == entry then
+            table.remove(ns.db.history, i)
+            if entry.plus == 1 then
+                local e = Entry(entry.name)
+                if e and e[entry.id] then
+                    e[entry.id] = e[entry.id] > 1 and e[entry.id] - 1 or nil
+                end
+            end
+            DataEdited()
+            return true
+        end
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Saved data, events, slash commands.
+---------------------------------------------------------------------------
+local function LoadDB()
+    OKSLootDB = OKSLootDB or {}
+    local db = OKSLootDB
+    -- 0.1.0 and 0.2.0 kept other shapes; start clean but keep nothing broken.
+    if not db.options then
+        db.plusOnes, db.history, db.cats, db.modifier, db.pos = nil, nil, nil, nil, nil
+    end
+    if type(db.options) ~= "table" or #db.options == 0 then
+        db.options = {}
+        for i, o in ipairs(ns.DEFAULT_OPTIONS) do
+            db.options[i] = { id = o.id, label = o.label, max = o.max, plus = o.plus }
+        end
+    end
+    db.plusOnes = db.plusOnes or {}
+    db.history = db.history or {}
+    db.labels = db.labels or {}
+    db.officers = db.officers or {}
+    db.trusted = db.trusted or {}
+    db.pos = db.pos or {}
+    db.updated = db.updated or 0
+    if db.rollSeconds == nil then db.rollSeconds = 30 end
+    if db.raidWarning == nil then db.raidWarning = true end
+    if db.altClick == nil then db.altClick = true end
+    if db.addPlusOne == nil then db.addPlusOne = true end
+    if db.popup == nil then db.popup = true end
+    db.version = ns.version
+    ns.db = db
+end
+
+local f = CreateFrame("Frame")
+ns.eventFrame = f
+f:RegisterEvent("ADDON_LOADED")
+f:RegisterEvent("CHAT_MSG_SYSTEM")
+f:RegisterEvent("CHAT_MSG_ADDON")
+f:SetScript("OnEvent", function(_, event, a1, ...)
+    if event == "ADDON_LOADED" and a1 == ADDON then
+        LoadDB()
+        if ns.InitComm then ns.InitComm() end
+    elseif event == "CHAT_MSG_SYSTEM" and ns.db then
+        ns.OnSystemMessage(a1)
+    elseif event == "CHAT_MSG_ADDON" and ns.db and ns.OnAddonMessage then
+        ns.OnAddonMessage(a1, ...)
+    end
+end)
+
+local function AltOnly()
+    return IsAltKeyDown() and not IsShiftKeyDown() and not IsControlKeyDown()
+end
+
+if HandleModifiedItemClick then
+    hooksecurefunc("HandleModifiedItemClick", function(link)
+        if ns.db and ns.db.altClick and AltOnly() and type(link) == "string" and link:find("|Hitem:", 1, true) then
+            ns.StartRoll(link)
+        end
+    end)
+end
+
+SLASH_OKSLOOT1 = "/okl"
+SLASH_OKSLOOT2 = "/oksloot"
+SlashCmdList.OKSLOOT = function(input)
+    input = input or ""
+    local cmd, rest = input:match("^%s*(%S*)%s*(.-)%s*$")
+    cmd = (cmd or ""):lower()
+    if cmd == "" or cmd == "show" then
+        if ns.ToggleMain then ns.ToggleMain() end
+    elseif cmd == "options" or cmd == "config" then
+        if ns.ToggleMain then ns.ToggleMain("options") end
+    elseif cmd == "history" then
+        if ns.ToggleMain then ns.ToggleMain("history") end
+    elseif cmd == "roll" then
+        ns.StartRoll(rest)
+    elseif cmd == "sync" then
+        if ns.RequestSync then ns.RequestSync() end
+    elseif cmd == "test" then
+        if ns.TestPopup then ns.TestPopup() end
+    else
+        Print("/okl  open the window (+1s, history, options)")
+        Print("/okl roll [item]  roll out an item (or Alt+click it)")
+        Print("/okl sync  ask the officers for the latest +1s and history")
+        Print("/okl test  show the raider roll popup")
+    end
+end

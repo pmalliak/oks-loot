@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: |cffffd100OKS|r Loot
+## Notes: Loot rolls with your own options (MS Need, MS Greed, OS Need, OS Greed...), each with its own +1 pool. Roll popup for raiders, +1s and per-raid history for officers.
+## Author: Panos
+## Version: 0.3.0
+## SavedVariables: OKSLootDB
+## IconTexture: Interface\Icons\INV_Misc_Bag_10
+## AddonCompartmentFunc: OKSLoot_OnCompartmentClick
+
+Style.lua
+Core.lua
+Comm.lua
+Popup.lua
+UI.lua
