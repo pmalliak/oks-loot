@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1
+
+- The recipe data moved into an existing file, so the materials show after a
+  /reload and no game restart is needed.
+- Consumables: every row that can be made from materials shows a small "m"
+  in the Cost column, green when the materials are cheaper. Hover Cost to see
+  them, click to buy the materials instead.
+
 ## 0.8.0
 
 - Consumables: item or materials. The Cost column compares buying the item
