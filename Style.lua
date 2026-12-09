@@ -32,6 +32,10 @@ S.Fill, S.Edge = Fill, Edge
 -- Item quality color from a link ("|cffRRGGBB"), else from the item API. Returns r, g, b or nil.
 function S.QualityColor(link, itemID)
     local hex = type(link) == "string" and link:match("|cff(%x%x%x%x%x%x)")
+    -- newer links name the quality instead of a color: "|cnIQ4:"
+    local iq = type(link) == "string" and tonumber(link:match("|cnIQ(%d+):"))
+    local qc = iq and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[iq]
+    if qc then return qc.r, qc.g, qc.b end
     if hex then
         return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
     end
