@@ -141,7 +141,11 @@ local function Payload(count)
     end
     local lines = { "U" .. (ns.db.updated or 0), ns.EncodePlus(),
         ("O%d:%d:%s"):format(ns.db.optUpdated or 0, ns.db.officerRank or 0, table.concat(opts, ",")) }
-    lines[#lines + 1] = "T" .. ns.EncodePlusStamps()    -- per counter times; older versions skip this line
+    lines[#lines + 1] = "T" .. ns.EncodePlusStamps()
+    -- loot officer names (0.9.5); taken only from the Guild Master or a guild officer
+    local names = {}
+    for _, n in ipairs(ns.db.officers) do names[#names + 1] = Safe(n):gsub(",", " ") end
+    lines[#lines + 1] = ("N%d:%s"):format(ns.db.offUpdated or 0, table.concat(names, ","))    -- per counter times; older versions skip this line
     local h = ns.db.history
     for i = math.max(1, #h - count + 1), #h do lines[#lines + 1] = EncodeHistory(h[i]) end
     return table.concat(lines, "^")
@@ -223,6 +227,17 @@ function ns.ApplyPayload(text, sender)
             ns.StampPlus(updated)
             changed = true
         end
+    end
+    if (lines[first] or ""):sub(1, 1) == "N" then
+        local ts, list = lines[first]:match("^N(%d+):(.*)$")
+        ts = tonumber(ts)
+        if ts and ts > (ns.db.offUpdated or 0) and ns.IsRankOfficer(sender) then
+            local names = {}
+            for n in list:gmatch("[^,]+") do names[#names + 1] = ns.Clean(n) end
+            ns.db.officers, ns.db.offUpdated = names, ts
+            changed = true
+        end
+        first = first + 1
     end
     local have, undone = {}, {}
     local function AwardKey(t, e)

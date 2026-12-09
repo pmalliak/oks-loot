@@ -677,3 +677,57 @@ do
   check(ns.db.history[#ns.db.history].link == "Put back in the +1 table", "restore is logged")
 end
 print("ALL OK (restore player)")
+
+-- roll-out key: changeable, and only the master looter's when there is one
+do
+  local g0, r0, lm0, rank0, key0, sess0 = GUILD, GUILD_RANK, LOOTMETHOD, ns.db.officerRank, ns.db.rollKey, ns.session
+  local L2 = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
+  ns.session = nil
+  GUILD, GUILD_RANK, ns.db.officerRank = true, 0, 0          -- Guild Master, but Maria is master looter
+  local raid0 = RAID
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" } }
+  LOOTMETHOD = { "master", 1, nil }
+  KEYS.alt = true; HandleModifiedItemClick(L2); KEYS.alt = false
+  check(not ns.session, "an officer who is not master looter does not roll out with the key")
+  LOOTMETHOD = { "master", 0, nil }                          -- now I am
+  ns.db.rollKey = "ALT"
+  check(ns.NextRollKey() == "CTRL" and ns.RollKeyText() == "Ctrl", "key changes")
+  KEYS.alt = true; HandleModifiedItemClick(L2); KEYS.alt = false
+  check(not ns.session, "old key no longer rolls out")
+  KEYS.ctrl = true; HandleModifiedItemClick(L2); KEYS.ctrl = false
+  check(ns.session ~= nil, "new key rolls out")
+  ns.session = sess0
+  GUILD, GUILD_RANK, LOOTMETHOD, ns.db.officerRank, ns.db.rollKey, RAID = g0, r0, lm0, rank0, key0, raid0
+end
+print("ALL OK (roll key)")
+
+-- loot officer names: only the Guild Master and guild officers change them; they sync
+do
+  local g0, r0, rank0, off0, st0 = GUILD, GUILD_RANK, ns.db.officerRank, ns.db.officers, ns.db.offUpdated
+  GUILD, GUILD_RANK, ns.db.officerRank = true, 5, 0
+  ns.db.officers = { ns.MyName() }                           -- I am a named loot officer
+  check(ns.CanOptions() and not ns.CanManageOfficers(), "named loot officer: options yes, officer list no")
+  check(not ns.AddOfficer("Nikos Vale") and #ns.db.officers == 1, "named loot officer cannot add officers")
+  check(not ns.SetOfficerRank(3), "named loot officer cannot change the rank")
+  GUILD_RANK = 0
+  check(ns.AddOfficer("Nikos Vale") and #ns.db.officers == 2 and (ns.db.offUpdated or 0) > 0, "guild master adds a loot officer")
+  check(ns.RemoveOfficer("Nikos Vale") and #ns.db.officers == 1, "guild master removes one")
+  GUILD, GUILD_RANK, ns.db.officerRank, ns.db.officers, ns.db.offUpdated = g0, r0, rank0, off0, st0
+end
+print("ALL OK (officer names)")
+
+-- change logs say what happened
+do
+  local g0, r0, rank0, off0 = GUILD, GUILD_RANK, ns.db.officerRank, ns.db.officers
+  GUILD, GUILD_RANK, ns.db.officerRank, ns.db.officers = true, 0, 0, {}
+  local function last() return ns.db.history[#ns.db.history] end
+  ns.AddOfficer("Nikos Vale"); check(last().link == "Made loot officer" and last().name == "Nikos Vale", "add officer log")
+  ns.RemoveOfficer("Nikos Vale"); check(last().link == "No longer loot officer" and last().name == "Nikos Vale", "remove officer log")
+  ns.SetOfficerRank(2); check(last().link == "Officer rank: 0 to 2 (was 0 to 0)", "rank log " .. last().link)
+  local o = ns.AddOption(); check(last().link:find("Loot option added: ", 1, true), "add option log")
+  ns.SetOptionLabel(o.id, "Offspec"); check(last().link:find("is now Offspec", 1, true), "rename log " .. last().link)
+  ns.SetOptionPlus(o.id, true); check(last().link == "Loot option Offspec: +1 pool on", "pool log")
+  ns.RemoveOption(o.id); check(last().link:find("Loot option removed: Offspec", 1, true), "remove option log")
+  GUILD, GUILD_RANK, ns.db.officerRank, ns.db.officers = g0, r0, rank0, off0
+end
+print("ALL OK (specific logs)")

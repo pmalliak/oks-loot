@@ -4,7 +4,7 @@ A loot addon from **One Knight Stands** for WoW Forever. You decide the roll opt
 
 ## How it works
 
-1. The master looter Alt+clicks an item in the loot window, bags or a chat link.
+1. The master looter clicks an item with the roll-out key (Alt by default) in the loot window, bags or a chat link.
 2. The raid sees a raid warning with the roll ranges, for example: MS Need /roll 100, MS Greed /roll 99, OS Need /roll 98, OS Greed /roll 97.
 3. Raiders with OKS Loot get a small popup with one button per option and Pass. Everyone else just types /roll. Pugs don't need the addon.
 4. The master looter sees the rolls sorted by option (top option first), then by fewest +1s in that option, then by the roll. One click on Award hands the item over by master loot and adds a +1 to that option's pool.

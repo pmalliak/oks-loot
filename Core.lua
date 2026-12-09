@@ -84,16 +84,10 @@ end
 ns.DataEdited = DataEdited
 
 -- Loot options or officer ranks changed: shared with officers and raiders.
-local lastOptionsLog = 0
-local function OptionsEdited()
+local function OptionsEdited(what)
     ns.db.optUpdated = (GetServerTime and GetServerTime()) or time()
-    -- One log line per burst of edits, not one per keystroke.
-    if ns.Log and time() - lastOptionsLog > 300 then
-        lastOptionsLog = time()
-        ns.Log("Loot options or officer ranks changed")
-    else
-        DataEdited()
-    end
+    -- Every change gets its own History line saying exactly what changed.
+    if ns.Log then ns.Log(what or "Loot options changed") else DataEdited() end
 end
 ns.OptionsEdited = OptionsEdited
 
@@ -324,8 +318,8 @@ function ns.AmOfficer()
     return ns.AmGuildOfficer()
 end
 
--- The Guild Master and the officers only (not the master looter): they own the Options.
-function ns.AmGuildOfficer()
+-- The Guild Master and the guild's officer ranks: only they choose who the loot officers are.
+function ns.AmRankOfficer()
     if not (IsInGuild and IsInGuild()) then return true end
     local _, _, rankIndex = GetGuildInfo("player")
     if ns.RankIsOfficer(rankIndex) then return true end
@@ -333,7 +327,43 @@ function ns.AmGuildOfficer()
         local ok, yes = pcall(C_GuildInfo.IsGuildOfficer)
         if ok and yes == true then return true end
     end
+    return false
+end
+
+function ns.IsRankOfficer(name)
+    if not name or IsSecret(name) then return false end
+    local r = ns.GuildRank(name)
+    return r ~= nil and ns.RankIsOfficer(r)
+end
+
+-- The Guild Master, the officers and the loot officers named in Options (not a
+-- master looter who is none of these): they own the Options.
+function ns.AmGuildOfficer()
+    if ns.AmRankOfficer() then return true end
     return ns.ListHas(ns.db.officers, ns.MyName() or "")
+end
+
+function ns.CanManageOfficers()
+    return ns.AmRankOfficer() and true or false
+end
+
+local function OfficersEdited(what, name)
+    ns.db.offUpdated = (GetServerTime and GetServerTime()) or time()
+    ns.Log(what, name)
+end
+
+function ns.AddOfficer(name)
+    if not ns.CanManageOfficers() then return false, "Only the Guild Master and the guild officers can add loot officers." end
+    if not ns.ListAdd(ns.db.officers, name) then return false, "Type a name (First Last), or that name is already on the list." end
+    OfficersEdited("Made loot officer", name)
+    return true
+end
+
+function ns.RemoveOfficer(name)
+    if not ns.CanManageOfficers() then return false, "Only the Guild Master and the guild officers can remove loot officers." end
+    ns.ListRemove(ns.db.officers, name)
+    OfficersEdited("No longer loot officer", name)
+    return true
 end
 
 -- Kept for older callers: the same as ns.CanEdit.
@@ -367,11 +397,13 @@ function ns.RankName(i)
 end
 
 function ns.SetOfficerRank(n)
-    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
+    if not ns.CanManageOfficers() then return false, "Only the Guild Master and the guild officers can change the officer rank." end
     n = tonumber(n)
     if not n or n < 0 or n > 9 or n ~= math.floor(n) then return false, "Rank: 0 (Guild Master) to 9." end
+    local before = ns.db.officerRank or 0
+    if before == n then return true end
     ns.db.officerRank = n
-    OptionsEdited()
+    OptionsEdited(("Officer rank: 0 to %d (was 0 to %d)"):format(n, before))
     return true
 end
 
@@ -386,7 +418,7 @@ function ns.AddOption()
     ns.db.nextId = (ns.db.nextId or 0) + 1
     local o = { id = "opt" .. ns.db.nextId, label = "Option " .. (#opts + 1), max = max, plus = false }
     opts[#opts + 1] = o
-    OptionsEdited()
+    OptionsEdited(("Loot option added: %s (/roll %d)"):format(o.label, o.max))
     return o
 end
 
@@ -396,8 +428,8 @@ function ns.RemoveOption(id)
     if #opts <= 1 then return false, "Keep at least one option." end
     local _, i = ns.OptionById(id)
     if not i then return false, "No such option." end
-    table.remove(opts, i)
-    OptionsEdited()
+    local gone = table.remove(opts, i)
+    OptionsEdited(("Loot option removed: %s (/roll %d)"):format(gone.label, gone.max))
     return true
 end
 
@@ -408,7 +440,7 @@ function ns.MoveOption(id, delta)
     local j = i and i + delta
     if not j or j < 1 or j > #opts then return false end
     opts[i], opts[j] = opts[j], opts[i]
-    OptionsEdited()
+    OptionsEdited(("Loot option %s moved %s (now place %d)"):format(opts[j].label, delta < 0 and "up" or "down", j))
     return true
 end
 
@@ -419,8 +451,10 @@ function ns.SetOptionLabel(id, label)
     label = Trim((label:gsub("[|\t:,;=~]", "")))
     if label == "" then return false, "The name can't be empty." end
     if #label > 16 then label = label:sub(1, 16) end
+    local before = o.label
+    if before == label then return true end
     o.label = label
-    OptionsEdited()
+    OptionsEdited(("Loot option renamed: %s is now %s"):format(before, label))
     return true
 end
 
@@ -437,8 +471,10 @@ function ns.SetOptionMax(id, max)
             return false, ("%s already uses /roll %d."):format(other.label, max)
         end
     end
+    local before = o.max
+    if before == max then return true end
     o.max = max
-    OptionsEdited()
+    OptionsEdited(("Loot option %s: /roll %d (was %d)"):format(o.label, max, before))
     return true
 end
 
@@ -447,7 +483,7 @@ function ns.SetOptionPlus(id, on)
     local o = ns.OptionById(id)
     if not o then return false end
     o.plus = on and true or false
-    OptionsEdited()
+    OptionsEdited(("Loot option %s: +1 pool %s"):format(o.label, o.plus and "on" or "off"))
     return true
 end
 
@@ -457,7 +493,7 @@ function ns.ResetOptions()
     for i, o in ipairs(ns.DEFAULT_OPTIONS) do
         ns.db.options[i] = { id = o.id, label = o.label, max = o.max, plus = o.plus }
     end
-    OptionsEdited()
+    OptionsEdited("Loot options reset to the defaults")
 end
 
 -- Label for an option id, also for options that were deleted later.
@@ -770,7 +806,7 @@ function ns.StartRoll(link)
         return
     end
     if type(link) ~= "string" or not link:find("|Hitem:", 1, true) then
-        Print("Alt+click an item, or type /okl roll and shift+click the item.")
+        Print(ns.RollKeyText() .. "+click an item, or type /okl roll and shift+click the item.")
         return
     end
     local secs = ns.db.rollSeconds
@@ -1042,6 +1078,7 @@ local function LoadDB()
     if db.rollSeconds == nil then db.rollSeconds = 30 end
     if db.raidWarning == nil then db.raidWarning = true end
     if db.altClick == nil then db.altClick = true end
+    if not db.rollKey then db.rollKey = "ALT" end
     if db.addPlusOne == nil then db.addPlusOne = true end
     if db.popup == nil then db.popup = true end
     db.version = ns.version
@@ -1092,13 +1129,40 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
     end
 end)
 
-local function AltOnly()
-    return IsAltKeyDown() and not IsShiftKeyDown() and not IsControlKeyDown()
+-- The roll-out hotkey: click an item while holding these keys (db.rollKey).
+ns.ROLL_KEYS = { "ALT", "CTRL", "SHIFT", "CTRL+ALT", "ALT+SHIFT", "CTRL+SHIFT" }
+local KEY_TEXT = { ALT = "Alt", CTRL = "Ctrl", SHIFT = "Shift", ["CTRL+ALT"] = "Ctrl+Alt",
+    ["ALT+SHIFT"] = "Alt+Shift", ["CTRL+SHIFT"] = "Ctrl+Shift" }
+function ns.RollKeyText()
+    return KEY_TEXT[ns.db and ns.db.rollKey or "ALT"] or "Alt"
+end
+
+function ns.NextRollKey()
+    local at = 1
+    for i, k in ipairs(ns.ROLL_KEYS) do if k == ns.db.rollKey then at = i end end
+    ns.db.rollKey = ns.ROLL_KEYS[at % #ns.ROLL_KEYS + 1]
+    return ns.db.rollKey
+end
+
+local function RollKeyDown()
+    local key = ns.db.rollKey or "ALT"
+    local alt, ctrl, shift = key:find("ALT", 1, true) ~= nil, key:find("CTRL", 1, true) ~= nil, key:find("SHIFT", 1, true) ~= nil
+    return (IsAltKeyDown() and true or false) == alt and (IsControlKeyDown() and true or false) == ctrl
+        and (IsShiftKeyDown() and true or false) == shift
+end
+ns.RollKeyDown = RollKeyDown
+
+-- The hotkey is the master looter's: in a group with a master looter nobody else
+-- rolls items out with a click. With no master looter set, officers still can.
+function ns.MayUseRollKey()
+    if ns.MasterLooterUnit() then return ns.IsMasterLooter() end
+    return ns.CanEdit()
 end
 
 if HandleModifiedItemClick then
     hooksecurefunc("HandleModifiedItemClick", function(link)
-        if ns.db and ns.db.altClick and AltOnly() and type(link) == "string" and link:find("|Hitem:", 1, true) then
+        if ns.db and ns.db.altClick and RollKeyDown() and ns.MayUseRollKey()
+            and type(link) == "string" and link:find("|Hitem:", 1, true) then
             ns.StartRoll(link)
         end
     end)
