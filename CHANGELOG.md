@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.3
+
+- Options tab tidied: the settings sit in two clean columns with nothing overlapping (Disenchanter no longer sits on top of a switch), the loot officers note shows in full on two lines, and the window is a little taller to fit.
+
 ## 0.12.2
 
 - Roll window: the Award button shows whether it can hand the item over. Gold "Award to X" when the boss loot window is open and the player can receive it; grey "Award to X (trade)" when it cannot, in which case a click only records the award and you trade the item yourself.
