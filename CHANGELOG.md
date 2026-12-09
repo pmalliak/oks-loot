@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2
+
+- Roll window (master looter): no coloured border around the window any
+  more. The item icon keeps its quality colour.
+
 ## 0.10.1
 
 - Roll window: more room between the rolls and the notes at the bottom.

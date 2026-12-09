@@ -128,11 +128,11 @@ local function RefreshRoll()
         or GetItemIcon and GetItemIcon(s.itemID))
     roll.icon:SetTexture(icon or 134400)
     local qr, qg, qb = S.QualityColor(s.link, s.itemID)
+    -- Only the icon carries the quality colour; the window keeps its plain edge.
+    S.Edge(roll, S.EDGE)
     if qr then
-        S.Edge(roll, { qr, qg, qb, 1 })
         roll.iconBorder:SetColor(qr, qg, qb)
     else
-        S.Edge(roll, S.EDGE)
         roll.iconBorder:SetColor(S.EDGE[1], S.EDGE[2], S.EDGE[3])
     end
 
