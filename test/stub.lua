@@ -189,7 +189,8 @@ C_Item.GetItemInfo = function(id) local i = ITEMS[id]; if not i then return nil 
     return i[1], "|cffffffff|Hitem:" .. id .. "|h[" .. i[1] .. "]|h|r", 1, 1, i[2], "Consumable", "", 20 end
 C_Item.GetItemNameByID = function(id) return ITEMS[id] and ITEMS[id][1] end
 C_Item.RequestLoadItemDataByID = function() end
-C_Item.GetItemCount = function(id) return BAGS[id] or 0 end
+BANK = {}
+C_Item.GetItemCount = function(id, bank) return (BAGS[id] or 0) + (bank and BANK[id] or 0) end
 C_TooltipInfo = { GetItemByID = function(id) local i = ITEMS[id]; if not i then return nil end
     return { lines = { { leftText = i[1] }, { leftText = "Use: " .. i[3] } } } end }
 function UnitGUID(u) return "Player-1-0001" end

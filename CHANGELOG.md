@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.7.3
+
+- Version check for loot officers and the master looter: the "Raid versions"
+  button in Options, or /okl versions, asks everyone in your group which
+  OKS Loot version they have and prints who is up to date, who is on an old
+  version and who did not answer. Players need 0.7.3 or newer to answer.
+
+## 0.7.2
+
+- Consumables: a flask always counts as 2 hours, so a 4 hour raid needs 2.
+  Before, another time in the flask's tooltip could be read as its duration.
+
+## 0.7.1
+
+- Consumables: Have counts everything in the row. If you own an alternative
+  that does the same job, the row shows ok whichever one is selected.
+- What is still in your bank is shown in blue next to what is in your bags
+  ("2 +5"), and the line at the bottom says how many to take out.
+
+## 0.7.0
+
+- Consumables are now listed per spec, not per role. Pick your spec at the
+  top; the rows come from the consumable tables of the Wowhead class guides
+  for WoW: Forever. What a guide marks as highly important is ticked.
+- The list is split into sections (flask, elixirs, food and drink, weapon,
+  Blasted Lands, potions) so it is easier to read.
+- Alternatives are shown as icons next to each item. Hover one to see it,
+  click it to bring that one instead.
+- Health and armor is one row (Elixir of the Phalanx gives both), and all
+  magic protection potions are one row where you pick the school.
+- Your ticks and picks on this tab are reset once, because the rows changed.
+
+## 0.6.2
+
+- Consumables: the Potions per hour box is gone. Buffs are counted from how
+  long they last; potions are counted one per pull, and the pulls per hour
+  follow your wipes per hour (never fewer than 2).
+- Raid length starts at 4 hours.
+
+## 0.6.1
+
+- Consumables: the Wipes box is now wipes per hour and starts at 4. Elixirs
+  and food are counted so that you can use a new one after every wipe.
+  Flasks, oils and stones stay through death and are not affected.
+
 ## 0.6.0
 
 - Consumables: the list is rebuilt from the stacking groups of the Wowhead

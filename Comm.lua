@@ -265,6 +265,15 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         if ns.HidePopup and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) then ns.HidePopup() end
     elseif kind == "P" then
         ns.OnPass(sender)
+    elseif kind == "V" then
+        if msg == "V?" then
+            -- Someone checks versions: answer in the same channel, a little spread out.
+            if ns.Key(sender) == me then return end
+            C_Timer.After(math.random() * 2, function() Send("V\t" .. tostring(ns.version), channel) end)
+        elseif ns.versions then
+            local v = msg:match("^V\t(.+)$")
+            if v then ns.versions[ns.Key(sender)] = { name = sender, version = v } end
+        end
     elseif kind == "R" then
         -- Any guild member may ask; officers answer when they have newer data.
         -- One answer is enough: an officer who sees another answer first stays quiet.
@@ -295,6 +304,53 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         -- Drop half-received data older than two minutes.
         for k, v in pairs(inbox) do if GetTime() - v.t > 120 then inbox[k] = nil end end
     end
+end
+
+---------------------------------------------------------------------------
+-- Version check: who in the raid (or the guild, when alone) has which version.
+---------------------------------------------------------------------------
+-- "0.7.10" > "0.7.9"
+function ns.VersionNewer(a, b)
+    local pa, pb = {}, {}
+    for n in tostring(a):gmatch("%d+") do pa[#pa + 1] = tonumber(n) end
+    for n in tostring(b):gmatch("%d+") do pb[#pb + 1] = tonumber(n) end
+    for i = 1, math.max(#pa, #pb) do
+        local x, y = pa[i] or 0, pb[i] or 0
+        if x ~= y then return x > y end
+    end
+    return false
+end
+
+function ns.CheckVersions()
+    if not ns.AmOfficer() then return ns.Print("Only loot officers and the master looter can check versions.") end
+    if ns.versions then return ns.Print("Still waiting for the answers.") end
+    local channel = GroupChannel() or (IsInGuild() and "GUILD") or nil
+    if not channel then return ns.Print("Join a group or a guild first.") end
+    ns.versions = { [ns.Key(ns.MyName())] = { name = ns.MyName(), version = tostring(ns.version) } }
+    Send("V?", channel)
+    ns.Print(("Asking the %s for their OKS Loot version..."):format(channel == "GUILD" and "guild" or "group"))
+    C_Timer.After(6, function()
+        local got = ns.versions
+        ns.versions = nil
+        local newest = tostring(ns.version)
+        for _, e in pairs(got) do if ns.VersionNewer(e.version, newest) then newest = e.version end end
+        local ok, old, none = {}, {}, {}
+        for _, e in pairs(got) do
+            if e.version == newest then ok[#ok + 1] = e.name
+            else old[#old + 1] = ("%s (%s)"):format(e.name, e.version) end
+        end
+        if channel ~= "GUILD" then
+            for _, m in ipairs(ns.Roster()) do
+                if not got[m.key] then none[#none + 1] = m.name end
+            end
+        end
+        table.sort(ok); table.sort(old); table.sort(none)
+        ns.lastVersions = { newest = newest, ok = ok, old = old, none = none }
+        ns.Print(("Newest version: %s. Up to date: %d."):format(newest, #ok))
+        if #ok > 0 then ns.Print("|cff55ff55Up to date:|r " .. table.concat(ok, ", ")) end
+        if #old > 0 then ns.Print("|cffffd100Old version:|r " .. table.concat(old, ", ")) end
+        if #none > 0 then ns.Print("|cffff5555No answer (no addon, offline, or in a boss fight):|r " .. table.concat(none, ", ")) end
+    end)
 end
 
 function ns.InitComm()

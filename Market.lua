@@ -41,8 +41,14 @@ function M.ItemIcon(item)
     return C_Item.GetItemIconByID(item) or 134400
 end
 
+-- Bags and bank together.
 function M.Owned(item)
     return C_Item.GetItemCount(item, true, false, true) or 0
+end
+
+-- Bags only.
+function M.InBags(item)
+    return C_Item.GetItemCount(item, false, false, false) or 0
 end
 
 function M.Money(copper)

@@ -314,60 +314,80 @@ do
   PRICES[13452] = 30000; PRICES[9187] = 5000; PRICES[13446] = 10000
   BAGS[13452] = 1
   local my = C.My()
-  check(my.v2 and my.potions == 2, "new defaults")
-  my.role, my.hours, my.potions = "melee", 3, 4
+  check(my.v4 and my.potions == nil and my.hours == 4 and my.wph == 4, "new defaults")
+  check(C.SPECS[my.spec], "spec from class " .. tostring(my.spec))
+  for key, spec in pairs(C.SPECS) do check(#spec.rows >= 10 and #spec.rows <= 24, "rows of " .. key .. " " .. #spec.rows) end
+  my.spec, my.hours, my.wph = "WARRIOR:arms", 3, 0
   local function Rows()
     local t = {}
     for _, r in ipairs(C.Rows()) do t[r.key] = r end
     return t
   end
   local byKey = Rows()
-  local agi = byKey["e_agi"]
+  local agi = byKey["agi"]
   check(agi and agi.item.id == 13452 and #agi.items == 2, "best agi elixir, 2 choices, level filter")
   check(agi.on and agi.need == 3 and agi.have == 1 and agi.buy == 2 and agi.cost == 60000, "need/have/buy/cost")
-  check(byKey["flask_t"] == nil and byKey["flask_m"] and byKey["flask_m"].item.id == 13510, "melee flask row only")
-  check(byKey["flask_c"] == nil and byKey["p_tea"] == nil, "no caster flask, no rogue tea for a warrior")
+  check(byKey["fl_titans"] and byKey["fl_titans"].on == false and byKey["fl_power"] == nil, "arms flask row, not ticked")
+  check(byKey["tea"] == nil, "no tea for a warrior")
   local pot = byKey["p_heal"]
-  check(pot and pot.item.id == 13446 and pot.need == 12, "potions per hour " .. tostring(pot and pot.need))
-  check(byKey["bl_m"] and byKey["bl_m"].need == 1, "Blasted Lands buff: one")
+  check(pot and pot.item.id == 13446 and pot.need == 6, "potions per pull " .. tostring(pot and pot.need))
+  check(byKey["bl_str"] and byKey["bl_str"].need == 1, "Blasted Lands buff: one")
+  -- what you own of any item in the row counts
+  BAGS[9187] = 2
+  byKey = Rows()
+  check(byKey["agi"].have == 3 and byKey["agi"].buy == 0 and byKey["agi"].haveItem == 1, "have is the sum of the row")
+  BAGS[9187] = nil
+  BANK[9187] = 5
+  byKey = Rows()
+  check(byKey["agi"].have == 6 and byKey["agi"].bank == 5 and byKey["agi"].buy == 0, "bank counts and is told apart")
+  BANK[9187] = nil
   -- pick the cheaper one
-  my.pick["e_agi"] = 9187
+  my.pick["agi"] = 9187
   byKey = Rows()
-  check(byKey["e_agi"].item.id == 9187 and byKey["e_agi"].buy == 3, "cheaper one picked")
-  my.role = "tank"
+  check(byKey["agi"].item.id == 9187 and byKey["agi"].buy == 2, "cheaper one picked, the other one still counts")
+  my.spec = "WARRIOR:prot"
   byKey = Rows()
-  check(byKey["flask_t"] and byKey["flask_t"].need == 2 and not byKey["flask_m"], "tank flask 2 for 3h")
-  my.role = "caster"
+  check(byKey["fl_titans"] and byKey["fl_titans"].on and byKey["fl_titans"].need == 2, "tank flask 2 for 3h")
+  ITEMS[13510][3] = "Increases the player's maximum health by 1200. Lasts through death. Cannot be used again for 6 hrs."
+  C.Forget(); my.hours = 4
+  check(Rows()["fl_titans"].need == 2, "2 flasks for 4 hours whatever the tooltip says")
+  my.hours = 3
+  my.spec = "MAGE:fire"
   byKey = Rows()
-  check(byKey["flask_c"] and byKey["flask_c"].item.id == 13512 and not byKey["e_agi"], "caster rows")
-  my.role = "melee"
+  check(byKey["fl_power"] and byKey["fl_power"].item.id == 13512 and not byKey["agi"], "caster rows")
+  my.spec = "WARRIOR:arms"
 
-  -- protection potions: every role, off by default, counted per hour; wipes add elixirs
+  -- one protection row for all schools, off by default, counted per pull; wipes add elixirs
   ITEMS[13457] = { "Greater Fire Protection Potion", 48, "Absorbs 1950 to 3250 fire damage. Lasts 2 min." }
+  ITEMS[13459] = { "Greater Shadow Protection Potion", 48, "Absorbs 1950 to 3250 shadow damage. Lasts 2 min." }
   byKey = Rows()
-  local fire = byKey["r_fire"]
-  check(fire and fire.on == false and fire.need == 12 and fire.minutes == nil, "fire protection potion row " .. tostring(fire and fire.need))
-  my.wipes = 2
+  local prot = byKey["protect"]
+  check(prot and prot.on == false and prot.need == 6 and #prot.items == 2, "protection potion row " .. tostring(prot and prot.need))
+  my.wph = 4
   my.pick = {}
   byKey = Rows()
-  check(byKey["e_agi"].need == 5 and byKey["flask_m"].need == 2, "wipes add elixirs, not flasks")
-  my.wipes = 0
-  local n = 0
-  for _ in pairs(byKey) do n = n + 1 end
-  check(n <= 15, "short list " .. n)
+  check(byKey["agi"].need == 12 and byKey["fl_titans"].need == 2, "wipes add elixirs, not flasks " .. byKey["agi"].need)
+  my.wph = 0
 
-  -- UI
+  -- UI: header lines, alternative icons
   SlashCmdList.OKSLOOT("cons")
   local pane = OKSLootMainFrame.panes.cons
-  check(pane:IsShown() and pane.rows[1]:IsShown(), "consumables tab rows")
-  pane.rows[1].pick:Click()   -- cycles (no MenuUtil in the stub)
+  check(pane:IsShown() and pane.rows[1]:IsShown() and pane.rows[1].head:IsShown() and pane.rows[1].r == nil, "first line is a header")
+  local agiRow
+  for _, row in ipairs(pane.rows) do if row.r and row.r.key == "agi" then agiRow = row end end
+  check(agiRow and agiRow.alts[1]:IsShown() and agiRow.alts[1].info.id == 9187 and not agiRow.alts[2]:IsShown(), "alternative icon")
+  agiRow.alts[1]:Click()
+  check(my.pick["agi"] == 9187, "click on the alternative picks it")
+  check(pane.specs[3].spec == "WARRIOR:prot" and pane.specs[3]:IsShown() and not pane.specs[4]:IsShown(), "spec buttons")
+  pane.specs[3]:Click(); check(my.spec == "WARRIOR:prot", "spec click")
+  pane.specs[1]:Click()
   -- buy list
   my.pick = {}
   for k in pairs(byKey) do my.on[k] = false end
-  my.on["e_agi"] = true; my.on["p_heal"] = true
+  my.on["agi"] = true; my.on["p_heal"] = true
   for k in pairs(M.List()) do M.List()[k] = nil end
   pane.add:Click()
-  check(M.List()[13452] == 2 and M.List()[13446] == 12, "buy list filled " .. tostring(M.List()[13452]) .. " " .. tostring(M.List()[13446]))
+  check(M.List()[13452] == 2 and M.List()[13446] == 6, "buy list filled " .. tostring(M.List()[13452]) .. " " .. tostring(M.List()[13446]))
   -- auction house buy flow
   AuctionHouseFrame = CreateFrame("Frame", nil, UIParent); AuctionHouseFrame:Show()
   FireEvent("AUCTION_HOUSE_SHOW")
@@ -463,3 +483,27 @@ do
   LOOTMETHOD = { "group" }; GUILD_RANK = 0
 end
 print("ALL OK (edit rights and log)")
+
+-- version check
+do
+  local raid0 = RAID
+  RAID = { RAID[1], { "Maria", "Stone", "MAGE" }, { "Nikos", "Old", "MAGE" }, { "Kostas", "None", "MAGE" },
+    { "A", "A", "MAGE" }, { "B", "B", "MAGE" } }
+  local ver0 = ns.version; ns.version = "0.7.3"
+  check(ns.VersionNewer("0.7.10", "0.7.9") and not ns.VersionNewer("0.7.3", "0.7.3"), "version compare")
+  ADDONMSG = {}
+  SlashCmdList.OKSLOOT("versions")
+  check(ADDONMSG[#ADDONMSG].m == "V?" and ADDONMSG[#ADDONMSG].ch == "RAID", "asks the raid")
+  ns.OnAddonMessage("OKSLoot", "V\t" .. ns.version, "RAID", "Maria Stone")
+  ns.OnAddonMessage("OKSLoot", "V\t0.5.0", "RAID", "Nikos Old")
+  RunTimers()
+  local v = ns.lastVersions
+  check(v and #v.ok == 2 and #v.old == 1 and v.old[1] == "Nikos Old (0.5.0)" and #v.none == 3, "version report " .. #v.ok .. #v.old .. #v.none)
+  -- answering someone else's check
+  ADDONMSG = {}
+  ns.OnAddonMessage("OKSLoot", "V?", "RAID", "Maria Stone")
+  RunTimers()
+  check(ADDONMSG[1] and ADDONMSG[1].m == "V\t" .. ns.version, "answers a version check")
+  RAID = raid0; ns.version = ver0
+end
+print("ALL OK (versions)")

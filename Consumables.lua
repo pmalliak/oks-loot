@@ -1,4 +1,4 @@
--- Consumables.lua: what to bring to a raid. For your role and the raid's
+-- Consumables.lua: what to bring to a raid. For your spec and the raid's
 -- length it lists the best consumable of each kind plus the lower ranks,
 -- how many you need, how many you have and what the rest costs.
 --
@@ -12,93 +12,164 @@ local C = {}
 ns.Cons = C
 
 C.KIND_LABEL = {
-    flask = "Flask", elixir = "Elixir", food = "Food", weapon = "Weapon", world = "Blasted Lands",
-    potion = "Potion", protect = "Protection",
+    flask = "Flask (one, stays through death)", elixir = "Elixirs and juju (one per row, lost on death)",
+    food = "Food and drink (lost on death)", weapon = "Weapon", world = "Blasted Lands buff (one)",
+    potion = "Potions (one per pull)", protect = "Potions (one per pull)",
 }
 -- Minutes a buff lasts when the tooltip does not say.
 C.DEFAULT_MINUTES = { flask = 120, elixir = 60, food = 30, weapon = 30, world = 60 }
 
-C.ROLES = { "tank", "melee", "ranged", "caster", "healer" }
-C.ROLE_LABEL = { tank = "Tank", melee = "Melee", ranged = "Ranged", caster = "Caster", healer = "Healer" }
-local CLASS_ROLE = {
-    WARRIOR = "melee", ROGUE = "melee", HUNTER = "ranged", MAGE = "caster", WARLOCK = "caster",
-    PRIEST = "healer", PALADIN = "healer", SHAMAN = "healer", DRUID = "healer",
+C.MIN_PULLS = 2
+
+-- Rows. Things in one row do not stack with each other, so you bring one of
+-- them. Items are best first, then the alternatives. Taken from the consumable
+-- tables of Wowhead's class guides for WoW: Forever (patch 1.60.1) and its
+-- "Consumables for Raiding Overview" guide; labels are our own words.
+-- No explosives, scrolls or things a class makes for itself.
+local function R(kind, label, items, one) return { kind = kind, label = label, items = items, one = one } end
+C.ROW = {
+    -- Flask: one at a time, 2 hours, stays through death.
+    fl_titans = R("flask", "Health", { 13510, 274275 }),
+    fl_melee = R("flask", "Melee", { 274275, 274274, 13510 }),
+    fl_power = R("flask", "Spell power", { 13512, 274273, 274276 }),
+    fl_wis = R("flask", "Mana", { 13511, 274274, 274276 }),
+    fl_hunt = R("flask", "Ranged", { 274274, 274275, 13511 }),
+    fl_res = R("flask", "Magic resistance", { 13513 }),
+    -- Elixirs and juju: one per stat.
+    str = R("elixir", "Strength", { 12451, 9206, 250351 }),
+    str_g = R("elixir", "Strength", { 250351, 12451, 9206 }),
+    agi = R("elixir", "Agility", { 13452, 9187, 250328 }),
+    ap = R("elixir", "Attack power", { 12460, 12820, 246948 }),
+    hparm = R("elixir", "Health and armor", { 250329, 250335, 13445 }),
+    hp = R("elixir", "Health", { 250335, 250329 }),
+    arthas = R("elixir", "Enemy damage taken", { 9088 }),
+    phys = R("elixir", "Physical damage", { 247755, 5206 }),
+    regen = R("elixir", "Health regen", { 3826, 250336 }),
+    sp = R("elixir", "Spell power", { 13454, 9155, 250342 }),
+    fire = R("elixir", "Fire damage", { 6373 }),
+    frost = R("elixir", "Frost damage", { 17708 }),
+    shadow = R("elixir", "Shadow damage", { 9264 }),
+    nature = R("elixir", "Nature damage", { 250343 }),
+    holy = R("elixir", "Holy damage", { 21546 }),
+    crit_i = R("elixir", "2% crit", { 250337, 250338, 250348 }),
+    crit_s = R("elixir", "2% crit", { 250348, 250338, 250337 }),
+    mp5 = R("elixir", "Mana regen", { 250341, 20007, 250340 }),
+    int = R("elixir", "Intellect", { 9179, 250354, 250353 }),
+    spi = R("elixir", "Spirit", { 250347 }),
+    heal = R("elixir", "Healing", { 250333 }),
+    -- Food: one Well Fed, plus chili, plus one alcohol.
+    f_tank = R("food", "Well Fed", { 250081, 250068, 250070, 250071, 16766 }),
+    f_ptank = R("food", "Well Fed", { 250081, 250068, 13933, 13935 }),
+    f_str = R("food", "Well Fed", { 20452, 250070, 250071, 250065, 13810 }),
+    f_agi = R("food", "Well Fed", { 250072, 250069, 250070, 250071 }),
+    f_rogue = R("food", "Well Fed", { 250069, 250072, 13934, 13932 }),
+    f_sp = R("food", "Well Fed", { 13933, 13935, 13931, 274971 }),
+    f_heal = R("food", "Well Fed", { 249870, 249876, 250066 }),
+    f_enh = R("food", "Well Fed", { 13928, 250067 }),
+    chili = R("food", "Fire proc", { 12217 }),
+    rum = R("food", "Alcohol", { 21151, 227286, 18269, 21114 }),
+    stout = R("food", "Alcohol", { 18284, 21151, 18269 }),
+    -- Weapon: one oil or stone per weapon.
+    w_stone = R("weapon", "Stone", { 12404, 12643, 18262 }),
+    w_tank = R("weapon", "Stone or oil", { 12404, 12643, 3829, 3824 }),
+    w_proc = R("weapon", "Oil", { 3829, 3824, 20750 }),
+    w_ret = R("weapon", "Oil or stone", { 3824, 3829, 20749, 12404 }),
+    w_wiz = R("weapon", "Oil", { 20750, 20746, 20744 }),
+    w_mana = R("weapon", "Oil", { 20747, 20750, 20746 }),
+    -- Blasted Lands: one buff, and only one of each fits in your bags.
+    bl_tank = R("world", "Buff", { 8411, 8412, 8410 }, true),
+    bl_str = R("world", "Buff", { 8410, 8412 }, true),
+    bl_agi = R("world", "Buff", { 8412, 8410 }, true),
+    bl_int = R("world", "Buff", { 8423 }, true),
+    bl_heal = R("world", "Buff", { 8424, 8423 }, true),
+    -- Potions share a 2 minute cooldown; runes and tea share another.
+    p_heal = R("potion", "Healing", { 13446, 241650 }),
+    p_mana = R("potion", "Mana", { 13444, 13443 }),
+    p_spell = R("potion", "Spell damage", { 250937, 250936 }),
+    p_frenzy = R("potion", "Attack power", { 250943 }),
+    p_rage = R("potion", "Rage", { 13442, 5633 }),
+    p_armor = R("potion", "Armor", { 13455 }),
+    p_dmg = R("potion", "Area damage", { 250951, 250950, 250953 }),
+    p_slay = R("potion", "Demons / beasts", { 9224, 250955 }),
+    p_mend = R("potion", "Healing power", { 250949 }),
+    p_util = R("potion", "Utility", { 3387, 5634, 20008, 2459 }),
+    rune = R("potion", "Rune", { 20520, 12662 }),
+    tea = R("potion", "Energy", { 7676 }),
+    -- One row for all schools: pick the school the fight needs.
+    protect = R("protect", "Magic protection", { 13457, 13459, 13458, 13456, 13461, 13460 }),
 }
 
--- The list. One row per group: things in one group do not stack, so you bring
--- one of them. Items are best first, the rest are the cheaper or lower ranks.
--- Built from the stacking groups of Wowhead's "Consumables for Raiding
--- Overview" guide for WoW: Forever (patch 1.60.1), written in our own words.
---   roles: who sees the row (T tank, M melee, R ranged, C caster, H healer; nil = everyone)
---   only / never: class filter      on: ticked by default      one: you can only carry one
-local T, Me, R, Cs, H = "tank", "melee", "ranged", "caster", "healer"
-C.GROUPS = {
-    -- Flask: one at a time, 2 hours, stays through death.
-    { key = "flask_t", kind = "flask", label = "Flask", roles = { T }, on = true, items = { 13510, 13513, 13506 } },
-    { key = "flask_m", kind = "flask", label = "Flask", roles = { Me }, on = true, items = { 13510, 274275 } },
-    { key = "flask_r", kind = "flask", label = "Flask", roles = { R }, on = true, items = { 274273, 274274, 13510 } },
-    { key = "flask_c", kind = "flask", label = "Flask", roles = { Cs }, on = true, items = { 13512, 274273, 274276 } },
-    { key = "flask_h", kind = "flask", label = "Flask", roles = { H }, on = true, items = { 13511, 274274, 274276 } },
-    -- Elixirs and Juju: one per stat.
-    { key = "e_str", kind = "elixir", label = "Strength", roles = { Me, T }, never = { ROGUE = true, HUNTER = true },
-        on = true, items = { 250351, 12451, 9206 } },
-    { key = "e_agi", kind = "elixir", label = "Agility", roles = { Me, R, T }, on = true, items = { 13452, 250328, 9187 } },
-    { key = "e_ap", kind = "elixir", label = "Attack power", roles = { Me, R }, on = true, items = { 12460, 12820, 246948 } },
-    { key = "e_hp", kind = "elixir", label = "Max health", roles = { T }, on = true,
-        items = { 250329, 250335, 250334, 3825, 2458 } },
-    { key = "e_armor", kind = "elixir", label = "Armor", roles = { T }, on = true, items = { 13445, 250329 } },
-    { key = "e_spell", kind = "elixir", label = "Spell power", roles = { Cs }, on = true,
-        items = { 13454, 9155, 250342, 247754 } },
-    { key = "e_school", kind = "elixir", label = "School damage", roles = { Cs }, items = { 9264, 6373, 17708, 250343, 21546 } },
-    { key = "e_heal", kind = "elixir", label = "Healing", roles = { H }, on = true, items = { 250333 } },
-    { key = "e_mp5", kind = "elixir", label = "Mana regen", roles = { H, Cs }, on = true,
-        items = { 250341, 20007, 250340, 250339, 250336 } },
-    { key = "e_crit", kind = "elixir", label = "2% crit", roles = { Cs, H }, items = { 250337, 250338, 250348 } },
-    { key = "e_int", kind = "elixir", label = "Intellect", roles = { Cs, H }, items = { 9179, 250354, 250353 } },
-    { key = "e_spi", kind = "elixir", label = "Spirit", roles = { H }, items = { 250347 } },
-    { key = "e_regen", kind = "elixir", label = "Health regen", roles = { T }, items = { 3826, 250336 } },
-    { key = "e_arthas", kind = "elixir", label = "Gift of Arthas", roles = { T }, items = { 9088 } },
-    { key = "e_phys", kind = "elixir", label = "Physical damage", roles = { Me, R }, items = { 247755, 5206 } },
-    -- Food: one Well Fed buff. Chili and one alcohol go on top.
-    { key = "f_t", kind = "food", label = "Well Fed", roles = { T }, on = true, items = { 250081, 250068 } },
-    { key = "f_m", kind = "food", label = "Well Fed", roles = { Me }, on = true, items = { 250070, 250071, 20452, 13928 } },
-    { key = "f_r", kind = "food", label = "Well Fed", roles = { R }, on = true, items = { 13928, 250070 } },
-    { key = "f_c", kind = "food", label = "Well Fed", roles = { Cs }, on = true, items = { 13933, 13935, 250066, 250067 } },
-    { key = "f_h", kind = "food", label = "Well Fed", roles = { H }, on = true, items = { 249870, 249876, 250066, 250067 } },
-    { key = "f_chili", kind = "food", label = "Dragonbreath Chili", roles = { T, Me }, items = { 12217 } },
-    { key = "f_rum", kind = "food", label = "Alcohol", roles = { T }, items = { 21151 } },
-    { key = "f_stout", kind = "food", label = "Alcohol", roles = { H }, items = { 18284 } },
-    -- Weapon oil or stone: one per weapon.
-    { key = "w_m", kind = "weapon", label = "Stone or oil", roles = { Me, T }, on = true,
-        items = { 18262, 12404, 12643, 3824, 3829 } },
-    { key = "w_c", kind = "weapon", label = "Oil", roles = { Cs }, on = true, items = { 20749, 20750, 20746, 20744 } },
-    { key = "w_h", kind = "weapon", label = "Oil", roles = { H }, on = true, items = { 20748, 20749, 20747, 20745 } },
-    -- Blasted Lands buffs: one active, and you can only carry one of each.
-    { key = "bl_t", kind = "world", label = "Buff", roles = { T }, one = true, items = { 8411, 8410 } },
-    { key = "bl_m", kind = "world", label = "Buff", roles = { Me }, one = true, items = { 8410, 8412 } },
-    { key = "bl_r", kind = "world", label = "Buff", roles = { R }, one = true, items = { 8412 } },
-    { key = "bl_c", kind = "world", label = "Buff", roles = { Cs }, one = true, items = { 8423 } },
-    { key = "bl_h", kind = "world", label = "Buff", roles = { H }, one = true, items = { 8424, 8423 } },
-    -- Potions (shared 2 minute cooldown) and runes (their own 2 minute cooldown).
-    { key = "p_heal", kind = "potion", label = "Healing", on = true, items = { 13446, 241650, 3928 } },
-    { key = "p_mana", kind = "potion", label = "Mana", roles = { Cs, H, R }, on = true, items = { 13444, 13443 } },
-    { key = "p_spell", kind = "potion", label = "Spell damage", roles = { Cs }, items = { 250937 } },
-    { key = "p_ap", kind = "potion", label = "Attack power", roles = { Me, R }, items = { 250943 } },
-    { key = "p_rage", kind = "potion", label = "Rage", roles = { Me, T }, only = { WARRIOR = true, DRUID = true },
-        items = { 13442, 5633 } },
-    { key = "p_armor", kind = "potion", label = "Armor", roles = { T }, items = { 13455 } },
-    { key = "p_mend", kind = "potion", label = "Healing power", roles = { H }, items = { 250949 } },
-    { key = "p_rune", kind = "potion", label = "Rune", roles = { Cs, H }, items = { 20520, 12662 } },
-    { key = "p_tea", kind = "potion", label = "Thistle Tea", only = { ROGUE = true }, items = { 7676 } },
-    { key = "p_free", kind = "potion", label = "Utility", items = { 5634, 20008, 3387, 2459 } },
-    -- Protection potions: only when a fight asks for it.
-    { key = "r_fire", kind = "protect", label = "Fire", items = { 13457, 6049 } },
-    { key = "r_nature", kind = "protect", label = "Nature", items = { 13458, 6052 } },
-    { key = "r_shadow", kind = "protect", label = "Shadow", items = { 13459, 6048 } },
-    { key = "r_frost", kind = "protect", label = "Frost", items = { 13456, 6050 } },
-    { key = "r_arcane", kind = "protect", label = "Arcane", items = { 13461 } },
-    { key = "r_holy", kind = "protect", label = "Holy", items = { 13460 } },
+-- What each spec brings: row keys in list order. "+" = ticked at the start
+-- (what the guides call highly important); the rest is there to tick.
+local TANK_END = "p_heal+ p_armor p_dmg p_slay p_util protect"
+local CASTER = "fl_power+ sp+ %s crit_i+ mp5 hp f_sp+ w_wiz+ bl_int p_mana+ p_spell rune p_heal+ p_util protect"
+local HEALER = "fl_wis+ heal+ mp5+ %s f_heal+ %s w_mana+ bl_heal p_mana+ p_mend rune p_heal+ protect"
+local HUNTER = "fl_hunt+ agi+ ap+ mp5 hp f_agi+ chili %s bl_agi+ p_mana+ p_frenzy rune p_heal+ protect"
+local ROGUE = "fl_melee+ agi+ str+ ap+ hp f_rogue+ chili bl_agi+ tea+ p_frenzy p_dmg p_slay p_util p_heal+ protect"
+local SPEC = {
+    WARRIOR = {
+        { "arms", "Arms", "fl_titans str+ agi+ ap phys hparm regen f_str+ chili rum w_stone+ bl_str+ p_heal+ p_rage p_frenzy p_dmg p_slay p_util protect" },
+        { "fury", "Fury", "fl_titans+ str+ agi+ ap+ hparm+ phys f_str+ chili w_stone+ bl_str+ p_heal+ p_rage+ p_frenzy p_dmg p_util protect" },
+        { "prot", "Protection", "fl_titans+ fl_res str+ agi+ ap hparm+ arthas+ phys regen f_tank+ chili rum+ w_tank+ bl_tank p_rage " .. TANK_END },
+    },
+    PALADIN = {
+        { "holy", "Holy", HEALER:format("crit_i+", "") },
+        { "prot", "Protection", "fl_titans+ fl_power fl_res sp+ holy+ hparm+ arthas+ agi mp5 f_ptank+ chili rum+ w_proc+ bl_tank p_mana p_spell " .. TANK_END },
+        { "ret", "Retribution", "fl_power+ holy+ sp+ str_g+ hparm ap f_sp+ chili rum w_ret+ bl_str p_spell p_heal+ p_mana+ rune protect" },
+    },
+    PRIEST = {
+        { "disc", "Discipline", HEALER:format("crit_s+", "stout") },
+        { "holy", "Holy", HEALER:format("crit_s+", "stout") },
+        { "shadow", "Shadow", CASTER:format("shadow+") },
+    },
+    DRUID = {
+        { "balance", "Balance", CASTER:format("nature+ int") },
+        { "cat", "Feral", "fl_melee agi+ str+ ap+ mp5 hparm f_agi+ stout w_stone+ bl_agi tea p_frenzy p_mana p_heal+ p_slay rune protect" },
+        { "bear", "Feral tank", "fl_titans+ fl_res str+ agi+ ap hparm+ arthas phys mp5 f_tank+ chili rum w_stone+ bl_tank p_rage " .. TANK_END },
+        { "resto", "Restoration", HEALER:format("crit_s spi int hp", "stout") },
+    },
+    HUNTER = {
+        { "bm", "Beast Mastery", HUNTER:format("w_mana") },
+        { "mm", "Marksmanship", HUNTER:format("w_mana") },
+        { "surv", "Survival", HUNTER:format("str w_stone") },
+    },
+    MAGE = {
+        { "arcane", "Arcane", CASTER:format("fire") },
+        { "fire", "Fire", CASTER:format("fire+") },
+        { "frost", "Frost", CASTER:format("frost+") },
+    },
+    ROGUE = {
+        { "assa", "Assassination", ROGUE }, { "combat", "Combat", ROGUE }, { "sub", "Subtlety", ROGUE },
+    },
+    SHAMAN = {
+        { "ele", "Elemental", CASTER:format("nature+") },
+        { "enh", "Enhancement", "fl_power+ str_g+ agi+ sp+ ap+ hparm mp5 f_enh+ chili w_proc+ bl_str+ p_mana+ rune p_heal+ protect" },
+        { "resto", "Restoration", HEALER:format("crit_s spi int hp", "stout") },
+    },
+    WARLOCK = {
+        { "affli", "Affliction", CASTER:format("shadow+") },
+        { "demo", "Demonology", CASTER:format("shadow+ fire") },
+        { "destro", "Destruction", CASTER:format("shadow+ fire") },
+    },
 }
+C.SPECS = {}        -- ["WARRIOR:prot"] = { key, class, label, rows = { { key, on } } }
+C.CLASS_SPECS = {}  -- [class] = { spec, ... } in talent order
+for class, list in pairs(SPEC) do
+    C.CLASS_SPECS[class] = {}
+    for _, def in ipairs(list) do
+        local spec = { key = class .. ":" .. def[1], class = class, label = def[2], rows = {} }
+        local seen = {}
+        for word in def[3]:gmatch("%S+") do
+            local key, on = word:match("^([%w_]+)(%+?)$")
+            if key and C.ROW[key] and not seen[key] then
+                seen[key] = true
+                spec.rows[#spec.rows + 1] = { key = key, on = on == "+" }
+            end
+        end
+        C.SPECS[spec.key] = spec
+        table.insert(C.CLASS_SPECS[class], spec)
+    end
+end
 
 local SCHOOL = { r_fire = "fire", r_frost = "frost", r_nature = "nature", r_shadow = "shadow", r_arcane = "arcane" }
 
@@ -216,16 +287,20 @@ function C.My()
         my = {}
         db.cons[key] = my
     end
-    if not my.role then
-        local _, class = UnitClass("player")
-        my.role = CLASS_ROLE[class] or "melee"
+    local _, class = UnitClass("player")
+    if not (my.spec and C.SPECS[my.spec]) then
+        local list = C.CLASS_SPECS[class] or C.CLASS_SPECS.WARRIOR
+        my.spec = list[1].key
     end
-    my.hours = my.hours or 3
+    if not my.v4 then    -- 0.7.0: rows per spec, new row keys
+        my.v4, my.pick, my.on, my.need, my.role = true, {}, {}, {}, nil
+    end
+    if not my.v3 then my.v3, my.hours, my.potions = true, 4, nil end   -- 0.6.2: 4 hour raid by default
+    my.hours = my.hours or 4
     if not my.v2 then    -- 0.6.0: new list, new row keys, calmer potion default
-        my.v2, my.pick, my.on, my.need, my.potions = true, {}, {}, {}, 2
+        my.v2, my.pick, my.on, my.need = true, {}, {}, {}
     end
-    my.potions = my.potions or 2     -- potions per hour of raid
-    my.wipes = my.wipes or 0         -- elixirs end when you die: one more set per wipe
+    my.wph = my.wph or 4             -- wipes per hour: elixirs and food end when you die
     my.pick = my.pick or {}          -- [row key] = itemID chosen
     my.on = my.on or {}              -- [row key] = true/false (nil = default)
     my.need = my.need or {}          -- [row key] = amount typed by hand
@@ -235,6 +310,7 @@ end
 -- Rows ----------------------------------------------------------------------------
 local function Minutes(kind, info)
     if kind == "potion" or kind == "protect" then return nil end
+    if kind == "flask" then return C.DEFAULT_MINUTES.flask end   -- always 2 hours, whatever else the tooltip mentions
     if info.minutes and info.minutes >= 1 then return info.minutes end
     return C.DEFAULT_MINUTES[kind]
 end
@@ -242,51 +318,52 @@ end
 function C.NeedFor(g, info, my)
     if g.one then return 1 end
     local minutes = Minutes(g.kind, info)
-    if not minutes then return math.max(1, math.ceil(my.hours * my.potions)) end
-    local n = math.max(1, math.ceil(my.hours * 60 / minutes))
-    if g.kind == "elixir" then n = n + (my.wipes or 0) end   -- elixirs end when you die
+    -- Potions work at once and share a cooldown: count one per pull. Pulls per hour
+    -- follow the wipes per hour, and never fewer than 2.
+    if not minutes then return math.max(1, math.ceil(my.hours * math.max(my.wph or 0, C.MIN_PULLS) - 0.001)) end
+    -- Elixirs and food end when you die, so they never last longer than the time between wipes.
+    local wph = my.wph or 0
+    if (g.kind == "elixir" or g.kind == "food") and wph > 0 then minutes = math.min(minutes, 60 / wph) end
+    local n = math.max(1, math.ceil(my.hours * 60 / minutes - 0.001))
     return n
 end
 
-local function Shown(g, role, class)
-    if g.only and not g.only[class] then return false end
-    if g.never and g.never[class] then return false end
-    if not g.roles then return true end
-    for _, r in ipairs(g.roles) do if r == role then return true end end
-    return false
-end
-
--- One row per group for your role and class:
+-- One row per group for your spec:
 -- { key, kind, label, items = { info, best first }, item, on, need, have, buy, minutes, price, cost }
 function C.Rows()
     local my = C.My()
     local level = UnitLevel("player") or 60
-    local _, class = UnitClass("player")
     C.pending = false
     local rows = {}
-    for _, g in ipairs(C.GROUPS) do
-        if Shown(g, my.role, class) then
-            local items = {}
-            for _, id in ipairs(g.items) do
-                local info = C.Info(id)
-                if info and (info.level or 0) <= level then items[#items + 1] = info end
+    for _, e in ipairs(C.SPECS[my.spec].rows) do
+        local g = C.ROW[e.key]
+        local items = {}
+        for _, id in ipairs(g.items) do
+            local info = C.Info(id)
+            if info and (info.level or 0) <= level then items[#items + 1] = info end
+        end
+        if #items > 0 then
+            local item = items[1]
+            for _, info in ipairs(items) do
+                if info.id == my.pick[e.key] then item = info end
             end
-            if #items > 0 then
-                local item = items[1]
-                for _, info in ipairs(items) do
-                    if info.id == my.pick[g.key] then item = info end
-                end
-                local on = my.on[g.key]
-                if on == nil then on = g.on or false end
-                local need = my.need[g.key] or C.NeedFor(g, item, my)
-                local have = M.Owned(item.id)
-                local buy = math.max(0, need - have)
-                rows[#rows + 1] = {
-                    key = g.key, kind = g.kind, label = g.label, items = items, item = item, on = on and true or false,
-                    need = need, typed = my.need[g.key] ~= nil, have = have, buy = buy, one = g.one,
-                    minutes = Minutes(g.kind, item), price = M.Price(item.id), cost = M.CostFor(item.id, buy),
-                }
+            local on = my.on[e.key]
+            if on == nil then on = e.on end
+            local need = my.need[e.key] or C.NeedFor(g, item, my)
+            -- Everything in a row does the same job, so what you own of any of them counts.
+            local have, haveItem = 0, M.Owned(item.id)
+            local bags = 0
+            for _, info in ipairs(items) do
+                have = have + M.Owned(info.id)
+                bags = bags + M.InBags(info.id)
             end
+            local bank = math.max(0, have - bags)   -- still in the bank: take it out before the raid
+            local buy = math.max(0, need - have)
+            rows[#rows + 1] = {
+                key = e.key, kind = g.kind, label = g.label, items = items, item = item, on = on and true or false,
+                need = need, typed = my.need[e.key] ~= nil, have = have, haveItem = haveItem, bank = bank, buy = buy, one = g.one,
+                minutes = Minutes(g.kind, item), price = M.Price(item.id), cost = M.CostFor(item.id, buy),
+            }
         end
     end
     return rows

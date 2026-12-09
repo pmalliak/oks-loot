@@ -956,6 +956,8 @@ SlashCmdList.OKSLOOT = function(input)
         if ns.ToggleMain then ns.ToggleMain("cons") end
     elseif cmd == "buy" then
         if ns.Market and ns.Market.ToggleBuy then ns.Market.ToggleBuy() end
+    elseif cmd == "versions" or cmd == "version" or cmd == "ver" then
+        ns.CheckVersions()
     elseif cmd == "who" then
         local guild, rankName, rankIndex = GetGuildInfo("player")
         Print(("Guild: %s. Your rank: %s (number %s). Officers are ranks 0 to %d%s. You are %s."):format(
@@ -971,9 +973,10 @@ SlashCmdList.OKSLOOT = function(input)
         Print("/okl roll [item]  roll out an item (or Alt+click it)")
         Print("/okl sync  ask the officers for the latest +1s and history")
         Print("/okl test  show the raider roll popup")
-        Print("/okl cons  consumables for your role and raid length")
+        Print("/okl cons  consumables for your spec and raid length")
         Print("/okl buy  your buy list")
         Print("/okl who  your guild rank and whether you are a loot officer")
+        Print("/okl versions  officers: which OKS Loot version everyone in the raid has")
         Print("/okl minimap  show or hide the minimap button")
     end
 end
