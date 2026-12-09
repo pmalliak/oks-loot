@@ -483,3 +483,27 @@ do
   LOOTMETHOD = { "group" }; GUILD_RANK = 0
 end
 print("ALL OK (edit rights and log)")
+
+-- version check
+do
+  local raid0 = RAID
+  RAID = { RAID[1], { "Maria", "Stone", "MAGE" }, { "Nikos", "Old", "MAGE" }, { "Kostas", "None", "MAGE" },
+    { "A", "A", "MAGE" }, { "B", "B", "MAGE" } }
+  local ver0 = ns.version; ns.version = "0.7.3"
+  check(ns.VersionNewer("0.7.10", "0.7.9") and not ns.VersionNewer("0.7.3", "0.7.3"), "version compare")
+  ADDONMSG = {}
+  SlashCmdList.OKSLOOT("versions")
+  check(ADDONMSG[#ADDONMSG].m == "V?" and ADDONMSG[#ADDONMSG].ch == "RAID", "asks the raid")
+  ns.OnAddonMessage("OKSLoot", "V\t" .. ns.version, "RAID", "Maria Stone")
+  ns.OnAddonMessage("OKSLoot", "V\t0.5.0", "RAID", "Nikos Old")
+  RunTimers()
+  local v = ns.lastVersions
+  check(v and #v.ok == 2 and #v.old == 1 and v.old[1] == "Nikos Old (0.5.0)" and #v.none == 3, "version report " .. #v.ok .. #v.old .. #v.none)
+  -- answering someone else's check
+  ADDONMSG = {}
+  ns.OnAddonMessage("OKSLoot", "V?", "RAID", "Maria Stone")
+  RunTimers()
+  check(ADDONMSG[1] and ADDONMSG[1].m == "V\t" .. ns.version, "answers a version check")
+  RAID = raid0; ns.version = ver0
+end
+print("ALL OK (versions)")

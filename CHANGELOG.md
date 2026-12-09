@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.3
+
+- Version check for loot officers and the master looter: the "Raid versions"
+  button in Options, or /okl versions, asks everyone in your group which
+  OKS Loot version they have and prints who is up to date, who is on an old
+  version and who did not answer. Players need 0.7.3 or newer to answer.
+
 ## 0.7.2
 
 - Consumables: a flask always counts as 2 hours, so a 4 hour raid needs 2.

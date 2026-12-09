@@ -796,6 +796,9 @@ local function BuildOptionsPane(op)
     op.secs.restore = function() return ns.db.rollSeconds end
     local test = S.Button(op, "Test popup", 80, 20, function() ns.TestPopup() end, "Show the raider roll popup.")
     test:SetPoint("TOPLEFT", 280, y - 44)
+    local vers = S.Button(op, "Raid versions", 90, 20, function() ns.CheckVersions() end,
+        "Ask everyone in your group which OKS Loot version they have. The answer is printed in chat after a few seconds.")
+    vers:SetPoint("LEFT", test, "RIGHT", 6, 0)
     local deLabel = S.Text(op, "GameFontHighlightSmall")
     deLabel:SetPoint("TOPLEFT", 280, y - 74)
     deLabel:SetText("Disenchanter")
