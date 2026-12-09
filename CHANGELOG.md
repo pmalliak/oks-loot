@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+
+- Consumables: tidier columns. Shorter headers, and a row that buys its
+  materials shows a blue "m" with the price, so it no longer runs into the
+  Buy column.
+- The Cost tooltip fills in material names as soon as the game has loaded them.
+
 ## 0.8.1
 
 - The recipe data moved into an existing file, so the materials show after a

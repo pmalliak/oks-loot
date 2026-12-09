@@ -104,9 +104,9 @@ local function Build(p)
     Head("Item", 140, 150)
     Head("Or instead (click)", 296, 100)
     Head("Need", 392, 36, "CENTER")
-    Head("Have +bank", 422, 46, "CENTER")
+    Head("Have", 420, 38, "CENTER")
     Head("Buy", 460, 28, "CENTER")
-    Head("Cost (click)", 468, 68, "RIGHT")
+    Head("Cost", 482, 54, "RIGHT")
 
     p.rows = {}
     for i = 1, VISIBLE do
@@ -201,6 +201,7 @@ local function Build(p)
         row.cost:SetScript("OnEnter", function(self)
             local r = row.r
             if not r then return end
+            pane.hover = self
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(r.item.name, 1, 1, 1)
             if r.buy <= 0 then
@@ -212,7 +213,7 @@ local function Build(p)
                 GameTooltip:AddDoubleLine(r.quest and "Hand in at the quest" or "Buy the materials",
                     (r.matsCost and r.matsCost > 0) and (M.Money(r.matsCost) .. (r.matsUnknown and " +?" or "")) or "no price", 0.4, 0.73, 1, 1, 1, 1)
                 for _, m in ipairs(r.mats) do
-                    GameTooltip:AddLine(("  %d x %s%s"):format(m.need, M.ItemName(m.id) or ("item " .. m.id),
+                    GameTooltip:AddLine(("  %d x %s%s"):format(m.need, M.ItemName(m.id, "(loading name...)"),
                         m.vendor and " |cff888888(vendor)|r" or ""), 0.8, 0.8, 0.8)
                 end
                 if r.quest then
@@ -224,7 +225,7 @@ local function Build(p)
             end
             GameTooltip:Show()
         end)
-        row.cost:SetScript("OnLeave", GameTooltip_Hide)
+        row.cost:SetScript("OnLeave", function(self) if pane.hover == self then pane.hover = nil end; GameTooltip:Hide() end)
         row:Hide()
         p.rows[i] = row
     end
@@ -340,11 +341,11 @@ function ns.RefreshCons()
             local bags = r.have - r.bank
             row.have:SetText((bags > 0 and bags or "|cff5555550|r") .. (r.bank > 0 and (" |cff66bbff+%d|r"):format(r.bank) or ""))
             row.buy:SetText(r.buy > 0 and ("|cffffd100%d|r"):format(r.buy) or "|cff55ff55ok|r")
-            -- Blue "mats" = this row buys the materials.
+            -- Blue "m" = this row buys the materials.
             local costText = ""
             if r.buy > 0 then
                 if r.useMats then
-                    costText = "|cff66bbffmats|r " .. ((r.matsCost and r.matsCost > 0) and M.ShortMoney(r.matsCost) or "?")
+                    costText = "|cff66bbffm|r " .. ((r.matsCost and r.matsCost > 0) and M.ShortMoney(r.matsCost) or "?")
                 else
                     local cheaper = r.mats and r.cost and r.matsCost and r.matsCost > 0 and not r.matsUnknown and r.matsCost < r.cost
                     -- "m" = can be made from materials (grey), green when that is cheaper
@@ -376,6 +377,10 @@ function ns.RefreshCons()
     end
     if inBank > 0 then
         p.total:SetText((p.total:GetText() or "") .. ("  |cff66bbff%d to take from your bank|r"):format(inBank))
+    end
+    -- Material names can arrive late: redraw the tooltip that is open.
+    if p.hover and p.hover:IsVisible() and (not p.hover.IsMouseOver or p.hover:IsMouseOver()) then
+        p.hover:GetScript("OnEnter")(p.hover)
     end
     if C.pending and not p.retry then
         p.retry = true
