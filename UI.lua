@@ -82,6 +82,8 @@ local function Edit(parent, width, onCommit, numeric)
     return e
 end
 
+ns.EditBox = Edit
+
 ---------------------------------------------------------------------------
 -- Roll window (master looter)
 ---------------------------------------------------------------------------
@@ -493,6 +495,7 @@ RefreshMain = function()
     main.tabs.options.text:SetText(officer and "Options" or "Settings")
     if main.tab == "plus" then RefreshPlus()
     elseif main.tab == "history" then RefreshHistory()
+    elseif main.tab == "cons" then if ns.RefreshCons then ns.RefreshCons() end
     elseif officer then RefreshOptions()
     else RefreshRaider() end
 end
@@ -858,7 +861,7 @@ local function BuildMain()
 
     main.panes, main.tabs = {}, {}
     local prev
-    for _, t in ipairs({ { "plus", "+1s" }, { "history", "History" }, { "options", "Options" } }) do
+    for _, t in ipairs({ { "plus", "+1s" }, { "history", "History" }, { "cons", "Consumables" }, { "options", "Options" } }) do
         local key = t[1]
         local tab = S.Tab(main, t[2], function() main.tab = key; RefreshMain() end)
         if prev then tab:SetPoint("LEFT", prev, "RIGHT", 4, 0) else tab:SetPoint("TOPLEFT", 8, -28) end
@@ -873,6 +876,7 @@ local function BuildMain()
     BuildPlusPane(main.plusPane)
     BuildHistoryPane(main.histPane)
     BuildOptionsPane(main.optPane)
+    if ns.BuildConsPane then ns.BuildConsPane(main.panes.cons) end
 
     -- Raider settings: only what a raider needs. Loot options come from the officers.
     local rp = CreateFrame("Frame", nil, main)

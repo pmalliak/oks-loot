@@ -801,6 +801,7 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
     if event == "ADDON_LOADED" and a1 == ADDON then
         LoadDB()
         if ns.InitComm then ns.InitComm() end
+        if ns.Market and ns.Market.BuyInit then ns.Market.BuyInit() end
     elseif event == "PLAYER_LOGIN" then
         if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
         if ns.BuildMinimap then ns.BuildMinimap() end
@@ -846,6 +847,10 @@ SlashCmdList.OKSLOOT = function(input)
         ns.StartRoll(rest)
     elseif cmd == "sync" then
         if ns.RequestSync then ns.RequestSync() end
+    elseif cmd == "cons" or cmd == "consumables" then
+        if ns.ToggleMain then ns.ToggleMain("cons") end
+    elseif cmd == "buy" then
+        if ns.Market and ns.Market.ToggleBuy then ns.Market.ToggleBuy() end
     elseif cmd == "minimap" then
         if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
     elseif cmd == "test" then
@@ -855,6 +860,8 @@ SlashCmdList.OKSLOOT = function(input)
         Print("/okl roll [item]  roll out an item (or Alt+click it)")
         Print("/okl sync  ask the officers for the latest +1s and history")
         Print("/okl test  show the raider roll popup")
+        Print("/okl cons  consumables for your role and raid length")
+        Print("/okl buy  your buy list")
         Print("/okl minimap  show or hide the minimap button")
     end
 end

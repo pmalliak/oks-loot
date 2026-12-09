@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- New Consumables tab for everyone: pick your role and the raid length, see the best consumable of each kind and the lower ranks, how many you need, have and must buy, and what it costs.
+- Resistance rows (fire, nature, shadow, frost, arcane) for every role, off until you tick them.
+- Wipes box: elixirs end when you die, so each expected wipe adds one more of each.
+- Prices from your own auction house check, Auctionator, TSM or Naowh.
+- Buy list: Add to buy list, then buy at the auction house (Check prices, then one click per item). /okl cons, /okl buy.
+- What each item gives and how long it lasts is read from its tooltip in game.
+
 ## 0.4.0
 
 - Loot officers by guild rank (Options: ranks 0 to N, default Guild Master and the next rank), plus extra names.

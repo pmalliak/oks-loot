@@ -281,3 +281,103 @@ OKSLootMinimapButton:Click("LeftButton")
 check(OKSLootMainFrame:IsShown() == false or OKSLootMainFrame:IsShown() == true, "minimap click ok")
 RunTimers()
 print("ALL OK (raider)")
+
+-- consumables planner
+do
+  local C, M = ns.Cons, ns.Market
+  local p = C.Parse("Use: Increases Agility by 25 for 1 hour.")
+  check(p.stats.agi == 25 and p.minutes == 60, "parse agi elixir")
+  p = C.Parse("Use: Increases the player's maximum health by 1200 for 2 hrs. You can only have the effect of one flask at a time.")
+  check(p.stats.hp == 1200 and p.minutes == 120, "parse flask " .. tostring(p.stats.hp) .. " " .. tostring(p.minutes))
+  p = C.Parse("Use: Restores 1050 to 1750 health.")
+  check(p.stats.hpot == 1750 and not p.minutes, "parse healing potion")
+  p = C.Parse("Use: Increases damage and healing done by magical spells and effects by up to 35 for 30 min.")
+  check(p.stats.spell == 35 and p.stats.heal == 35 and p.minutes == 30, "parse spell power")
+  p = C.Parse("Use: Restores 4410 health over 30 sec. Must remain seated while eating. If you spend at least 10 seconds eating you will become well fed and gain 20 Strength for 15 min.")
+  check(p.stats.str == 20 and p.minutes == 15 and not p.stats.hpot, "parse food")
+
+  ITEMS[13452] = { "Elixir of the Mongoose", 46, "Increases Agility by 25 and chance to get a critical hit by 2% for 1 hour." }
+  ITEMS[9187] = { "Elixir of Greater Agility", 38, "Increases Agility by 25 for 1 hour." }
+  ITEMS[8949] = { "Elixir of Agility", 27, "Increases Agility by 15 for 1 hour." }
+  ITEMS[13510] = { "Flask of the Titans", 50, "Increases the player's maximum health by 1200 for 2 hrs." }
+  ITEMS[13512] = { "Flask of Supreme Power", 50, "Increases damage done by magical spells and effects by up to 150 for 2 hrs." }
+  ITEMS[13446] = { "Major Healing Potion", 45, "Restores 1050 to 1750 health." }
+  ITEMS[3928] = { "Superior Healing Potion", 35, "Restores 700 to 900 health." }
+  ITEMS[250328] = { "Elixir of the Future", 70, "Increases Agility by 99 for 1 hour." }   -- too high level
+  PRICES[13452] = 30000; PRICES[8949] = 5000; PRICES[13446] = 10000
+  BAGS[13452] = 1
+  local my = C.My()
+  my.role, my.hours, my.potions = "melee", 3, 4
+  local rows = C.Rows()
+  local byKey = {}
+  for _, r in ipairs(rows) do byKey[r.key] = r end
+  local agi = byKey["elixir:agi"]
+  check(agi and agi.item.id == 13452 and #agi.items == 3, "best agi elixir, 3 ranks, level filter")
+  check(agi.need == 3 and agi.have == 1 and agi.buy == 2 and agi.cost == 60000, "need/have/buy/cost")
+  check(byKey["flask:hp"] == nil, "melee gets no tank flask")
+  local pot = byKey["potion:hpot"]
+  check(pot and pot.item.id == 13446 and pot.need == 12, "potions per hour " .. tostring(pot and pot.need))
+  -- pick a lower rank
+  my.pick["elixir:agi"] = 8949
+  my.on["elixir:agi"] = true
+  rows = C.Rows()
+  for _, r in ipairs(rows) do byKey[r.key] = r end
+  check(byKey["elixir:agi"].item.id == 8949 and byKey["elixir:agi"].buy == 3, "lower rank picked")
+  my.role = "tank"
+  rows = C.Rows(); byKey = {}
+  for _, r in ipairs(rows) do byKey[r.key] = r end
+  check(byKey["flask:hp"] and byKey["flask:hp"].need == 2, "tank flask 2 for 3h")
+  my.role = "melee"
+
+  -- resistances: offered to every role, off by default; short potions count per hour; wipes add elixirs
+  ITEMS[13457] = { "Greater Fire Protection Potion", 48, "Absorbs 1950 to 3250 fire damage. Lasts 2 min." }
+  ITEMS[13513] = { "Flask of Chromatic Resistance", 50, "Increases your resistance to all schools of magic by 25 for 2 hrs." }
+  rows = C.Rows(); byKey = {}
+  for _, r in ipairs(rows) do byKey[r.key] = r end
+  local fire = byKey["other:r_fire"]
+  check(fire and fire.on == false and fire.need == 12 and fire.minutes == nil, "fire protection potion row " .. tostring(fire and fire.need))
+  check(byKey["flask:r_fire"] and byKey["flask:r_shadow"] and not byKey["flask:r_fire"].on, "chromatic flask in every school, off")
+  my.wipes = 2
+  my.pick = {}
+  rows = C.Rows(); byKey = {}
+  for _, r in ipairs(rows) do byKey[r.key] = r end
+  check(byKey["elixir:agi"].need == 5, "wipes add elixirs")
+  my.wipes = 0
+
+  -- UI
+  SlashCmdList.OKSLOOT("cons")
+  local pane = OKSLootMainFrame.panes.cons
+  check(pane:IsShown() and pane.rows[1]:IsShown(), "consumables tab rows")
+  pane.rows[1].pick:Click()   -- cycles (no MenuUtil in the stub)
+  -- buy list
+  my.on = {}; my.pick = {}
+  my.on["elixir:agi"] = true; my.on["potion:hpot"] = true
+  for k in pairs(M.List()) do M.List()[k] = nil end
+  pane.add:Click()
+  check(M.List()[13452] == 2 and M.List()[13446] == 12, "buy list filled " .. tostring(M.List()[13452]) .. " " .. tostring(M.List()[13446]))
+  -- auction house buy flow
+  AuctionHouseFrame = CreateFrame("Frame", nil, UIParent); AuctionHouseFrame:Show()
+  FireEvent("AUCTION_HOUSE_SHOW")
+  check(OKSLootBuyFrame and OKSLootBuyFrame:IsShown(), "buy list opens at the AH")
+  AH.listings[13452] = { { 28000, 1 }, { 29000, 5 } }
+  AH.listings[13446] = { { 9000, 20 } }
+  M.Act()                      -- Check prices
+  for n = 1, 4 do
+    local id = AH.searches[#AH.searches]
+    FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", id)
+    RunTimers()
+  end
+  check(M.DB().prices[13452] and M.DB().prices[13452].p == 28000, "own check recorded price")
+  check(M.CostFor(13452, 2) == 57000, "cost walks listings")
+  M.Act()                      -- start buying: quote first
+  check(#AH.quotes == 1, "quote asked")
+  local q = AH.quotes[1]
+  FireEvent("COMMODITY_PRICE_UPDATED", 28500, 57000)
+  M.Act()                      -- confirm
+  check(#AH.bought == 1 and AH.bought[1][1] == q[1], "confirmed purchase")
+  FireEvent("COMMODITY_PURCHASE_SUCCEEDED")
+  check(M.List()[q[1]] == nil, "bought item leaves the list")
+  FireEvent("AUCTION_HOUSE_CLOSED")
+  AuctionHouseFrame:Hide()
+end
+print("ALL OK (consumables)")

@@ -180,3 +180,36 @@ C_GuildInfo = { GuildRoster = function() end }
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 Minimap = CreateFrame("Frame", "Minimap", UIParent)
 function GetCursorPosition() return 0, 0 end
+
+-- 0.5.0: items, tooltips, auction house
+Enum = { AuctionHouseSortOrder = { Price = 1 } }
+ITEMS = {}   -- [id] = { name, level, tooltip }
+BAGS = {}    -- [id] = count
+C_Item.GetItemInfo = function(id) local i = ITEMS[id]; if not i then return nil end
+    return i[1], "|cffffffff|Hitem:" .. id .. "|h[" .. i[1] .. "]|h|r", 1, 1, i[2], "Consumable", "", 20 end
+C_Item.GetItemNameByID = function(id) return ITEMS[id] and ITEMS[id][1] end
+C_Item.RequestLoadItemDataByID = function() end
+C_Item.GetItemCount = function(id) return BAGS[id] or 0 end
+C_TooltipInfo = { GetItemByID = function(id) local i = ITEMS[id]; if not i then return nil end
+    return { lines = { { leftText = i[1] }, { leftText = "Use: " .. i[3] } } } end }
+function UnitGUID(u) return "Player-1-0001" end
+function UnitLevel(u) return 60 end
+MONEY = 100000000
+function GetMoney() return MONEY end
+function GetMoneyString(c) return c .. "c" end
+PRICES = {}
+Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(caller, id) return PRICES[id] end } } }
+AH = { searches = {}, quotes = {}, bought = {} }
+C_AuctionHouse = {
+    MakeItemKey = function(id) return { itemID = id } end,
+    SendSearchQuery = function(key) AH.searches[#AH.searches + 1] = key.itemID end,
+    IsThrottledMessageSystemReady = function() return true end,
+    GetNumCommoditySearchResults = function(id) return AH.listings[id] and #AH.listings[id] or 0 end,
+    GetCommoditySearchResultInfo = function(id, i) local r = AH.listings[id][i]; return { unitPrice = r[1], quantity = r[2], numOwnerItems = 0 } end,
+    HasFullCommoditySearchResults = function() return true end,
+    RequestMoreCommoditySearchResults = function() end,
+    StartCommoditiesPurchase = function(id, qty) AH.quotes[#AH.quotes + 1] = { id, qty } end,
+    ConfirmCommoditiesPurchase = function(id, qty) AH.bought[#AH.bought + 1] = { id, qty } end,
+    CancelCommoditiesPurchase = function() end,
+}
+AH.listings = {}

@@ -19,12 +19,14 @@ A loot addon from **One Knight Stands** for WoW Forever. You decide the roll opt
 - **History per raid night**: every award with time, item, player, option and roll. Browse raid by raid, post a raid's loot to chat, right click to undo a mistake.
 - **Loot officers by guild rank**: pick which guild ranks are loot officers (plus extra names). Officers keep +1s, history and loot options in sync through the guild channel.
 - **Raider view**: everyone else sees the +1s and loot history read only, with a small settings tab. They can't edit, award or reset anything.
+- **Consumables planner** (for every raider): pick your role and the raid length and see the best flask, elixirs, food, weapon oil or stone and potions, with lower rank alternatives, how many you need, how many you have and what the rest costs. Resistance potions are there too when a raid asks for them.
+- **Buy list**: send what is missing to the built-in buy list and buy it at the auction house. Prices come from your own check, Auctionator, TSM or Naowh.
 - **Minimap button** to open the window (drag to move, `/okl minimap` to hide).
 - **Flat, dark look** that fits EllesmereUI and similar UIs.
 
 ## Commands
 
-`/okl` window · `/okl options` loot options and settings · `/okl history` loot history · `/okl roll [item]` roll out an item · `/okl sync` ask the officers for data · `/okl test` show the roll popup · `/okl minimap` show or hide the minimap button
+`/okl` window · `/okl options` loot options and settings · `/okl history` loot history · `/okl roll [item]` roll out an item · `/okl sync` ask the officers for data · `/okl test` show the roll popup · `/okl cons` consumables · `/okl buy` buy list · `/okl minimap` show or hide the minimap button
 
 ## Notes
 
