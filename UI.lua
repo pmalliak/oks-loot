@@ -170,7 +170,7 @@ local function RefreshRoll()
     local shown = math.min(#list, MAX_ROLL_ROWS)
     roll.empty:SetShown(#list == 0)
     roll.empty:SetText(s.open and "Waiting for rolls..." or "Time is up. Nobody rolled.")
-    roll:SetHeight(116 + math.max(1, shown) * (ROW_H + 2))
+    roll:SetHeight(134 + math.max(1, shown) * (ROW_H + 2))
 
     local sel = Selected()
     roll.award:SetEnabled(sel ~= nil)
@@ -217,7 +217,7 @@ local function RefreshRoll()
     -- A long note wraps: the window grows so it never covers the rows.
     local nh = roll.note.GetStringHeight and roll.note:GetStringHeight()
     if type(nh) == "number" and nh > 12 then
-        roll:SetHeight(116 + math.max(1, shown) * (ROW_H + 2) + math.ceil(nh - 12))
+        roll:SetHeight(134 + math.max(1, shown) * (ROW_H + 2) + math.ceil(nh - 12))
     end
 end
 

@@ -58,12 +58,27 @@ end
 -- Roll popups.
 ---------------------------------------------------------------------------
 -- A link for an item ID; "item:ID" until the client has the item cached.
+-- Name and colour of rolled-out items, as the master looter sent them. The game
+-- does not always give an item's name from its ID alone, so we do not rely on it.
+ns.itemHints = {}
+
 function ns.ItemLink(itemID)
+    if ns.itemHints[itemID] then return ns.itemHints[itemID] end
     local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-    local _, link = getInfo and getInfo(itemID)
-    if link then return link end
+    local ok, _, link = pcall(function() return getInfo and getInfo(itemID) end)
+    if ok and type(link) == "string" and not ns.IsSecret(link) then return link end
     if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
     return ("|cffffffff|Hitem:%d|h[Item %d]|h|r"):format(itemID, itemID)
+end
+
+-- "I <itemID> <rrggbb> <name>": goes out right after the roll start.
+local function ItemHint(link)
+    local itemID = link:match("|Hitem:(%d+)")
+    local name = link:match("|h%[(.-)%]|h")
+    if not itemID or not name or name == "" then return nil end
+    local r, g, b = ns.Style.QualityColor(link, tonumber(itemID))
+    local hex = r and ("%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5) or "ffffff"
+    return table.concat({ "I", itemID, hex, (name:gsub("[\t|]", " ")) }, "\t")
 end
 ---------------------------------------------------------------------------
 local function EncodeOptions()
@@ -78,10 +93,14 @@ function ns.SendStart(link, secs, target)
     if ch and target then
         local itemID = link:match("|Hitem:(%d+)") or "0"
         Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), "WHISPER", ns.WhisperName(target))
+        local hint = ItemHint(link)
+        if hint then Send(hint, "WHISPER", ns.WhisperName(target)) end
     elseif ch then
         -- Send the item ID, not the link: links can be long and messages stop at 255 bytes.
         local itemID = link:match("|Hitem:(%d+)") or "0"
         Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), ch)
+        local hint = ItemHint(link)
+        if hint then Send(hint, ch) end
     elseif ns.ShowPopup then
         ns.ShowPopup(ns.MyName(), link, secs, ns.db.options)   -- solo: show it to yourself
     end
@@ -335,6 +354,14 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         local list = {}
         for label, max in opts:gmatch("([^,~]+)~(%d+)") do list[#list + 1] = { label = label, max = tonumber(max) } end
         if #list > 0 and ns.ShowPopup then ns.ShowPopup(sender, ns.ItemLink(tonumber(itemID)), tonumber(secs), list) end
+    elseif kind == "I" then
+        -- The item's real name and colour, from whoever rolled it out.
+        local id, hex, name = msg:match("^I\t(%d+)\t(%x%x%x%x%x%x)\t(.+)$")
+        if not id or not MayRollOut(sender) then return end
+        id = tonumber(id)
+        local link = ("|cff%s|Hitem:%d|h[%s]|h|r"):format(hex, id, (name:gsub("|", "")))
+        ns.itemHints[id] = link
+        if ns.PopupItem then ns.PopupItem(id, link) end
     elseif kind == "A" then
         -- The raid's +1 table, from its master looter (or leader when there is none).
         local id = msg:match("^A\t(.+)$")

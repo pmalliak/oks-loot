@@ -796,3 +796,25 @@ do
   GUILD, GUILD_RANK, ns.db.officerRank = g0, r0, rank0
 end
 print("ALL OK (+1 tables)")
+
+-- the item's name and colour travel with the roll
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  ns.session = nil
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" } }; LOOTMETHOD = { "group" }
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100\t7910", "PARTY", "Maria-Stone")
+  check(OKSLootPopupFrame:IsShown() and OKSLootPopupFrame.link:find("[Item 7910]", 1, true), "placeholder first")
+  ns.OnAddonMessage("OKSLoot", "I\t7910\t0070dd\tStar Ruby", "PARTY", "Maria-Stone")
+  check(OKSLootPopupFrame.link == "|cff0070dd|Hitem:7910|h[Star Ruby]|h|r", "name and colour arrive: " .. OKSLootPopupFrame.link)
+  check(ns.ItemLink(7910):find("Star Ruby", 1, true), "hint is remembered")
+  if ns.HidePopup then ns.HidePopup() end
+  -- the sender side
+  ADDONMSG = {}
+  ns.SendStart("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r", 30)
+  RunTimers()
+  local found
+  for _, a in ipairs(ADDONMSG) do if a.m == "I\t19019\ta335ee\tThunderfury" then found = true end end
+  check(found, "master looter sends the item hint")
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (item hint)")

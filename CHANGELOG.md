@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.1
+
+- Roll window: more room between the rolls and the notes at the bottom.
+- Roll popup: the item's name and quality colour now come from the master
+  looter (sent with the roll), because the game does not always give an
+  item's name from its ID. No more "[Item 12345]" in white. Both sides need
+  0.10.1.
+
 ## 0.10.0
 
 - +1 tables: a guild with several raids keeps one +1 table per raid group

@@ -108,6 +108,32 @@ local function Button(i)
     return b
 end
 
+local function ShowItem(l)
+    local itemID = pop.itemID
+    pop.link = l
+    pop.item:SetText(l)
+    local icon = itemID and (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
+        or GetItemIcon and GetItemIcon(itemID))
+    pop.icon:SetTexture(icon or 134400)
+    -- Window edge, icon border and timer bar follow the item's quality color.
+    local r, g, b
+    if not l:find("[Item " .. tostring(itemID) .. "]", 1, true) then r, g, b = S.QualityColor(l, itemID) end
+    if r then
+        S.Edge(pop, { r, g, b, 1 })
+        pop.iconBorder:SetColor(r, g, b)
+        pop.bar:SetStatusBarColor(r, g, b, 1)
+    else
+        S.Edge(pop, S.EDGE)
+        pop.iconBorder:SetColor(S.EDGE[1], S.EDGE[2], S.EDGE[3])
+        pop.bar:SetStatusBarColor(S.ACCENT[1], S.ACCENT[2], S.ACCENT[3], 1)
+    end
+end
+
+-- The master looter sent the item's name and colour: show them on the open popup.
+function ns.PopupItem(itemID, link)
+    if pop and pop:IsShown() and pop.itemID == itemID then ShowItem(link) end
+end
+
 -- from: who rolled it out; options: { { label, max }, ... } in priority order.
 function ns.ShowPopup(from, link, secs, options)
     if not pop then Build() end
@@ -115,37 +141,11 @@ function ns.ShowPopup(from, link, secs, options)
     ns.popupFrom = from
     local itemID = tonumber(link:match("|Hitem:(%d+)") or "")
     pop.itemID = itemID
-    local function ShowItem(l)
-        pop.link = l
-        pop.item:SetText(l)
-        local icon = itemID and (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
-            or GetItemIcon and GetItemIcon(itemID))
-        pop.icon:SetTexture(icon or 134400)
-        -- Window edge, icon border and timer bar follow the item's quality color.
-        local r, g, b = S.QualityColor(l, itemID)
-        if r then
-            S.Edge(pop, { r, g, b, 1 })
-            pop.iconBorder:SetColor(r, g, b)
-            pop.bar:SetStatusBarColor(r, g, b, 1)
-        else
-            S.Edge(pop, S.EDGE)
-            pop.iconBorder:SetColor(S.EDGE[1], S.EDGE[2], S.EDGE[3])
-            pop.bar:SetStatusBarColor(S.ACCENT[1], S.ACCENT[2], S.ACCENT[3], 1)
-        end
+    -- My own roll-out: I already hold the real link.
+    if ns.session and ns.session.link and itemID and ns.session.link:find("|Hitem:" .. itemID .. ":", 1, true) then
+        link = ns.session.link
     end
     ShowItem(link)
-    -- An item this client has not seen yet arrives as "[Item 12345]": load it, then
-    -- show its real name and quality color.
-    if itemID and link:find("[Item " .. itemID .. "]", 1, true) and Item and Item.CreateFromItemID then
-        local ok, obj = pcall(Item.CreateFromItemID, Item, itemID)
-        if ok and obj and obj.ContinueOnItemLoad then
-            pcall(obj.ContinueOnItemLoad, obj, function()
-                local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-                local _, real = getInfo and getInfo(itemID)
-                if real and pop:IsShown() and pop.itemID == itemID then ShowItem(real) end
-            end)
-        end
-    end
     pop.from:SetText("Rolled out by " .. (ns.Clean(from):match("^(%S+)") or from))
 
     local count = #options + 1
