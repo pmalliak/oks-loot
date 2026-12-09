@@ -382,9 +382,9 @@ end
 -- Chat out. Only call these from a click: Forever may block chat that an
 -- addon sends from a timer or an event.
 ---------------------------------------------------------------------------
-local function SendChat(msg, channel)
+local function SendChat(msg, channel, target)
     local f = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    if not f or not pcall(f, msg, channel) then Print(msg) end
+    if not f or not pcall(f, msg, channel, nil, target) then Print(msg) end
 end
 
 function ns.CanWarn()
@@ -421,17 +421,21 @@ function ns.RollText()
     return table.concat(parts, ", ")
 end
 
--- Remove one player's roll (wrong button): they can roll again. Reopens a closed roll for 15 sec.
+-- Reroll for one player (wrong button): their roll is removed, they get a whisper and the popup.
+-- A closed roll reopens for 15 sec for that player only; other new rolls are ignored.
 function ns.RemoveRoll(key)
     local s = ns.session
     if not s or not s.rolls[key] then return end
     local name = s.rolls[key].name
     s.rolls[key] = nil
+    local secs = math.max(1, math.ceil(s.ends - GetTime()))
     if not s.open then
-        s.open = true
-        s.ends = GetTime() + 15
+        s.open, s.only, secs = true, key, 15
+        s.ends = GetTime() + secs
     end
-    Print(("Removed %s's roll. They can roll again now."):format(name))
+    SendChat(("Roll again for %s: %s. %d sec."):format(s.link, ns.RollText(), secs), "WHISPER", ns.WhisperName(name))
+    if ns.SendStart then ns.SendStart(s.link, secs, name) end
+    Print(("Removed %s's roll. They can roll again (%d sec)."):format(name, secs))
     Changed()
 end
 
@@ -457,7 +461,7 @@ end
 function ns.StopRoll()
     local s = ns.session
     if s and s.open then
-        s.open = false
+        s.open, s.only = false, nil
         Changed()
     end
 end
@@ -492,6 +496,7 @@ function ns.OnSystemMessage(msg)
     end
     local m = ns.FindMember(who)
     if not m then return nil end
+    if s.only and m.key ~= s.only then return nil end   -- reroll for one player only
     if s.rolls[m.key] then
         s.rolls[m.key].rerolled = true   -- the first roll stands
         Changed()
@@ -500,6 +505,7 @@ function ns.OnSystemMessage(msg)
     s.passed[m.key] = nil
     local r = { name = m.name, key = m.key, class = m.class, id = opt.id, roll = roll }
     s.rolls[m.key] = r
+    if s.only then s.open, s.only = false, nil end   -- their reroll is in: close again
     Changed()
     return r
 end

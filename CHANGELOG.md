@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Right click a roll = reroll for that player only: whisper + popup to them, 15 sec if the roll was closed, other new rolls ignored, closes again after their roll.
+
 ## 0.3.2
 
 - History keeps who passed and who did not answer for each item (hover the row).

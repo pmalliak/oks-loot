@@ -148,9 +148,12 @@ local sess = ns.session
 ns.StartRoll(LINK)
 check(ns.session == sess, "second roll-out blocked")
 OKSLootRollFrame.rows[1]:Click("RightButton")
-check(next(ns.session.rolls) == nil and ns.session.open, "roll removed, reopened")
+check(next(ns.session.rolls) == nil and ns.session.open and ns.session.only, "roll removed, reopened for one")
+check(has("Roll again for"), "reroll whisper")
+FireEvent("CHAT_MSG_SYSTEM", "Eleni rolls 99 (1-100)")
+check(next(ns.session.rolls) == nil, "others ignored during a single reroll")
 FireEvent("CHAT_MSG_SYSTEM", "Nikos Vale rolls 88 (1-100)")
-check(ns.SortedRolls()[1].id == "msneed", "rerolled as MS Need")
+check(ns.SortedRolls()[1].id == "msneed" and not ns.session.open, "rerolled as MS Need, closed again")
 ns.CancelRoll()
 
 -- no winner and disenchant

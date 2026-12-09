@@ -71,9 +71,13 @@ local function EncodeOptions()
     return table.concat(parts, ",")
 end
 
-function ns.SendStart(link, secs)
+-- target: send the popup to one player only (a reroll).
+function ns.SendStart(link, secs, target)
     local ch = GroupChannel()
-    if ch then
+    if ch and target then
+        local itemID = link:match("|Hitem:(%d+)") or "0"
+        Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), "WHISPER", ns.WhisperName(target))
+    elseif ch then
         -- Send the item ID, not the link: links can be long and messages stop at 255 bytes.
         local itemID = link:match("|Hitem:(%d+)") or "0"
         Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), ch)

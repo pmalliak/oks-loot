@@ -166,6 +166,10 @@ local function RefreshRoll()
     for _, name in pairs(s.passed) do passed[#passed + 1] = name:match("^(%S+)") or name end
     table.sort(passed)
     if #passed > 0 then notes[#notes + 1] = "Passed: " .. table.concat(passed, ", ") end
+    if s.only then
+        local m = ns.FindMember(s.only)
+        notes[#notes + 1] = "Waiting for " .. (m and m.name or s.only) .. " to roll again"
+    end
     if s.ignored > 0 then notes[#notes + 1] = ("%d roll(s) with another range ignored"):format(s.ignored) end
     roll.note:SetText(table.concat(notes, ". "))
 end
@@ -253,7 +257,7 @@ local function BuildRoll()
         end)
         row:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine("Left click: select. Right click: remove this roll so they can roll again.", 1, 1, 1, true)
+            GameTooltip:AddLine("Left click: select. Right click: reroll for this player only (whisper + popup).", 1, 1, 1, true)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", GameTooltip_Hide)
