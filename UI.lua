@@ -469,7 +469,6 @@ end
 
 local function RefreshRaider()
     local rp = main.raiderPane
-    rp.popup:SetChecked(ns.db.popup)
     rp.minimap:SetChecked(ns.db.minimap)
     local officer = ns.AmOfficer()
     rp.ml:SetShown(officer)
@@ -926,10 +925,10 @@ local function BuildMain()
     rp:SetPoint("BOTTOMRIGHT", 0, 0)
     main.raiderPane = rp
     local h = S.Text(rp, "GameFontNormal"); h:SetPoint("TOPLEFT", 10, 0); h:SetText("Settings")
-    rp.popup = Toggle(rp, "Show the roll popup when an officer rolls out an item", 14, -20, function(_, on) ns.db.popup = on end)
-    rp.minimap = Toggle(rp, "Minimap button", 14, -40, function(_, on) ns.SetMinimap(on) end)
+    -- No switch for the roll popup here: raiders always get it.
+    rp.minimap = Toggle(rp, "Minimap button", 14, -20, function(_, on) ns.SetMinimap(on) end)
     local test = S.Button(rp, "Test popup", 80, 20, function() ns.TestPopup() end, "Show the roll popup.")
-    test:SetPoint("TOPLEFT", 14, -66)
+    test:SetPoint("TOPLEFT", 14, -46)
     local h2 = S.Text(rp, "GameFontNormal"); h2:SetPoint("TOPLEFT", 10, -104); h2:SetText("Loot options (set by the loot officers)")
     rp.opts = S.Text(rp, "GameFontHighlightSmall"); rp.opts:SetPoint("TOPLEFT", 14, -122); rp.opts:SetWidth(400)
 

@@ -640,3 +640,28 @@ do
   GUILD, GUILD_RANK, LOOTMETHOD, ns.db.officerRank = g0, r0, lm0, rank0
 end
 print("ALL OK (options rights)")
+
+-- raiders cannot turn the roll popup off
+do
+  local g0, r0, rank0, pop0, show0 = GUILD, GUILD_RANK, ns.db.officerRank, ns.db.popup, ns.ShowPopup
+  local shown, raid0 = 0, RAID
+  RAID = { RAID[1], { "Panos", "Malliak", "MAGE" } }
+  ns.ShowPopup = function() shown = shown + 1 end
+  GUILD, GUILD_RANK, ns.db.officerRank, ns.db.popup = true, 5, 0, false
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100\t19019", "RAID", "Panos-Malliak")
+  check(shown == 1, "raider gets the popup even when the old setting is off " .. shown)
+  GUILD_RANK = 0
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100\t19019", "RAID", "Panos-Malliak")
+  check(shown == 1, "an officer may keep it off")
+  GUILD, GUILD_RANK, ns.db.officerRank, ns.db.popup, ns.ShowPopup = g0, r0, rank0, pop0, show0
+  RAID = raid0
+end
+print("ALL OK (popup always on)")
+
+-- the popup builds and paints its buttons
+do
+  local okp, err = pcall(ns.ShowPopup, "Panos Malliak", LINK, 30, { { label = "MS Need", max = 100 }, { label = "OS Need", max = 98 } })
+  check(okp, "popup shows: " .. tostring(err))
+  if ns.HidePopup then ns.HidePopup() end
+end
+print("ALL OK (popup buttons)")
