@@ -888,3 +888,29 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (rolls in popup)")
+
+-- the roll closes when everyone has answered
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" }, { "Kostas", "Dawn", "MAGE" } }; LOOTMETHOD = { "group" }
+  ns.session = { link = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r", itemID = 19019, ends = NOW + 30, open = true, rolls = {}, ignored = 0, passed = {} }
+  ADDONMSG = {}
+  ns.OnSystemMessage("Kostas Dawn rolls 55 (1-100)")
+  ns.OnPass("Maria-Stone")
+  check(ns.session.open, "still open: one has not answered")
+  ns.OnPass(ns.MyName())
+  check(not ns.session.open and ns.session.allIn, "closed when all answered")
+  RunTimers()
+  local c
+  for _, a in ipairs(ADDONMSG) do if a.m == "C" then c = true end end
+  check(c, "popups are told")
+  -- raider side
+  local pop = OKSLootPopupFrame
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100\t7910", "PARTY", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "C", "PARTY", "Maria-Stone")
+  check(pop:IsShown() and pop.ends == nil and pop.status:IsShown(), "popup stops its timer")
+  ns.HidePopup()
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (all answered)")

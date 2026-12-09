@@ -169,7 +169,7 @@ local function RefreshRoll()
     end
     local shown = math.min(#list, MAX_ROLL_ROWS)
     roll.empty:SetShown(#list == 0)
-    roll.empty:SetText(s.open and "Waiting for rolls..." or "Time is up. Nobody rolled.")
+    roll.empty:SetText(s.open and "Waiting for rolls..." or (s.allIn and "Everyone passed." or "Time is up. Nobody rolled."))
     roll:SetHeight(134 + math.max(1, shown) * (ROW_H + 2))
 
     local sel = Selected()

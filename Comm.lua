@@ -156,6 +156,12 @@ function ns.BoardWinner(name, what)
     if ch then Send(table.concat({ "W", (ns.Clean(name or ""):gsub("\t", " ")), tostring(what or 0) }, SEP), ch) end
 end
 
+-- The roll is closed (everyone answered, Stop, or time is up): popups stop their timer.
+function ns.SendClosed()
+    local ch = GroupChannel()
+    if ch then Send("C", ch) end
+end
+
 function ns.SendEnd()
     local ch = GroupChannel()
     if ch then Send("E", ch) elseif ns.HidePopup then ns.HidePopup() end
@@ -435,6 +441,8 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         local name, what = msg:match("^W\t([^\t]*)\t(.+)$")
         if not name or not ns.PopupWinner or not ns.popupFrom or ns.Key(ns.popupFrom) ~= ns.Key(sender) or not MayRollOut(sender) then return end
         ns.PopupWinner(name, tonumber(what) or what)
+    elseif kind == "C" then
+        if ns.PopupClosed and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) then ns.PopupClosed() end
     elseif kind == "E" then
         if ns.PopupEnd and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) then ns.PopupEnd() end
     elseif kind == "P" then

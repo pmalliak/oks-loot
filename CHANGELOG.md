@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+
+- The roll closes as soon as everyone online has rolled or passed, without waiting for the timer. Players without the addon cannot pass with a button, so with them it still waits for the time.
+- When the roll closes (everyone answered, Stop, or time), the popups stop their timer too.
+
 ## 0.12.0
 
 - The roll popup now shows everyone's rolls, in the same window. After you roll or pass it stays open and lists each player with their option, their +1s in that option and their roll, sorted the way the master looter sees them. Rows slide in, move when the order changes, the leader glows, and the winner is highlighted before the window fades out.
