@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.2
+
+- Export and Import moved from the +1s tab to Options (Settings for a master
+  looter who is not an officer). "Check versions" took their place on the
+  +1s tab, next to "Post to raid".
+
 ## 0.11.1
 
 - Minimap button: round, with a small icon inside the gold ring, like other

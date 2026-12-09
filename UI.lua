@@ -617,6 +617,21 @@ StaticPopupDialogs.OKSLOOT_LOOK = {
     OnAccept = function() ReloadUI() end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
+-- Export and Import of the +1 table in use, as text. They live in Options / Settings.
+local function ExportImport(parent)
+    local exp = S.Button(parent, "Export", 60, 20, function()
+        TextDialog("Copy this (Ctrl+C)", ns.Export(), nil)
+    end, "Copy the +1s of the table in use as text.")
+    local imp = S.Button(parent, "Import", 60, 20, function()
+        TextDialog("Paste an export (Ctrl+V), then OK", "", function(text)
+            local ok, res = ns.Import(text)
+            if ok then ns.Print(("Imported %d players."):format(res)) else ns.Print(res) end
+        end)
+    end, "Replace the +1s of the table in use with an export.")
+    imp:SetPoint("LEFT", exp, "RIGHT", 6, 0)
+    return exp, imp
+end
+
 StaticPopupDialogs.OKSLOOT_DELTABLE = {
     text = "Remove the +1 table %s? Its +1s move to History.",
     button1 = YES or "Yes", button2 = NO or "No",
@@ -741,17 +756,9 @@ local function BuildPlusPane(pp)
 
     local post = S.Button(pp, "Post to raid", 84, 20, PostPlus, "Post everyone's +1s in raid or party chat.")
     post:SetPoint("BOTTOMLEFT", 10, 10)
-    local exp = S.Button(pp, "Export", 60, 20, function()
-        TextDialog("Copy this (Ctrl+C)", ns.Export(), nil)
-    end, "Copy the +1s as text.")
-    exp:SetPoint("LEFT", post, "RIGHT", 6, 0)
-    local imp = S.Button(pp, "Import", 60, 20, function()
-        TextDialog("Paste an export (Ctrl+V), then OK", "", function(text)
-            local ok, res = ns.Import(text)
-            if ok then ns.Print(("Imported %d players."):format(res)) else ns.Print(res) end
-        end)
-    end, "Replace all +1s with an export.")
-    imp:SetPoint("LEFT", exp, "RIGHT", 6, 0)
+    local vers = S.Button(pp, "Check versions", 100, 20, function() ns.CheckVersions() end,
+        "Ask everyone in your group which OKS Loot version they have (the guild when you are not in a group). The answer is printed in chat after a few seconds.")
+    vers:SetPoint("LEFT", post, "RIGHT", 6, 0)
     local reset = S.Button(pp, "Reset table", 76, 20, function() StaticPopup_Show("OKSLOOT_RESET", ns.TableName()) end,
         "Start of the raid week: set this table back to 0. Its +1s move to History, where a right click puts them back.")
     reset:SetPoint("BOTTOMRIGHT", -10, 10)
@@ -796,7 +803,7 @@ local function BuildPlusPane(pp)
         end
     end, "Each raid group has its own +1 table. Click to look at another one. The master looter's pick is the table the raid uses, and everyone's window follows it. Officers add, rename and remove tables here.")
     pp.table:SetPoint("RIGHT", reset, "LEFT", -8, 0)
-    pp.editButtons = { post, exp, imp, reset }
+    pp.editButtons = { post, vers, reset }
     pp.readOnly = S.Text(pp, "GameFontDisableSmall")
     pp.readOnly:SetPoint("BOTTOMLEFT", 12, 14)
     pp.readOnly:SetText("Read only. The loot officers keep these numbers.")
@@ -980,9 +987,8 @@ local function BuildOptionsPane(op)
     op.secs.restore = function() return ns.db.rollSeconds end
     local test = S.Button(op, "Test popup", 80, 20, function() ns.TestPopup() end, "Show the raider roll popup.")
     test:SetPoint("TOPLEFT", 280, y - 44)
-    local vers = S.Button(op, "Raid versions", 90, 20, function() ns.CheckVersions() end,
-        "Ask everyone in your group which OKS Loot version they have. The answer is printed in chat after a few seconds.")
-    vers:SetPoint("LEFT", test, "RIGHT", 6, 0)
+    local exp = ExportImport(op)
+    exp:SetPoint("LEFT", test, "RIGHT", 6, 0)
     local deLabel = S.Text(op, "GameFontHighlightSmall")
     deLabel:SetPoint("TOPLEFT", 280, y - 74)
     deLabel:SetText("Disenchanter")
@@ -1108,6 +1114,8 @@ local function BuildMain()
         "The roll-out key, for the master looter only. Click to change it: Alt, Ctrl, Shift or two of them. Ctrl+click also opens the dressing room and Shift+click links the item, so Alt is the safest.")
     rp.key:SetPoint("TOPLEFT", 196, -40)
     rp.plusDefault = Toggle(ml, "+1 switched on when awarding", 14, -60, function(_, on) ns.db.addPlusOne = on end)
+    local mlExp = ExportImport(ml)
+    mlExp:SetPoint("TOPLEFT", 14, -86)
     local sl = S.Text(ml, "GameFontHighlightSmall"); sl:SetPoint("TOPLEFT", 280, -20); sl:SetText("Roll time (sec)")
     rp.secs = Edit(ml, 40, function(text)
         local n = tonumber(text)
