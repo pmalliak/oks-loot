@@ -337,10 +337,14 @@ do
   byKey = Rows()
   check(byKey["agi"].have == 3 and byKey["agi"].buy == 0 and byKey["agi"].haveItem == 1, "have is the sum of the row")
   BAGS[9187] = nil
+  BANK[9187] = 5
+  byKey = Rows()
+  check(byKey["agi"].have == 6 and byKey["agi"].bank == 5 and byKey["agi"].buy == 0, "bank counts and is told apart")
+  BANK[9187] = nil
   -- pick the cheaper one
   my.pick["agi"] = 9187
   byKey = Rows()
-  check(byKey["agi"].item.id == 9187 and byKey["agi"].buy == 3, "cheaper one picked")
+  check(byKey["agi"].item.id == 9187 and byKey["agi"].buy == 2, "cheaper one picked, the other one still counts")
   my.spec = "WARRIOR:prot"
   byKey = Rows()
   check(byKey["fl_titans"] and byKey["fl_titans"].on and byKey["fl_titans"].need == 2, "tank flask 2 for 3h")

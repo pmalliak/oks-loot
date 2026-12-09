@@ -4,6 +4,8 @@
 
 - Consumables: Have counts everything in the row. If you own an alternative
   that does the same job, the row shows ok whichever one is selected.
+- What is still in your bank is shown in blue next to what is in your bags
+  ("2 +5"), and the line at the bottom says how many to take out.
 
 ## 0.7.0
 

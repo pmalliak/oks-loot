@@ -351,11 +351,16 @@ function C.Rows()
             local need = my.need[e.key] or C.NeedFor(g, item, my)
             -- Everything in a row does the same job, so what you own of any of them counts.
             local have, haveItem = 0, M.Owned(item.id)
-            for _, info in ipairs(items) do have = have + M.Owned(info.id) end
+            local bags = 0
+            for _, info in ipairs(items) do
+                have = have + M.Owned(info.id)
+                bags = bags + M.InBags(info.id)
+            end
+            local bank = math.max(0, have - bags)   -- still in the bank: take it out before the raid
             local buy = math.max(0, need - have)
             rows[#rows + 1] = {
                 key = e.key, kind = g.kind, label = g.label, items = items, item = item, on = on and true or false,
-                need = need, typed = my.need[e.key] ~= nil, have = have, haveItem = haveItem, buy = buy, one = g.one,
+                need = need, typed = my.need[e.key] ~= nil, have = have, haveItem = haveItem, bank = bank, buy = buy, one = g.one,
                 minutes = Minutes(g.kind, item), price = M.Price(item.id), cost = M.CostFor(item.id, buy),
             }
         end

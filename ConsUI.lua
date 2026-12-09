@@ -104,7 +104,7 @@ local function Build(p)
     Head("Item", 140, 150)
     Head("Or instead (click)", 296, 100)
     Head("Need", 392, 36, "CENTER")
-    Head("Have", 430, 30, "CENTER")
+    Head("Have +bank", 422, 46, "CENTER")
     Head("Buy", 460, 28, "CENTER")
     Head("Cost", 482, 54, "RIGHT")
 
@@ -137,7 +137,10 @@ local function Build(p)
             end
             if r.minutes then GameTooltip:AddLine("Lasts " .. TimeText(r.minutes), 0.8, 0.8, 0.8) end
             if r.have > r.haveItem then
-                GameTooltip:AddLine(("In your bags: %d of this one, %d of the others in this row. All of them count."):format(r.haveItem, r.have - r.haveItem), 0.8, 0.8, 0.8, true)
+                GameTooltip:AddLine(("You own %d of this one and %d of the others in this row. All of them count."):format(r.haveItem, r.have - r.haveItem), 0.8, 0.8, 0.8, true)
+            end
+            if r.bank > 0 then
+                GameTooltip:AddLine(("%d of them are in your bank. Take them out before the raid."):format(r.bank), 0.4, 0.73, 1, true)
             end
             local price, source = M.Price(r.item.id)
             if price then GameTooltip:AddLine(("Price each: %s (%s)"):format(M.Money(price), source or "?"), 0.8, 0.8, 0.8) end
@@ -181,7 +184,7 @@ local function Build(p)
         end, true)
         row.need:SetPoint("LEFT", 383, 0)
         row.need.restore = function() return row.r and row.r.need or "" end
-        row.have = S.Text(row, "GameFontHighlightSmall", "CENTER"); row.have:SetPoint("LEFT", 420, 0); row.have:SetWidth(30)
+        row.have = S.Text(row, "GameFontHighlightSmall", "CENTER"); row.have:SetPoint("LEFT", 416, 0); row.have:SetWidth(38)
         row.buy = S.Text(row, "GameFontHighlightSmall", "CENTER"); row.buy:SetPoint("LEFT", 450, 0); row.buy:SetWidth(28)
         row.cost = S.Text(row, "GameFontHighlightSmall", "RIGHT"); row.cost:SetPoint("RIGHT", -4, 0); row.cost:SetWidth(56)
         row:Hide()
@@ -287,7 +290,9 @@ function ns.RefreshCons()
             end
             for k = n + 1, ALTS do row.alts[k].info = nil; row.alts[k]:Hide() end
             if not row.need:HasFocus() then row.need:SetText(r.need) end
-            row.have:SetText(r.have > 0 and r.have or "|cff5555550|r")
+            -- In bags, then what is still in the bank in blue.
+            local bags = r.have - r.bank
+            row.have:SetText((bags > 0 and bags or "|cff5555550|r") .. (r.bank > 0 and (" |cff66bbff+%d|r"):format(r.bank) or ""))
             row.buy:SetText(r.buy > 0 and ("|cffffd100%d|r"):format(r.buy) or "|cff55ff55ok|r")
             row.cost:SetText(r.buy > 0 and M.ShortMoney(r.cost) or "")
             local a = r.on and 1 or 0.45
@@ -302,6 +307,8 @@ function ns.RefreshCons()
         p.empty:SetText(C.pending and "Loading item data..." or "No consumables found for this spec at your level.")
     end
     p.empty:SetShown(#rows == 0)
+    local inBank = 0
+    for _, r in ipairs(rows) do if r.on then inBank = inBank + math.min(r.bank, r.need) end end
     local want, total, unknown = C.Shopping(rows)
     local n = 0
     for _ in pairs(want) do n = n + 1 end
@@ -309,6 +316,9 @@ function ns.RefreshCons()
         p.total:SetText("|cff55ff55You have everything that is ticked.|r")
     else
         p.total:SetText(("To buy: %d items, %s%s"):format(n, M.Money(total), unknown and " |cff888888(some prices unknown)|r" or ""))
+    end
+    if inBank > 0 then
+        p.total:SetText((p.total:GetText() or "") .. ("  |cff66bbff%d to take from your bank|r"):format(inBank))
     end
     if C.pending and not p.retry then
         p.retry = true
