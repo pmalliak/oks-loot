@@ -342,7 +342,7 @@ local function PlusRows()
     end
     for _, m in ipairs(ns.Roster()) do add(m.name, m.class) end
     local stored = {}
-    for name in pairs(ns.db.plusOnes) do stored[#stored + 1] = name end
+    for name, e in pairs(ns.db.plusOnes) do if next(e) then stored[#stored + 1] = name end end
     table.sort(stored)
     for _, name in ipairs(stored) do add(name) end
     return list
@@ -367,6 +367,7 @@ local function RefreshPlus()
         local row, e = pp.rows[i], list[i + pp.offset]
         if e then
             row.name:SetText(e.name)
+            row.who = e.name
             row.name:SetTextColor(ClassColor(e.class))
             for c = 1, ns.MAX_OPTIONS do
                 local cell = row.cells[c]
@@ -557,6 +558,12 @@ StaticPopupDialogs.OKSLOOT_RESET = {
     OnAccept = function() if ns.ResetPlus() then ns.Print("All +1s reset.") end end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
+StaticPopupDialogs.OKSLOOT_REMOVE = {
+    text = "Remove %s from the +1 table?",
+    button1 = YES or "Yes", button2 = NO or "No",
+    OnAccept = function(self, who) if ns.RemovePlayer(who) then ns.Print(who .. " removed from the +1 table.") end end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
 StaticPopupDialogs.OKSLOOT_UNDO = {
     text = "Undo this award and give back its +1?\n%s",
     button1 = YES or "Yes", button2 = NO or "No",
@@ -603,6 +610,22 @@ local function BuildPlusPane(pp)
         row:SetPoint("TOPLEFT", 10, top - 14 - (i - 1) * (ROW_H + 2))
         S.Flat(row)
         row.name = S.Text(row); row.name:SetPoint("LEFT", 4, 0); row.name:SetWidth(NAME_W - 6)
+        local nb = CreateFrame("Button", nil, row)      -- right click the name: remove the player
+        nb:SetSize(NAME_W - 4, ROW_H); nb:SetPoint("LEFT", 2, 0)
+        nb:RegisterForClicks("RightButtonUp")
+        nb:SetScript("OnClick", function()
+            if not row.who then return end
+            if not ns.CanEdit() then ns.Print(ns.WhyNoEdit()); return end
+            StaticPopup_Show("OKSLOOT_REMOVE", row.who, nil, row.who)
+        end)
+        nb:SetScript("OnEnter", function(self)
+            if not (row.who and ns.CanEdit()) then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(row.who, 1, 1, 1)
+            GameTooltip:AddLine("Right click: remove from the +1 table (alts, people who left). Logged in History.", nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        nb:SetScript("OnLeave", GameTooltip_Hide)
         row.cells = {}
         for c = 1, ns.MAX_OPTIONS do
             local b = CreateFrame("Button", nil, row)

@@ -601,3 +601,28 @@ do
   ns.db = db0
 end
 print("ALL OK (+1 merge)")
+
+-- remove one player from the +1 table
+do
+  ns.AddPlus("Alt Guy", "msneed", 2); ns.AddPlus("Alt Guy", "osneed", 1)
+  local n = #ns.db.history
+  check(ns.RemovePlayer("Alt Guy") and ns.GetPlus("Alt Guy", "msneed") == 0 and ns.Entry("Alt Guy") == nil, "player removed")
+  check(#ns.db.history == n + 1 and ns.db.history[#ns.db.history].id == "log", "removal is logged")
+  check(ns.EncodePlusStamps():lower():find("alt guy=msneed:%d+:0,osneed:%d+:0"), "removal syncs as zeros")
+  check(not ns.RemovePlayer("Nobody Here"), "unknown player")
+end
+print("ALL OK (remove player)")
+
+-- guild officers by officer chat permission
+do
+  local db0, g0 = ns.db.officerRank, C_GuildInfo
+  ns.db.officerRank = 0
+  C_GuildInfo = { GuildControlGetRankFlags = function(order) return { true, true, true, order <= 3 } end,
+    IsGuildOfficer = function() return false end }
+  check(ns.RankIsOfficer(0) and ns.RankIsOfficer(2) and not ns.RankIsOfficer(3), "officer chat ranks are officers")
+  C_GuildInfo = { IsGuildOfficer = function() error("x") end }
+  check(ns.RankIsOfficer(0) and not ns.RankIsOfficer(1), "no flags: rank number only")
+  ns.AmOfficer()
+  C_GuildInfo = g0; ns.db.officerRank = db0
+end
+print("ALL OK (officer ranks)")

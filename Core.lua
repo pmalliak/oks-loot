@@ -295,13 +295,26 @@ function ns.IsMasterLooter(name)
     return fk == key or (not key:find(" ", 1, true) and fk:match("^(%S+)") == key)
 end
 
+-- A guild rank counts as officer when it is within db.officerRank, or when the
+-- guild lets that rank talk in officer chat (so real officers work with no setup).
+function ns.RankIsOfficer(rankIndex)
+    if not rankIndex then return false end
+    if rankIndex <= (ns.db.officerRank or 0) then return true end
+    local get = C_GuildInfo and C_GuildInfo.GuildControlGetRankFlags
+    if get then
+        local ok, flags = pcall(get, rankIndex + 1)
+        if ok and type(flags) == "table" and flags[4] == true then return true end
+    end
+    return false
+end
+
 -- Officers, plus whoever is master looter of your group right now.
 function ns.IsOfficer(name)
     if not name or IsSecret(name) then return false end
     if ns.IsMasterLooter(name) then return true end
     if ns.ListHas(ns.db.officers, name) then return true end
     local r = ns.GuildRank(name)
-    return r ~= nil and r <= (ns.db.officerRank or 0)
+    return r ~= nil and ns.RankIsOfficer(r)
 end
 
 -- Not in a guild = your own copy, full access. In a guild: rank or name decides.
@@ -309,7 +322,11 @@ function ns.AmOfficer()
     if not (IsInGuild and IsInGuild()) then return true end
     if ns.IsMasterLooter() then return true end
     local _, _, rankIndex = GetGuildInfo("player")
-    if rankIndex and rankIndex <= (ns.db.officerRank or 0) then return true end
+    if ns.RankIsOfficer(rankIndex) then return true end
+    if C_GuildInfo and C_GuildInfo.IsGuildOfficer then
+        local ok, yes = pcall(C_GuildInfo.IsGuildOfficer)
+        if ok and yes == true then return true end
+    end
     return ns.ListHas(ns.db.officers, ns.MyName() or "")
 end
 
@@ -477,6 +494,16 @@ function ns.AdjustPlus(name, id, delta)
     return n
 end
 
+-- Take one player (an alt, someone who left) out of the +1 table. Syncs as zeros.
+function ns.RemovePlayer(name)
+    if not ns.CanEdit() then Print(ns.WhyNoEdit()); return false end
+    local e, stored = Entry(name)
+    if not e then return false end
+    ns.db.plusOnes[stored] = nil
+    ns.Log("Removed from the +1 table", stored)
+    return true
+end
+
 function ns.ResetPlus()
     if not ns.CanEdit() then Print(ns.WhyNoEdit()); return false end
     wipe(ns.db.plusOnes)
@@ -553,6 +580,7 @@ function ns.MergePlusStamps(text)
                 if t > mine or (t == mine and n > have) then
                     local e = ns.Entry(name, n > 0)
                     if e then e[id] = n > 0 and n or nil end
+                    if e and next(e) == nil then local _, stored = ns.Entry(name); ns.db.plusOnes[stored] = nil end
                     db.plusT[key] = db.plusT[key] or {}
                     db.plusT[key][id] = t
                     if n ~= have then changed = true end
@@ -1062,6 +1090,11 @@ SlashCmdList.OKSLOOT = function(input)
         ns.CheckVersions()
     elseif cmd == "who" then
         local guild, rankName, rankIndex = GetGuildInfo("player")
+        local chat = "?"
+        if C_GuildInfo and C_GuildInfo.IsGuildOfficer then
+            local ok, yes = pcall(C_GuildInfo.IsGuildOfficer); chat = ok and tostring(yes) or "error"
+        end
+        Print(("Guild officer by the game: %s. Rank has officer chat: %s."):format(chat, tostring(ns.RankIsOfficer(rankIndex))))
         Print(("Guild: %s. Your rank: %s (number %s). Officers are ranks 0 to %d%s. You are %s."):format(
             tostring(guild or "none"), tostring(rankName or "?"), tostring(rankIndex or "?"), ns.db.officerRank or 0,
             #ns.db.officers > 0 and (" plus " .. table.concat(ns.db.officers, ", ")) or "",
