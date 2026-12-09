@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.1
+
+- Guild officers are loot officers with no setup: every rank that can talk in
+  officer chat counts, next to the Guild Master, the officer rank number and
+  the names in Options. `/okl who` shows what the game reports.
+- +1s tab: right click a player's name to remove them from the table (alts,
+  people who left). The removal is logged in History and syncs to everyone.
+  Players in your current group stay listed, with zeros.
+
 ## 0.9.0
 
 - Two raids at the same time: +1s now merge per player and loot option.
