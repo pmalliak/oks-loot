@@ -116,7 +116,7 @@ local function Safe(s) return (tostring(s or ""):gsub("[~%^\n\t]", " ")) end
 
 local function EncodeHistory(e)
     return table.concat({ e.t or 0, Safe(e.zone), Safe(e.link), Safe(e.name), Safe(e.id),
-        Safe(e.label), e.roll or 0, e.plus or 0, Safe(e.by), Safe(e.passed), Safe(e.silent), e.ref or "" }, "~")
+        Safe(e.label), e.roll or 0, e.plus or 0, Safe(e.by), Safe(e.passed), Safe(e.silent), e.ref or "", Safe(e.had) }, "~")
 end
 
 local function DecodeHistory(line)
@@ -126,7 +126,7 @@ local function DecodeHistory(line)
     if not t or not roll or not plus or #f < 9 then return nil end
     local function opt(v) return v ~= nil and v ~= "" and v or nil end
     return { t = t, zone = f[2], link = f[3], name = f[4], id = f[5], label = f[6],
-        roll = roll, plus = plus, by = opt(f[9]), passed = opt(f[10]), silent = opt(f[11]), ref = tonumber(f[12] or "") }
+        roll = roll, plus = plus, by = opt(f[9]), passed = opt(f[10]), silent = opt(f[11]), ref = tonumber(f[12] or ""), had = opt(f[13]) }
 end
 
 local function HistoryKey(e)

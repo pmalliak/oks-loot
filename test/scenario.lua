@@ -665,3 +665,15 @@ do
   if ns.HidePopup then ns.HidePopup() end
 end
 print("ALL OK (popup buttons)")
+
+-- a removal remembers the +1s and can be reverted from History
+do
+  ns.AddPlus("Alt Two", "msneed", 2); ns.AddPlus("Alt Two", "osneed", 1)
+  check(ns.RemovePlayer("Alt Two"), "removed")
+  local e = ns.db.history[#ns.db.history]
+  check(e.had == "msneed:2,osneed:1" and e.link:find("Need 2, OS Need 1", 1, true), "log remembers: " .. tostring(e.had) .. " / " .. e.link)
+  check(ns.RestorePlayer(e) and ns.GetPlus("Alt Two", "msneed") == 2 and ns.GetPlus("Alt Two", "osneed") == 1, "restored")
+  check(not ns.RestorePlayer(e), "second restore does nothing")
+  check(ns.db.history[#ns.db.history].link == "Put back in the +1 table", "restore is logged")
+end
+print("ALL OK (restore player)")
