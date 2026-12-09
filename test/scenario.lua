@@ -304,51 +304,57 @@ do
 
   ITEMS[13452] = { "Elixir of the Mongoose", 46, "Increases Agility by 25 and chance to get a critical hit by 2% for 1 hour." }
   ITEMS[9187] = { "Elixir of Greater Agility", 38, "Increases Agility by 25 for 1 hour." }
-  ITEMS[8949] = { "Elixir of Agility", 27, "Increases Agility by 15 for 1 hour." }
   ITEMS[13510] = { "Flask of the Titans", 50, "Increases the player's maximum health by 1200 for 2 hrs." }
   ITEMS[13512] = { "Flask of Supreme Power", 50, "Increases damage done by magical spells and effects by up to 150 for 2 hrs." }
   ITEMS[13446] = { "Major Healing Potion", 45, "Restores 1050 to 1750 health." }
   ITEMS[3928] = { "Superior Healing Potion", 35, "Restores 700 to 900 health." }
   ITEMS[250328] = { "Elixir of the Future", 70, "Increases Agility by 99 for 1 hour." }   -- too high level
-  PRICES[13452] = 30000; PRICES[8949] = 5000; PRICES[13446] = 10000
+  ITEMS[8410] = { "R.O.I.D.S.", 45, "Increases Strength by 25 for 1 hour." }
+  ITEMS[7676] = { "Thistle Tea", 25, "Restores 100 energy." }
+  PRICES[13452] = 30000; PRICES[9187] = 5000; PRICES[13446] = 10000
   BAGS[13452] = 1
   local my = C.My()
+  check(my.v2 and my.potions == 2, "new defaults")
   my.role, my.hours, my.potions = "melee", 3, 4
-  local rows = C.Rows()
-  local byKey = {}
-  for _, r in ipairs(rows) do byKey[r.key] = r end
-  local agi = byKey["elixir:agi"]
-  check(agi and agi.item.id == 13452 and #agi.items == 3, "best agi elixir, 3 ranks, level filter")
-  check(agi.need == 3 and agi.have == 1 and agi.buy == 2 and agi.cost == 60000, "need/have/buy/cost")
-  check(byKey["flask:hp"] == nil, "melee gets no tank flask")
-  local pot = byKey["potion:hpot"]
+  local function Rows()
+    local t = {}
+    for _, r in ipairs(C.Rows()) do t[r.key] = r end
+    return t
+  end
+  local byKey = Rows()
+  local agi = byKey["e_agi"]
+  check(agi and agi.item.id == 13452 and #agi.items == 2, "best agi elixir, 2 choices, level filter")
+  check(agi.on and agi.need == 3 and agi.have == 1 and agi.buy == 2 and agi.cost == 60000, "need/have/buy/cost")
+  check(byKey["flask_t"] == nil and byKey["flask_m"] and byKey["flask_m"].item.id == 13510, "melee flask row only")
+  check(byKey["flask_c"] == nil and byKey["p_tea"] == nil, "no caster flask, no rogue tea for a warrior")
+  local pot = byKey["p_heal"]
   check(pot and pot.item.id == 13446 and pot.need == 12, "potions per hour " .. tostring(pot and pot.need))
-  -- pick a lower rank
-  my.pick["elixir:agi"] = 8949
-  my.on["elixir:agi"] = true
-  rows = C.Rows()
-  for _, r in ipairs(rows) do byKey[r.key] = r end
-  check(byKey["elixir:agi"].item.id == 8949 and byKey["elixir:agi"].buy == 3, "lower rank picked")
+  check(byKey["bl_m"] and byKey["bl_m"].need == 1, "Blasted Lands buff: one")
+  -- pick the cheaper one
+  my.pick["e_agi"] = 9187
+  byKey = Rows()
+  check(byKey["e_agi"].item.id == 9187 and byKey["e_agi"].buy == 3, "cheaper one picked")
   my.role = "tank"
-  rows = C.Rows(); byKey = {}
-  for _, r in ipairs(rows) do byKey[r.key] = r end
-  check(byKey["flask:hp"] and byKey["flask:hp"].need == 2, "tank flask 2 for 3h")
+  byKey = Rows()
+  check(byKey["flask_t"] and byKey["flask_t"].need == 2 and not byKey["flask_m"], "tank flask 2 for 3h")
+  my.role = "caster"
+  byKey = Rows()
+  check(byKey["flask_c"] and byKey["flask_c"].item.id == 13512 and not byKey["e_agi"], "caster rows")
   my.role = "melee"
 
-  -- resistances: offered to every role, off by default; short potions count per hour; wipes add elixirs
+  -- protection potions: every role, off by default, counted per hour; wipes add elixirs
   ITEMS[13457] = { "Greater Fire Protection Potion", 48, "Absorbs 1950 to 3250 fire damage. Lasts 2 min." }
-  ITEMS[13513] = { "Flask of Chromatic Resistance", 50, "Increases your resistance to all schools of magic by 25 for 2 hrs." }
-  rows = C.Rows(); byKey = {}
-  for _, r in ipairs(rows) do byKey[r.key] = r end
-  local fire = byKey["other:r_fire"]
+  byKey = Rows()
+  local fire = byKey["r_fire"]
   check(fire and fire.on == false and fire.need == 12 and fire.minutes == nil, "fire protection potion row " .. tostring(fire and fire.need))
-  check(byKey["flask:r_fire"] and byKey["flask:r_shadow"] and not byKey["flask:r_fire"].on, "chromatic flask in every school, off")
   my.wipes = 2
   my.pick = {}
-  rows = C.Rows(); byKey = {}
-  for _, r in ipairs(rows) do byKey[r.key] = r end
-  check(byKey["elixir:agi"].need == 5, "wipes add elixirs")
+  byKey = Rows()
+  check(byKey["e_agi"].need == 5 and byKey["flask_m"].need == 2, "wipes add elixirs, not flasks")
   my.wipes = 0
+  local n = 0
+  for _ in pairs(byKey) do n = n + 1 end
+  check(n <= 15, "short list " .. n)
 
   -- UI
   SlashCmdList.OKSLOOT("cons")
@@ -356,8 +362,9 @@ do
   check(pane:IsShown() and pane.rows[1]:IsShown(), "consumables tab rows")
   pane.rows[1].pick:Click()   -- cycles (no MenuUtil in the stub)
   -- buy list
-  my.on = {}; my.pick = {}
-  my.on["elixir:agi"] = true; my.on["potion:hpot"] = true
+  my.pick = {}
+  for k in pairs(byKey) do my.on[k] = false end
+  my.on["e_agi"] = true; my.on["p_heal"] = true
   for k in pairs(M.List()) do M.List()[k] = nil end
   pane.add:Click()
   check(M.List()[13452] == 2 and M.List()[13446] == 12, "buy list filled " .. tostring(M.List()[13452]) .. " " .. tostring(M.List()[13446]))

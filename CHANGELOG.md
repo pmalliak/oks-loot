@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+
+- Consumables: the list is rebuilt from the stacking groups of the Wowhead
+  raid consumables guide for WoW: Forever. One row per group of things that
+  do not stack (flask, each elixir kind, food, weapon oil or stone, Blasted
+  Lands buff, potions, protection potions), with the best one first and the
+  cheaper choices in the row's menu.
+- Rows follow your role and class (rage potions for warriors and druids,
+  Thistle Tea for rogues and so on). No explosives.
+- Only the core rows are ticked at the start; the rest is there to tick when
+  a fight asks for it. Potions per hour now starts at 2.
+- Your old ticks and picks on this tab are reset once, because the rows changed.
+
 ## 0.5.2
 
 - In a group with master loot only the master looter can change anything (roll out, award, +1s, undo, loot options). Other officers see everything but cannot edit while someone else is master looter. Without a master looter: the Guild Master and the loot officers.

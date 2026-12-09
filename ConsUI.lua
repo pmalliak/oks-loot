@@ -28,11 +28,11 @@ local function PickMenu(row)
     end
     if MenuUtil and MenuUtil.CreateContextMenu then
         MenuUtil.CreateContextMenu(row.pick, function(_, root)
-            root:CreateTitle(C.KIND_LABEL[r.kind] .. ": " .. (C.STAT_LABEL[r.stat] or r.stat))
+            root:CreateTitle(C.KIND_LABEL[r.kind] .. ": " .. r.label .. " (bring one)")
             for i, info in ipairs(r.items) do
                 local price = M.Price(info.id)
-                local text = ("%s  |cff888888+%d%s%s|r"):format(info.name, info.stats[r.stat] or 0,
-                    i == 1 and ", best" or "", price and (", " .. M.ShortMoney(price)) or "")
+                local text = ("%s  |cff888888%s%s|r"):format(info.name,
+                    i == 1 and "best" or "", price and ((i == 1 and ", " or "") .. M.ShortMoney(price)) or "")
                 root:CreateButton(text, function() choose(info) end)
             end
         end)
@@ -112,7 +112,7 @@ local function Build(p)
     end
     Head("Bring", 10, 30)
     Head("For", 44, 100)
-    Head("Item (click for lower ranks)", 148, 190)
+    Head("Item (click for other choices)", 148, 190)
     Head("Lasts", 342, 36, "CENTER")
     Head("Need", 380, 36, "CENTER")
     Head("Have", 418, 32, "CENTER")
@@ -143,7 +143,7 @@ local function Build(p)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             if GameTooltip.SetItemByID then GameTooltip:SetItemByID(r.item.id) else GameTooltip:SetText(r.item.name) end
             if #r.items > 1 then
-                GameTooltip:AddLine(("Click: %d other choices (lower ranks)."):format(#r.items - 1), 0.5, 0.8, 1, true)
+                GameTooltip:AddLine(("Click: %d other choices that do not stack with this one."):format(#r.items - 1), 0.5, 0.8, 1, true)
             end
             local price, source = M.Price(r.item.id)
             if price then GameTooltip:AddLine(("Price each: %s (%s)"):format(M.Money(price), source or "?"), 0.8, 0.8, 0.8) end
@@ -231,7 +231,7 @@ function ns.RefreshCons()
         if r then
             local prevRow = rows[i + p.offset - 1]
             local kind = (not prevRow or prevRow.kind ~= r.kind) and (C.KIND_LABEL[r.kind] .. ": ") or "   "
-            row.what:SetText(kind .. (C.STAT_LABEL[r.stat] or r.stat))
+            row.what:SetText(kind .. r.label)
             row.on:SetChecked(r.on)
             row.icon:SetTexture(r.item.icon)
             row.name:SetText(r.item.name .. (#r.items > 1 and (" |cff888888(%d)|r"):format(#r.items) or ""))
