@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.2
+
+- Consumables: the Potions per hour box is gone. Buffs are counted from how
+  long they last; potions are counted one per pull, and the pulls per hour
+  follow your wipes per hour (never fewer than 2).
+- Raid length starts at 4 hours.
+
 ## 0.6.1
 
 - Consumables: the Wipes box is now wipes per hour and starts at 4. Elixirs

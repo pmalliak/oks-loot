@@ -18,6 +18,8 @@ C.KIND_LABEL = {
 -- Minutes a buff lasts when the tooltip does not say.
 C.DEFAULT_MINUTES = { flask = 120, elixir = 60, food = 30, weapon = 30, world = 60 }
 
+C.MIN_PULLS = 2
+
 C.ROLES = { "tank", "melee", "ranged", "caster", "healer" }
 C.ROLE_LABEL = { tank = "Tank", melee = "Melee", ranged = "Ranged", caster = "Caster", healer = "Healer" }
 local CLASS_ROLE = {
@@ -220,11 +222,11 @@ function C.My()
         local _, class = UnitClass("player")
         my.role = CLASS_ROLE[class] or "melee"
     end
-    my.hours = my.hours or 3
+    if not my.v3 then my.v3, my.hours, my.potions = true, 4, nil end   -- 0.6.2: 4 hour raid by default
+    my.hours = my.hours or 4
     if not my.v2 then    -- 0.6.0: new list, new row keys, calmer potion default
-        my.v2, my.pick, my.on, my.need, my.potions = true, {}, {}, {}, 2
+        my.v2, my.pick, my.on, my.need = true, {}, {}, {}
     end
-    my.potions = my.potions or 2     -- potions per hour of raid
     my.wph = my.wph or 4             -- wipes per hour: elixirs and food end when you die
     my.pick = my.pick or {}          -- [row key] = itemID chosen
     my.on = my.on or {}              -- [row key] = true/false (nil = default)
@@ -242,7 +244,9 @@ end
 function C.NeedFor(g, info, my)
     if g.one then return 1 end
     local minutes = Minutes(g.kind, info)
-    if not minutes then return math.max(1, math.ceil(my.hours * my.potions)) end
+    -- Potions work at once and share a cooldown: count one per pull. Pulls per hour
+    -- follow the wipes per hour, and never fewer than 2.
+    if not minutes then return math.max(1, math.ceil(my.hours * math.max(my.wph or 0, C.MIN_PULLS) - 0.001)) end
     -- Elixirs and food end when you die, so they never last longer than the time between wipes.
     local wph = my.wph or 0
     if (g.kind == "elixir" or g.kind == "food") and wph > 0 then minutes = math.min(minutes, 60 / wph) end

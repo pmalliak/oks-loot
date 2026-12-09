@@ -71,20 +71,8 @@ local function Build(p)
     end)
     p.hours:SetPoint("LEFT", hl, "RIGHT", 4, 0)
     p.hours.restore = function() return C.My().hours end
-    local pl = S.Text(p, "GameFontHighlightSmall")
-    pl:SetPoint("LEFT", p.hours, "RIGHT", 8, 0)
-    pl:SetText("Potions/h")
-    p.potions = ns.EditBox(p, 28, function(text)
-        local n = tonumber(text)
-        if not n or n < 0 or n > 30 then return false, "Potions per hour: 0 to 30." end
-        C.My().potions = n
-        ns.RefreshCons()
-        return true
-    end)
-    p.potions:SetPoint("LEFT", pl, "RIGHT", 4, 0)
-    p.potions.restore = function() return C.My().potions end
     local wl = S.Text(p, "GameFontHighlightSmall")
-    wl:SetPoint("LEFT", p.potions, "RIGHT", 8, 0)
+    wl:SetPoint("LEFT", p.hours, "RIGHT", 8, 0)
     wl:SetText("Wipes/h")
     p.wipes = ns.EditBox(p, 26, function(text)
         local n = tonumber(text)
@@ -98,7 +86,7 @@ local function Build(p)
     p.wipes:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("Wipes per hour you expect", 1, 1, 1)
-        GameTooltip:AddLine("Elixirs and food buffs end when you die, so each wipe costs one more of each. Flasks stay.", nil, nil, nil, true)
+        GameTooltip:AddLine("Elixirs and food buffs end when you die, so each wipe costs one more of each. Flasks stay. Potions are counted one per pull.", nil, nil, nil, true)
         GameTooltip:Show()
     end)
     p.wipes:HookScript("OnLeave", GameTooltip_Hide)
@@ -220,7 +208,6 @@ function ns.RefreshCons()
         b.text:SetTextColor(role == my.role and 1 or 0.7, role == my.role and 1 or 0.7, role == my.role and 1 or 0.7)
     end
     if not p.hours:HasFocus() then p.hours:SetText(my.hours) end
-    if not p.potions:HasFocus() then p.potions:SetText(my.potions) end
     if not p.wipes:HasFocus() then p.wipes:SetText(my.wph) end
     local rows = C.Rows()
     p.offset = math.max(0, math.min(p.offset or 0, #rows - VISIBLE))

@@ -314,9 +314,9 @@ do
   PRICES[13452] = 30000; PRICES[9187] = 5000; PRICES[13446] = 10000
   BAGS[13452] = 1
   local my = C.My()
-  check(my.v2 and my.potions == 2, "new defaults")
+  check(my.v2 and my.potions == nil and my.hours == 4, "new defaults")
   check(my.wph == 4, "4 wipes per hour by default")
-  my.role, my.hours, my.potions, my.wph = "melee", 3, 4, 0
+  my.role, my.hours, my.wph = "melee", 3, 0
   local function Rows()
     local t = {}
     for _, r in ipairs(C.Rows()) do t[r.key] = r end
@@ -329,7 +329,7 @@ do
   check(byKey["flask_t"] == nil and byKey["flask_m"] and byKey["flask_m"].item.id == 13510, "melee flask row only")
   check(byKey["flask_c"] == nil and byKey["p_tea"] == nil, "no caster flask, no rogue tea for a warrior")
   local pot = byKey["p_heal"]
-  check(pot and pot.item.id == 13446 and pot.need == 12, "potions per hour " .. tostring(pot and pot.need))
+  check(pot and pot.item.id == 13446 and pot.need == 6, "potions per pull " .. tostring(pot and pot.need))
   check(byKey["bl_m"] and byKey["bl_m"].need == 1, "Blasted Lands buff: one")
   -- pick the cheaper one
   my.pick["e_agi"] = 9187
@@ -347,7 +347,7 @@ do
   ITEMS[13457] = { "Greater Fire Protection Potion", 48, "Absorbs 1950 to 3250 fire damage. Lasts 2 min." }
   byKey = Rows()
   local fire = byKey["r_fire"]
-  check(fire and fire.on == false and fire.need == 12 and fire.minutes == nil, "fire protection potion row " .. tostring(fire and fire.need))
+  check(fire and fire.on == false and fire.need == 6 and fire.minutes == nil, "fire protection potion row " .. tostring(fire and fire.need))
   my.wph = 4
   my.pick = {}
   byKey = Rows()
@@ -368,7 +368,7 @@ do
   my.on["e_agi"] = true; my.on["p_heal"] = true
   for k in pairs(M.List()) do M.List()[k] = nil end
   pane.add:Click()
-  check(M.List()[13452] == 2 and M.List()[13446] == 12, "buy list filled " .. tostring(M.List()[13452]) .. " " .. tostring(M.List()[13446]))
+  check(M.List()[13452] == 2 and M.List()[13446] == 6, "buy list filled " .. tostring(M.List()[13452]) .. " " .. tostring(M.List()[13446]))
   -- auction house buy flow
   AuctionHouseFrame = CreateFrame("Frame", nil, UIParent); AuctionHouseFrame:Show()
   FireEvent("AUCTION_HOUSE_SHOW")
