@@ -498,6 +498,7 @@ local function RefreshOptions()
     if not op.de:HasFocus() then op.de:SetText(ns.db.disenchanter or "") end
     op.minimap:SetChecked(ns.db.minimap)
     op.lock:SetChecked(ns.db.lockWindows)
+    op.look:SetText(ns.LookText())
     if not op.rank:HasFocus() then op.rank:SetText(ns.db.officerRank or 0) end
     local names = {}
     for i = 0, ns.db.officerRank or 0 do names[#names + 1] = ns.RankName(i) end
@@ -519,6 +520,7 @@ local function RefreshRaider()
     local rp = main.raiderPane
     rp.minimap:SetChecked(ns.db.minimap)
     rp.lock:SetChecked(ns.db.lockWindows)
+    rp.look:SetText(ns.LookText())
     local officer = ns.AmOfficer()
     rp.ml:SetShown(officer)
     if officer then
@@ -599,6 +601,22 @@ local function TextDialog(title, text, onAccept)
     d:Show()
 end
 
+-- The look changes when the windows are built again, so offer a reload.
+local LOOK_NAMES = { auto = "Auto", wow = "WoW", flat = "Flat" }
+function ns.LookText() return "Look: " .. (LOOK_NAMES[ns.db.look] or "Auto") end
+local function NextLook()
+    local order = { auto = "wow", wow = "flat", flat = "auto" }
+    ns.db.look = order[ns.db.look] or "wow"
+    RefreshMain()
+    if ns.Style.Resolve(ns.db.look) ~= ns.Style.look then StaticPopup_Show("OKSLOOT_LOOK") end
+end
+local LOOK_TIP = "WoW: the game's own look. Flat: the EllesmereUI look. Auto: Flat when EllesmereUI is loaded, else WoW. Needs a reload."
+StaticPopupDialogs.OKSLOOT_LOOK = {
+    text = "Reload the interface now to change the look?",
+    button1 = YES or "Yes", button2 = "Later",
+    OnAccept = function() ReloadUI() end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
 StaticPopupDialogs.OKSLOOT_DELTABLE = {
     text = "Remove the +1 table %s? Its +1s move to History.",
     button1 = YES or "Yes", button2 = NO or "No",
@@ -947,6 +965,8 @@ local function BuildOptionsPane(op)
     op.plusDefault = Toggle(op, "+1 switched on when awarding", 14, y - 80, function(_, on) ns.db.addPlusOne = on end)
     op.minimap = Toggle(op, "Minimap button", 14, y - 100, function(_, on) ns.SetMinimap(on) end)
     op.lock = Toggle(op, "Lock the windows in place", 280, y - 100, function(_, on) ns.db.lockWindows = on end)
+    op.look = S.Button(op, "Look: Auto", 90, 18, NextLook, LOOK_TIP)
+    op.look:SetPoint("TOPLEFT", 470, y - 100)
     local secsLabel = S.Text(op, "GameFontHighlightSmall")
     secsLabel:SetPoint("TOPLEFT", 280, y - 20)
     secsLabel:SetText("Roll time (sec)")
@@ -1071,6 +1091,8 @@ local function BuildMain()
     rp.minimap = Toggle(rp, "Minimap button", 14, -20, function(_, on) ns.SetMinimap(on) end)
     local test = S.Button(rp, "Test popup", 80, 20, function() ns.TestPopup() end, "Show the roll popup.")
     test:SetPoint("TOPLEFT", 14, -46)
+    rp.look = S.Button(rp, "Look: Auto", 90, 20, NextLook, LOOK_TIP)
+    rp.look:SetPoint("LEFT", test, "RIGHT", 8, 0)
     local h2 = S.Text(rp, "GameFontNormal"); h2:SetPoint("TOPLEFT", 10, -104); h2:SetText("Loot options (set by the loot officers)")
     rp.opts = S.Text(rp, "GameFontHighlightSmall"); rp.opts:SetPoint("TOPLEFT", 14, -122); rp.opts:SetWidth(400)
 

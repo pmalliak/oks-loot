@@ -1,5 +1,7 @@
--- Style.lua: a flat look matching EllesmereUI: charcoal panels, 1 pixel grey
--- borders, dark buttons with light grey text, peach accent, pill switches.
+-- Style.lua: two looks. "wow" is the game's own look (rounded tooltip border, red
+-- buttons with gold text, check boxes) and is the default. "flat" matches
+-- EllesmereUI: charcoal panels, 1 pixel grey borders, peach accent, pill switches.
+-- S.Apply(look) picks one at load, before any frame is built.
 local ADDON, ns = ...
 
 local S = {}
@@ -18,8 +20,46 @@ S.ACCENT = { 0.96, 0.66, 0.46, 1 }       -- peach
 S.TEAL = { 0.27, 0.62, 0.66, 1 }
 S.GOLD = { 0.85, 0.62, 0.25, 1 }
 S.TEXT = { 0.86, 0.86, 0.86 }
+S.BTN_TEXT = { 0.86, 0.86, 0.86 }        -- button labels
+S.look = "flat"
+
+local LOOKS = {
+    flat = {
+        BG = { 0.055, 0.06, 0.065, 0.95 }, PANEL = { 0.085, 0.09, 0.1, 0.95 },
+        BTN = { 0.1, 0.105, 0.115, 1 }, BTN_HOVER = { 0.15, 0.155, 0.17, 1 },
+        EDGE = { 0.22, 0.23, 0.25, 1 }, ACCENT = { 0.96, 0.66, 0.46, 1 },
+        GOLD = { 0.85, 0.62, 0.25, 1 }, TEXT = { 0.86, 0.86, 0.86 }, BTN_TEXT = { 0.86, 0.86, 0.86 },
+    },
+    wow = {
+        BG = { 0.04, 0.04, 0.07, 0.94 }, PANEL = { 0.1, 0.1, 0.14, 0.9 },
+        BTN = { 0.38, 0.05, 0.04, 1 }, BTN_HOVER = { 0.6, 0.09, 0.07, 1 },
+        EDGE = { 0.45, 0.42, 0.36, 1 }, ACCENT = { 1, 0.82, 0, 1 },
+        GOLD = { 1, 0.82, 0, 1 }, TEXT = { 1, 1, 1 }, BTN_TEXT = { 1, 0.82, 0 },
+    },
+}
+
+-- look: "wow", "flat" or "auto" (flat when EllesmereUI is loaded, else wow).
+-- The colour tables are changed in place, so everything built later uses them.
+function S.Resolve(look)
+    if look == "wow" or look == "flat" then return look end
+    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+    local ok, yes = pcall(function() return loaded and loaded("EllesmereUI") end)
+    return (ok and yes) and "flat" or "wow"
+end
+
+function S.Apply(look)
+    look = S.Resolve(look)
+    S.look = look
+    for key, c in pairs(LOOKS[look]) do
+        local t = S[key]
+        for i = 1, 4 do t[i] = c[i] end
+    end
+end
 
 local FLAT = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
+-- The game's own window: tooltip background with the rounded grey border.
+local WOW_WINDOW = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 
 local function Fill(f, c, a)
     if f.SetBackdropColor then f:SetBackdropColor(c[1], c[2], c[3], a or c[4]) end
@@ -87,7 +127,7 @@ function S.Button(parent, label, width, height, onClick, tip, primary)
     Edge(b, rest)
     b.text = S.Text(b, "GameFontHighlightSmall", "CENTER")
     b.text:SetPoint("CENTER", 0, 0)
-    b.text:SetTextColor(S.TEXT[1], S.TEXT[2], S.TEXT[3])
+    b.text:SetTextColor(S.BTN_TEXT[1], S.BTN_TEXT[2], S.BTN_TEXT[3])
     b.text:SetText(label)
     b.SetText = function(self, t) self.text:SetText(t) end
     b.GetText = function(self) return self.text:GetText() end
@@ -110,7 +150,7 @@ function S.Button(parent, label, width, height, onClick, tip, primary)
     b:SetScript("OnMouseDown", function(self) self.text:SetPoint("CENTER", 1, -1) end)
     b:SetScript("OnMouseUp", function(self) self.text:SetPoint("CENTER", 0, 0) end)
     b:HookScript("OnDisable", function(self) self.text:SetTextColor(0.45, 0.45, 0.45) end)
-    b:HookScript("OnEnable", function(self) self.text:SetTextColor(S.TEXT[1], S.TEXT[2], S.TEXT[3]) end)
+    b:HookScript("OnEnable", function(self) self.text:SetTextColor(S.BTN_TEXT[1], S.BTN_TEXT[2], S.BTN_TEXT[3]) end)
     return b
 end
 
@@ -139,7 +179,39 @@ end
 
 -- A pill switch with a label to its right. Works like a check box:
 -- SetChecked, GetChecked, and onClick(self, checked).
+local function WowCheck(parent, label, onClick)
+    local c = CreateFrame("Button", nil, parent)
+    c:SetSize(20, 20)
+    c.box = c:CreateTexture(nil, "ARTWORK")
+    c.box:SetAllPoints()
+    c.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    c.check = c:CreateTexture(nil, "OVERLAY")
+    c.check:SetAllPoints()
+    c.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    c.hl = c:CreateTexture(nil, "HIGHLIGHT")
+    c.hl:SetAllPoints()
+    c.hl:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
+    c.hl:SetBlendMode("ADD")
+    c.label = S.Text(c, "GameFontHighlightSmall")
+    c.label:SetPoint("LEFT", c, "RIGHT", 4, 0)
+    c.label:SetText(label or "")
+    c.label:SetTextColor(S.TEXT[1], S.TEXT[2], S.TEXT[3])
+    local checked = false
+    c.SetChecked = function(self, v)
+        checked = v and true or false
+        self.check:SetShown(checked)
+    end
+    c.GetChecked = function() return checked end
+    c:SetScript("OnClick", function(self)
+        self:SetChecked(not checked)
+        if onClick then onClick(self, checked) end
+    end)
+    c:SetChecked(false)
+    return c
+end
+
 function S.Toggle(parent, label, onClick)
+    if S.look == "wow" then return WowCheck(parent, label, onClick) end
     local c = CreateFrame("Button", nil, parent, S.TEMPLATE)
     c:SetSize(26, 14)
     S.Flat(c)
@@ -230,6 +302,16 @@ end
 function S.Shadow(f, size, alpha)
     size, alpha = size or 6, alpha or 0.7
     if f.shadow then return end
+    if S.look == "wow" then
+        -- The game's look: no soft shadow, the window gets the rounded border.
+        f.shadow = true
+        if f.SetBackdrop then
+            f:SetBackdrop(WOW_WINDOW)
+            Fill(f, S.BG)
+            f:SetBackdropBorderColor(0.8, 0.8, 0.8, 1)
+        end
+        return
+    end
     local holder = CreateFrame("Frame", nil, f)
     holder:SetPoint("TOPLEFT", -size, size)
     holder:SetPoint("BOTTOMRIGHT", size, -size)
