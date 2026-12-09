@@ -513,8 +513,32 @@ function ns.RemovePlayer(name)
     if not ns.CanEdit() then Print(ns.WhyNoEdit()); return false end
     local e, stored = Entry(name)
     if not e then return false end
+    -- The log line keeps what they had, so the removal can be reverted from History.
+    local ids, shown = {}, {}
+    for id, n in pairs(e) do if n > 0 then ids[#ids + 1] = id .. ":" .. n end end
+    table.sort(ids)
+    for _, o in ipairs(ns.db.options) do
+        if (e[o.id] or 0) > 0 then shown[#shown + 1] = o.label .. " " .. e[o.id] end
+    end
     ns.db.plusOnes[stored] = nil
-    ns.Log("Removed from the +1 table", stored)
+    local entry = ns.Log("Removed from the +1 table" .. (#shown > 0 and (" (" .. table.concat(shown, ", ") .. ")") or ""), stored)
+    entry.had = table.concat(ids, ",")
+    return true
+end
+
+-- Revert a removal: give the player back the +1s the log line remembers.
+function ns.RestorePlayer(entry)
+    if not ns.CanEdit() then Print(ns.WhyNoEdit()); return false end
+    if not entry or entry.id ~= "log" or not entry.had or entry.had == "" or (entry.name or "") == "" then return false end
+    local e = Entry(entry.name, true)
+    if not e then return false end
+    local changed = false
+    for id, n in entry.had:gmatch("([^,:]+):(%d+)") do
+        n = tonumber(n)
+        if (e[id] or 0) < n then e[id] = n; changed = true end
+    end
+    if not changed then return false end
+    ns.Log("Put back in the +1 table", entry.name)
     return true
 end
 

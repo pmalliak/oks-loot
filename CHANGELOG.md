@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4
+
+- The window keeps one width on every tab (the wider Consumables width), so
+  it no longer jumps when you switch tabs.
+- Removing a player from the +1 table now remembers what they had. The
+  History line shows it, and a right click on that line gives the +1s back.
+
 ## 0.9.3
 
 - Roll popup: every button has its own colour (the same colours as in the

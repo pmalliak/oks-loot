@@ -324,7 +324,7 @@ end
 ---------------------------------------------------------------------------
 local main
 local VISIBLE = 16
-local NAME_W, COL_W = 140, 62
+local NAME_W, COL_W = 216, 62     -- wide enough for the Consumables tab: one width on every tab
 
 local function PoolOptions()
     local list = {}
@@ -492,8 +492,6 @@ local function RefreshRaider()
 end
 
 RefreshMain = function()
-    -- The Consumables tab has more columns: the window is wider while it shows.
-    if main and main.baseWidth then main:SetWidth(main.tab == "cons" and main.baseWidth + 76 or main.baseWidth) end
     if not main or not main:IsShown() then return end
     local officer, edit = ns.AmOfficer(), ns.CanEdit()
     local master = ns.CanOptions()   -- Options: the Guild Master and the officers only
@@ -561,6 +559,14 @@ StaticPopupDialogs.OKSLOOT_REMOVE = {
     text = "Remove %s from the +1 table?",
     button1 = YES or "Yes", button2 = NO or "No",
     OnAccept = function(self, who) if ns.RemovePlayer(who) then ns.Print(who .. " removed from the +1 table.") end end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
+StaticPopupDialogs.OKSLOOT_RESTORE = {
+    text = "Put %s back in the +1 table with the +1s they had?",
+    button1 = YES or "Yes", button2 = NO or "No",
+    OnAccept = function(self, data)
+        if data and not ns.RestorePlayer(data) then ns.Print("Nothing to give back: they already have these +1s.") end
+    end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 StaticPopupDialogs.OKSLOOT_UNDO = {
@@ -700,7 +706,9 @@ local function BuildHistoryPane(hp)
         row.cat = S.Text(row); row.cat:SetPoint("LEFT", 350, 0); row.cat:SetWidth(90)
         row.roll = S.Text(row, nil, "RIGHT"); row.roll:SetPoint("RIGHT", -6, 0); row.roll:SetWidth(30)
         row:SetScript("OnClick", function(self)
-            if self.e and ns.CanEdit() and self.e.id ~= "log" and self.e.id ~= "undo" then
+            if self.e and ns.CanEdit() and self.e.id == "log" and self.e.had then
+                StaticPopup_Show("OKSLOOT_RESTORE", self.e.name or "?", nil, self.e)
+            elseif self.e and ns.CanEdit() and self.e.id ~= "log" and self.e.id ~= "undo" then
                 StaticPopup_Show("OKSLOOT_UNDO", ("%s to %s"):format(self.e.link or "?", self.e.name or "?"), nil, self.e)
             end
         end)
@@ -719,6 +727,9 @@ local function BuildHistoryPane(hp)
             if q then GameTooltip:AddLine("No answer: " .. q, 1, 0.6, 0.4, true) end
             if not p and not q and self.e.passed == nil then
                 GameTooltip:AddLine("No pass info (older entry).", 0.5, 0.5, 0.5, true)
+            end
+            if self.e.id == "log" and self.e.had and ns.CanEdit() then
+                GameTooltip:AddLine("Right click to give these +1s back.", 0.4, 0.9, 0.4, true)
             end
             GameTooltip:AddLine(("Logged by %s.%s"):format(self.e.by or "?", (ns.CanEdit() and self.e.id ~= "log" and self.e.id ~= "undo") and " Right click to undo." or ""), 0.7, 0.7, 0.7, true)
             GameTooltip:Show()
