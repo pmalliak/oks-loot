@@ -964,6 +964,7 @@ function ns.RemoveRoll(key)
     if not s or not s.rolls[key] then return end
     local name = s.rolls[key].name
     s.rolls[key] = nil
+    if ns.BoardRemove then ns.BoardRemove(name) end
     local secs = math.max(1, math.ceil(s.ends - GetTime()))
     if not s.open then
         s.open, s.only, secs = true, key, 15
@@ -1046,6 +1047,10 @@ function ns.OnSystemMessage(msg)
     s.passed[m.key] = nil
     local r = { name = m.name, key = m.key, class = m.class, id = opt.id, roll = roll }
     s.rolls[m.key] = r
+    if ns.BoardRoll then
+        local o, idx = ns.OptionById(opt.id)
+        ns.BoardRoll(m.name, idx, roll, o and o.plus and ns.GetPlus(m.name, opt.id) or nil)
+    end
     if s.only then s.open, s.only = false, nil end   -- their reroll is in: close again
     Changed()
     return r
@@ -1056,6 +1061,7 @@ function ns.OnPass(sender)
     local m = ns.FindMember(sender)
     if not s or not m or s.rolls[m.key] then return end
     s.passed[m.key] = m.name
+    if ns.BoardRoll then ns.BoardRoll(m.name, 0) end
     Changed()
 end
 
@@ -1095,6 +1101,7 @@ function ns.RerollTie()
         if r.tie then
             names[#names + 1] = r.name
             s.rolls[r.key] = nil
+            if ns.BoardRemove then ns.BoardRemove(r.name) end
         end
     end
     if #names < 2 then return end
@@ -1166,6 +1173,7 @@ function ns.NoWinner(kind)
         ns.Say(("%s: everyone passed."):format(s.link))
     end
     ns.session = nil
+    if ns.BoardWinner then ns.BoardWinner(name, kind == "de" and "de" or 0) end
     if ns.SendEnd then ns.SendEnd() end
     if ns.QueueAwardPush then ns.QueueAwardPush(entry) end
     DataEdited()
@@ -1198,6 +1206,7 @@ function ns.Award(name, id, addPlusOne, roll)
     ns.Say(msg .. ")")
     if not given then Print(("Trade %s to %s."):format(s.link, name)) end
     ns.session = nil
+    if ns.BoardWinner then ns.BoardWinner(name, select(2, ns.OptionById(id)) or 0) end
     if ns.SendEnd then ns.SendEnd() end
     if ns.QueueAwardPush then ns.QueueAwardPush(entry) end
     DataEdited()
@@ -1270,6 +1279,7 @@ local function LoadDB()
     if not db.rollKey then db.rollKey = "ALT" end
     if db.addPlusOne == nil then db.addPlusOne = true end
     if db.popup == nil then db.popup = true end
+    if db.board == nil then db.board = true end
     db.version = ns.version
     ns.db = db
     if not db.plusT then ns.StampPlus(db.updated) end
@@ -1436,7 +1446,7 @@ SlashCmdList.OKSLOOT = function(input)
         Print("/okl  open the window (+1s, history, options)")
         Print("/okl roll [item]  roll out an item (or Alt+click it)")
         Print("/okl sync  ask the officers for the latest +1s and history")
-        Print("/okl test  show the raider roll popup")
+        Print("/okl test  show the roll popup with a demo of rolls coming in")
         Print("/okl cons  consumables for your spec and raid length")
         Print("/okl buy  your buy list")
         Print("/okl who  your guild rank and whether you are a loot officer")

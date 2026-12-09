@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+
+- The roll popup now shows everyone's rolls, in the same window. After you roll or pass it stays open and lists each player with their option, their +1s in that option and their roll, sorted the way the master looter sees them. Rows slide in, move when the order changes, the leader glows, and the winner is highlighted before the window fades out.
+- The master looter needs this version too: their copy sends the rolls. With an older master looter the popup works as before.
+- "Passed" names are listed at the bottom. The x in the corner closes the window.
+- Settings: "Show everyone's rolls in the roll popup" (on by default). Test popup now plays a demo with made-up rolls.
+
 ## 0.11.2
 
 - Export and Import moved from the +1s tab to Options (Settings for a master
