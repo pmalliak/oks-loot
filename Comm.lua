@@ -116,7 +116,7 @@ local function Safe(s) return (tostring(s or ""):gsub("[~%^\n\t]", " ")) end
 
 local function EncodeHistory(e)
     return table.concat({ e.t or 0, Safe(e.zone), Safe(e.link), Safe(e.name), Safe(e.id),
-        Safe(e.label), e.roll or 0, e.plus or 0, Safe(e.by), Safe(e.passed), Safe(e.silent) }, "~")
+        Safe(e.label), e.roll or 0, e.plus or 0, Safe(e.by), Safe(e.passed), Safe(e.silent), e.ref or "" }, "~")
 end
 
 local function DecodeHistory(line)
@@ -126,11 +126,12 @@ local function DecodeHistory(line)
     if not t or not roll or not plus or #f < 9 then return nil end
     local function opt(v) return v ~= nil and v ~= "" and v or nil end
     return { t = t, zone = f[2], link = f[3], name = f[4], id = f[5], label = f[6],
-        roll = roll, plus = plus, by = opt(f[9]), passed = opt(f[10]), silent = opt(f[11]) }
+        roll = roll, plus = plus, by = opt(f[9]), passed = opt(f[10]), silent = opt(f[11]), ref = tonumber(f[12] or "") }
 end
 
 local function HistoryKey(e)
-    return ("%d|%s|%s"):format(e.t or 0, ns.Key(e.name) or "", tostring((e.link or ""):match("item:(%d+)") or e.link))
+    return ("%d|%s|%s%s"):format(e.t or 0, ns.Key(e.name) or "", tostring((e.link or ""):match("item:(%d+)") or e.link),
+        e.id == "undo" and "|undo" or "")
 end
 
 local function Payload(count)
@@ -213,13 +214,28 @@ function ns.ApplyPayload(text, sender)
         if ApplyOptions(lines[3]) then changed = true end
         first = 4
     end
-    local have = {}
-    for _, e in ipairs(ns.db.history) do have[HistoryKey(e)] = true end
+    local have, undone = {}, {}
+    local function AwardKey(t, e)
+        return ("%d|%s|%s"):format(t or 0, ns.Key(e.name) or "", tostring((e.link or ""):match("item:(%d+)") or e.link))
+    end
+    for _, e in ipairs(ns.db.history) do
+        have[HistoryKey(e)] = true
+        if e.id == "undo" and e.ref then undone[AwardKey(e.ref, e)] = true end
+    end
     for i = first, #lines do
         local e = DecodeHistory(lines[i])
-        if e and not have[HistoryKey(e)] then
+        if e and not have[HistoryKey(e)] and not (e.id ~= "undo" and e.id ~= "log" and undone[AwardKey(e.t, e)]) then
             ns.db.history[#ns.db.history + 1] = e
             have[HistoryKey(e)] = true
+            if e.id == "undo" and e.ref then undone[AwardKey(e.ref, e)] = true end
+            changed = true
+        end
+    end
+    -- An undo that arrived drops the award it refers to.
+    for i = #ns.db.history, 1, -1 do
+        local e = ns.db.history[i]
+        if e.id ~= "undo" and e.id ~= "log" and undone[AwardKey(e.t, e)] then
+            table.remove(ns.db.history, i)
             changed = true
         end
     end

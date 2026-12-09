@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2
+
+- In a group with master loot only the master looter can change anything (roll out, award, +1s, undo, loot options). Other officers see everything but cannot edit while someone else is master looter. Without a master looter: the Guild Master and the loot officers.
+- Options are shown to the Guild Master, loot officers and the master looter only.
+- Every change made by hand is written to the History for everyone: +1 added or removed, +1s reset or imported, loot options changed, awards undone.
+- An undone award is now removed on everyone's copy, and the undo stays as a line in the History.
+
 ## 0.5.1
 
 - Only the Guild Master is a loot officer by default (was the top two ranks, which made members officers in some guilds). Set more ranks or names in Options.

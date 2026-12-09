@@ -213,3 +213,6 @@ C_AuctionHouse = {
     CancelCommoditiesPurchase = function() end,
 }
 AH.listings = {}
+LOOTMETHOD = { "group" }
+function GetLootMethod() return LOOTMETHOD[1], LOOTMETHOD[2], LOOTMETHOD[3] end
+function UnitIsUnit(a, b) return who(a) ~= nil and who(a) == who(b) end

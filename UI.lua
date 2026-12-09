@@ -411,6 +411,7 @@ local function RefreshHistory()
             row.who:SetText(e.name ~= "" and e.name or "|cff888888-|r")
             local c = ns.OptionById(e.id) and OptionColor(e.id) or S.TEXT
             if e.id == "pass" or e.id == "de" then c = { 0.6, 0.6, 0.6 } end
+            if e.id == "log" or e.id == "undo" then c = { 1, 0.6, 0.4 } end
             row.cat:SetText((e.label or ns.LabelFor(e.id)) .. (e.plus == 1 and " +1" or ""))
             row.cat:SetTextColor(c[1], c[2], c[3])
             row.roll:SetText(e.roll and e.roll > 0 and e.roll or "")
@@ -469,6 +470,15 @@ local function RefreshRaider()
     local rp = main.raiderPane
     rp.popup:SetChecked(ns.db.popup)
     rp.minimap:SetChecked(ns.db.minimap)
+    local officer = ns.AmOfficer()
+    rp.ml:SetShown(officer)
+    if officer then
+        rp.warn:SetChecked(ns.db.raidWarning)
+        rp.alt:SetChecked(ns.db.altClick)
+        rp.plusDefault:SetChecked(ns.db.addPlusOne)
+        if not rp.secs:HasFocus() then rp.secs:SetText(ns.db.rollSeconds) end
+        if not rp.de:HasFocus() then rp.de:SetText(ns.db.disenchanter or "") end
+    end
     local parts = {}
     for _, o in ipairs(ns.db.options) do
         parts[#parts + 1] = ("%s: /roll %d%s"):format(o.label, o.max, o.plus and " (+1)" or "")
@@ -483,21 +493,23 @@ end
 
 RefreshMain = function()
     if not main or not main:IsShown() then return end
-    local officer = ns.AmOfficer()
+    local officer, edit = ns.AmOfficer(), ns.CanEdit()
+    local master = officer   -- Options are shown to officers, the Guild Master and the master looter
     for name, pane in pairs(main.panes) do
-        pane:SetShown(main.tab == name and not (name == "options" and not officer))
+        pane:SetShown(main.tab == name and not (name == "options" and not master))
         main.tabs[name]:SetSelected(main.tab == name)
     end
-    main.raiderPane:SetShown(main.tab == "options" and not officer)
-    for _, b in ipairs(main.plusPane.editButtons) do b:SetShown(officer) end
-    main.plusPane.readOnly:SetShown(not officer)
-    for _, b in ipairs(main.histPane.editButtons) do b:SetShown(officer) end
-    main.tabs.options.text:SetText(officer and "Options" or "Settings")
-    main.ver:SetText((officer and "Loot officer" or "Raider, read only") .. "  v" .. ns.version)
+    main.raiderPane:SetShown(main.tab == "options" and not master)
+    for _, b in ipairs(main.plusPane.editButtons) do b:SetShown(edit) end
+    main.plusPane.readOnly:SetShown(not edit)
+    main.plusPane.readOnly:SetText(officer and ns.WhyNoEdit() or "Read only. The loot officers keep these numbers.")
+    for _, b in ipairs(main.histPane.editButtons) do b:SetShown(edit) end
+    main.tabs.options.text:SetText(master and "Options" or "Settings")
+    main.ver:SetText((ns.IsMasterLooter() and "Master looter" or (officer and edit) and "Loot officer" or officer and "Loot officer, view only" or "Raider, read only") .. "  v" .. ns.version)
     if main.tab == "plus" then RefreshPlus()
     elseif main.tab == "history" then RefreshHistory()
     elseif main.tab == "cons" then if ns.RefreshCons then ns.RefreshCons() end
-    elseif officer then RefreshOptions()
+    elseif master then RefreshOptions()
     else RefreshRaider() end
 end
 
@@ -540,7 +552,7 @@ end
 StaticPopupDialogs.OKSLOOT_RESET = {
     text = "Reset every OKS Loot +1 to 0?",
     button1 = YES or "Yes", button2 = NO or "No",
-    OnAccept = function() ns.ResetPlus(); ns.Print("All +1s reset.") end,
+    OnAccept = function() if ns.ResetPlus() then ns.Print("All +1s reset.") end end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 StaticPopupDialogs.OKSLOOT_UNDO = {
@@ -597,12 +609,12 @@ local function BuildPlusPane(pp)
             b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             b.text = S.Text(b, "GameFontHighlightSmall", "CENTER"); b.text:SetAllPoints()
             b:SetScript("OnClick", function(self, button)
-                if self.who and ns.AmOfficer() then ns.AddPlus(self.who, self.id, button == "RightButton" and -1 or 1) end
+                if self.who and ns.CanEdit() then ns.AdjustPlus(self.who, self.id, button == "RightButton" and -1 or 1) end
             end)
             b:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_TOP")
                 GameTooltip:SetText((self.label or "") .. " +1s", 1, 1, 1)
-                if ns.AmOfficer() then GameTooltip:AddLine("Left click: +1. Right click: -1.", nil, nil, nil, true) end
+                if ns.CanEdit() then GameTooltip:AddLine("Left click: +1. Right click: -1. Each change is logged in History.", nil, nil, nil, true) end
                 GameTooltip:Show()
             end)
             b:SetScript("OnLeave", GameTooltip_Hide)
@@ -664,7 +676,7 @@ local function BuildHistoryPane(hp)
         row.cat = S.Text(row); row.cat:SetPoint("LEFT", 350, 0); row.cat:SetWidth(90)
         row.roll = S.Text(row, nil, "RIGHT"); row.roll:SetPoint("RIGHT", -6, 0); row.roll:SetWidth(30)
         row:SetScript("OnClick", function(self)
-            if self.e and ns.AmOfficer() then
+            if self.e and ns.CanEdit() and self.e.id ~= "log" and self.e.id ~= "undo" then
                 StaticPopup_Show("OKSLOOT_UNDO", ("%s to %s"):format(self.e.link or "?", self.e.name or "?"), nil, self.e)
             end
         end)
@@ -684,7 +696,7 @@ local function BuildHistoryPane(hp)
             if not p and not q and self.e.passed == nil then
                 GameTooltip:AddLine("No pass info (older entry).", 0.5, 0.5, 0.5, true)
             end
-            GameTooltip:AddLine(("Logged by %s.%s"):format(self.e.by or "?", ns.AmOfficer() and " Right click to undo." or ""), 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine(("Logged by %s.%s"):format(self.e.by or "?", (ns.CanEdit() and self.e.id ~= "log" and self.e.id ~= "undo") and " Right click to undo." or ""), 0.7, 0.7, 0.7, true)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", GameTooltip_Hide)
@@ -810,7 +822,7 @@ local function BuildOptionsPane(op)
     local note = S.Text(op, "GameFontDisableSmall")
     note:SetPoint("TOPLEFT", 10, y - 16)
     note:SetWidth(500)
-    note:SetText("Officers edit and award. Everyone else sees +1s and history read only. Extra officers by name:")
+    note:SetText("Officers and the raid's master looter see Options and can edit. Everyone else is read only. Extra officers by name:")
     op.offName = Edit(op, 150, function() return true end)
     op.offName:SetPoint("TOPLEFT", 14, y - 34)
     local add = S.Button(op, "Add", 44, 20, function()
@@ -891,6 +903,29 @@ local function BuildMain()
     test:SetPoint("TOPLEFT", 14, -66)
     local h2 = S.Text(rp, "GameFontNormal"); h2:SetPoint("TOPLEFT", 10, -104); h2:SetText("Loot options (set by the loot officers)")
     rp.opts = S.Text(rp, "GameFontHighlightSmall"); rp.opts:SetPoint("TOPLEFT", 14, -122); rp.opts:SetWidth(400)
+
+    -- Loot officers who run the loot: their own roll-out settings (not the shared loot options).
+    local ml = CreateFrame("Frame", nil, rp)
+    ml:SetPoint("TOPLEFT", 0, -240)
+    ml:SetPoint("BOTTOMRIGHT", 0, 40)
+    rp.ml = ml
+    local h3 = S.Text(ml, "GameFontNormal"); h3:SetPoint("TOPLEFT", 10, 0); h3:SetText("When you run the loot")
+    rp.warn = Toggle(ml, "Announce roll-outs as raid warnings", 14, -20, function(_, on) ns.db.raidWarning = on end)
+    rp.alt = Toggle(ml, "Alt+click an item to roll it out", 14, -40, function(_, on) ns.db.altClick = on end)
+    rp.plusDefault = Toggle(ml, "+1 switched on when awarding", 14, -60, function(_, on) ns.db.addPlusOne = on end)
+    local sl = S.Text(ml, "GameFontHighlightSmall"); sl:SetPoint("TOPLEFT", 280, -20); sl:SetText("Roll time (sec)")
+    rp.secs = Edit(ml, 40, function(text)
+        local n = tonumber(text)
+        if not n or n < 5 or n > 300 then return false, "Roll time: 5 to 300 seconds." end
+        ns.db.rollSeconds = math.floor(n)
+        return true
+    end, true)
+    rp.secs:SetPoint("LEFT", sl, "RIGHT", 8, 0)
+    rp.secs.restore = function() return ns.db.rollSeconds end
+    local dl = S.Text(ml, "GameFontHighlightSmall"); dl:SetPoint("TOPLEFT", 280, -44); dl:SetText("Disenchanter")
+    rp.de = Edit(ml, 130, function(text) ns.db.disenchanter = ns.Clean(text or ""); return true end)
+    rp.de:SetPoint("LEFT", dl, "RIGHT", 8, 0)
+    rp.de.restore = function() return ns.db.disenchanter or "" end
     local ask = S.Button(rp, "Get latest data", 100, 20, function() ns.RequestSync() end,
         "Ask the loot officers for the latest +1s, history and loot options.")
     ask:SetPoint("BOTTOMLEFT", 10, 10)

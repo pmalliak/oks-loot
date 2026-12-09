@@ -1,3 +1,9 @@
+-- awards only (the history also holds log lines for changes made by hand)
+local function AW()
+  local out = {}
+  for _, e in ipairs(NS.db.history) do if e.id ~= "log" and e.id ~= "undo" then out[#out + 1] = e end end
+  return out
+end
 local ns = NS
 local function check(c, msg) if not c then error("FAIL: " .. msg, 2) end end
 local function has(pat) for _, m in ipairs(CHAT) do if m:find(pat, 1, true) then return true end end return false end
@@ -77,9 +83,9 @@ check(ns.GetPlus("Kostas Dawn", "msneed") == 1, "pool +1")
 check(has("goes to Kostas Dawn (MS Need, MS Need +1s: 1)"), "award announced")
 local sawE = false; for _, a in ipairs(ADDONMSG) do if a.m == "E" then sawE = true end end
 check(sawE, "end msg")
-check(#ns.db.history == 1 and ns.db.history[1].zone == "Hyjal Summit", "history with zone")
-check(ns.db.history[1].passed == "Panos Malliak", "passed saved " .. tostring(ns.db.history[1].passed))
-print("silent: " .. tostring(ns.db.history[1].silent))
+check(#AW() == 1 and AW()[1].zone == "Hyjal Summit", "history with zone")
+check(AW()[1].passed == "Panos Malliak", "passed saved " .. tostring(AW()[1].passed))
+print("silent: " .. tostring(AW()[1].silent))
 local dmsgs = {}
 for _, a in ipairs(ADDONMSG) do if a.m:sub(1,1) == "D" then dmsgs[#dmsgs+1] = a end end
 check(#dmsgs >= 1 and dmsgs[1].ch == "GUILD", "officer push")
@@ -91,17 +97,17 @@ OKSLootDB = nil
 local saveRaid = RAID
 RAID = { { "Maria", "Stone", "WARRIOR" }, { "Panos", "Malliak", "MAGE" } }   -- Maria's PC
 FireEvent("ADDON_LOADED", "OKSLoot")   -- fresh officer client
-check(ns.db ~= saveDB and #ns.db.history == 0, "fresh db")
+check(ns.db ~= saveDB and #AW() == 0, "fresh db")
 for _, a in ipairs(payloadMsgs) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
-check(#ns.db.history == 0, "untrusted ignored")
+check(#AW() == 0, "untrusted ignored")
 ns.db.officers = { "Panos" }   -- first name only matches
 for _, a in ipairs(payloadMsgs) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
-check(#ns.db.history == 1 and ns.GetPlus("Kostas Dawn", "msneed") == 1 and ns.GetPlus("Nikos Vale", "msneed") == 1, "officer synced")
-check(ns.db.history[1].link == LINK and ns.db.history[1].label == "MS Need", "history fields survive")
-check(ns.db.history[1].passed == "Panos Malliak", "passed survives sync")
+check(#AW() == 1 and ns.GetPlus("Kostas Dawn", "msneed") == 1 and ns.GetPlus("Nikos Vale", "msneed") == 1, "officer synced")
+check(AW()[1].link == LINK and AW()[1].label == "MS Need", "history fields survive")
+check(AW()[1].passed == "Panos Malliak", "passed survives sync")
 -- same data again: no duplicates
 for _, a in ipairs(payloadMsgs) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
-check(#ns.db.history == 1, "no duplicate history")
+check(#AW() == 1, "no duplicate history")
 -- sync request answered for trusted only
 ADDONMSG = {}
 ns.OnAddonMessage("OKSLoot", "R\t" .. ns.db.updated, "GUILD", "Stranger")
@@ -381,3 +387,72 @@ do
   AuctionHouseFrame:Hide()
 end
 print("ALL OK (consumables)")
+
+-- only the master looter edits; every change by hand is logged; undo syncs
+do
+  local function lastHist() return ns.db.history[#ns.db.history] end
+  GUILD_RANK = 0
+  LOOTMETHOD = { "group" }
+  local raid0 = RAID
+  RAID = { { "Panos", "Malliak", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Nikos", "Vale", "ROGUE" },
+    { "Maria", "Stone", "PRIEST" }, { "Giorgos", "Ash", "HUNTER" }, { "Eleni", "Eleni", "DRUID" } }
+  check(ns.CanEdit(), "GM edits without a master looter")
+  ns.AdjustPlus("Eleni", "msneed", 1)
+  check(lastHist().id == "log" and lastHist().name == "Eleni" and lastHist().link:find("MS Need", 1, true) or lastHist().link:find("+1", 1, true), "manual +1 logged: " .. tostring(lastHist().link))
+  -- someone else is master looter: the GM can look but not change
+  LOOTMETHOD = { "master", nil, 2 }
+  check(not ns.CanEdit() and ns.AmOfficer(), "officer is view only while another is master looter")
+  local n = #ns.db.history
+  local before = ns.GetPlus("Eleni", "msneed")
+  check(ns.AdjustPlus("Eleni", "msneed", 1) == nil and ns.GetPlus("Eleni", "msneed") == before and #ns.db.history == n, "blocked edit, no log")
+  check(ns.IsOfficer(ns.FullName("raid2")), "the master looter's data is trusted")
+  -- I am master looter
+  LOOTMETHOD = { "master", nil, 1 }
+  GUILD_RANK = 3
+  check(ns.CanEdit() and ns.IsMasterLooter(), "master looter edits even as a low rank")
+  -- undo leaves a log line and removes the award on other copies
+  ns.session = nil
+  ns.StartRoll(LINK)
+  FireEvent("CHAT_MSG_SYSTEM", "Nikos Vale rolls 77 (1-100)")
+  OKSLootRollFrame.award:Click()
+  local award = lastHist()
+  check(award.name == "Nikos Vale" and award.id == "msneed", "award for undo test")
+  local payloadBefore
+  RunTimers(); ADDONMSG = {}
+  ns.DataEdited(); RunTimers()
+  local msgs1 = {}
+  for _, a in ipairs(ADDONMSG) do if a.m:sub(1,1) == "D" then msgs1[#msgs1+1] = a end end
+  ns.UndoAward(award)
+  check(lastHist().id == "undo" and lastHist().ref == award.t, "undo logged")
+  RunTimers(); ADDONMSG = {}
+  ns.DataEdited(); RunTimers()
+  local msgs2 = {}
+  for _, a in ipairs(ADDONMSG) do if a.m:sub(1,1) == "D" then msgs2[#msgs2+1] = a end end
+  -- a member's copy: gets the award, then the undo
+  local save, saveRaid = ns.db, RAID
+  OKSLootDB = nil
+  RAID = { { "Maria", "Stone", "WARRIOR" }, { "Panos", "Malliak", "MAGE" } }
+  LOOTMETHOD = { "master", 1, nil }   -- Panos (party1) is master looter
+  FireEvent("ADDON_LOADED", "OKSLoot")
+  for _, a in ipairs(msgs1) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
+  local found = false
+  for _, e in ipairs(ns.db.history) do if e.t == award.t and e.id == "msneed" and e.name == "Nikos Vale" then found = true end end
+  check(found, "member got the award")
+  for _, a in ipairs(msgs2) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
+  found = false
+  local sawUndo, sawLog = false, false
+  for _, e in ipairs(ns.db.history) do
+    if e.t == award.t and e.id == "msneed" and e.name == "Nikos Vale" then found = true end
+    if e.id == "undo" then sawUndo = true end
+    if e.id == "log" then sawLog = true end
+  end
+  check(not found and sawUndo and sawLog, "member: award removed, undo and log lines kept")
+  -- replaying the old payload does not bring the award back
+  for _, a in ipairs(msgs1) do ns.OnAddonMessage("OKSLoot", a.m, "GUILD", "Panos-Malliak") end
+  found = false
+  for _, e in ipairs(ns.db.history) do if e.t == award.t and e.id == "msneed" and e.name == "Nikos Vale" then found = true end end
+  check(not found, "undone award stays gone")
+  ns.db = save; OKSLootDB = save; RAID = raid0
+  LOOTMETHOD = { "group" }; GUILD_RANK = 0
+end
+print("ALL OK (edit rights and log)")

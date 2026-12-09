@@ -44,9 +44,16 @@ end
 ns.DataEdited = DataEdited
 
 -- Loot options or officer ranks changed: shared with officers and raiders.
+local lastOptionsLog = 0
 local function OptionsEdited()
     ns.db.optUpdated = (GetServerTime and GetServerTime()) or time()
-    DataEdited()
+    -- One log line per burst of edits, not one per keystroke.
+    if ns.Log and time() - lastOptionsLog > 300 then
+        lastOptionsLog = time()
+        ns.Log("Loot options or officer ranks changed")
+    else
+        DataEdited()
+    end
 end
 ns.OptionsEdited = OptionsEdited
 
@@ -223,8 +230,35 @@ function ns.GuildRank(name)
     return nil
 end
 
+-- The unit that is master looter of your group right now, or nil.
+function ns.MasterLooterUnit()
+    local get = (C_PartyInfo and C_PartyInfo.GetLootMethod) or GetLootMethod
+    if not get then return nil end
+    local ok, method, partyID, raidID = pcall(get)
+    if not ok or method == nil then return nil end
+    local master = method == "master" or (Enum and Enum.LootMethod and method == Enum.LootMethod.Masterlooter)
+    if not master then return nil end
+    if raidID and raidID > 0 then return "raid" .. raidID end
+    if partyID == 0 then return "player" end
+    if partyID and partyID > 0 then return "party" .. partyID end
+    return nil
+end
+
+function ns.IsMasterLooter(name)
+    local unit = ns.MasterLooterUnit()
+    if not unit or not UnitExists(unit) then return false end
+    if not name then return UnitIsUnit(unit, "player") and true or false end
+    local full = ns.FullName(unit)
+    local key = ns.Key(name)
+    if not full or not key then return false end
+    local fk = ns.Key(full)
+    return fk == key or (not key:find(" ", 1, true) and fk:match("^(%S+)") == key)
+end
+
+-- Officers, plus whoever is master looter of your group right now.
 function ns.IsOfficer(name)
     if not name or IsSecret(name) then return false end
+    if ns.IsMasterLooter(name) then return true end
     if ns.ListHas(ns.db.officers, name) then return true end
     local r = ns.GuildRank(name)
     return r ~= nil and r <= (ns.db.officerRank or 0)
@@ -233,9 +267,35 @@ end
 -- Not in a guild = your own copy, full access. In a guild: rank or name decides.
 function ns.AmOfficer()
     if not (IsInGuild and IsInGuild()) then return true end
+    if ns.IsMasterLooter() then return true end
     local _, _, rankIndex = GetGuildInfo("player")
     if rankIndex and rankIndex <= (ns.db.officerRank or 0) then return true end
     return ns.ListHas(ns.db.officers, ns.MyName() or "")
+end
+
+-- Kept for older callers: the same as ns.CanEdit.
+function ns.AmMaster()
+    return ns.CanEdit()
+end
+
+-- Who may change anything (+1s, awards, undo, loot options). In a group with
+-- master loot only the master looter can, so two people never edit at once.
+-- Without a master looter: the Guild Master and the loot officers.
+function ns.CanEdit()
+    if not (IsInGuild and IsInGuild()) then return true end
+    local unit = ns.MasterLooterUnit()
+    if unit and UnitExists(unit) then return UnitIsUnit(unit, "player") and true or false end
+    local _, _, rankIndex = GetGuildInfo("player")
+    if rankIndex and rankIndex <= (ns.db.officerRank or 0) then return true end
+    return ns.ListHas(ns.db.officers, ns.MyName() or "")
+end
+
+function ns.WhyNoEdit()
+    local unit = ns.MasterLooterUnit()
+    if unit and UnitExists(unit) then
+        return ("Only the master looter (%s) can change this now."):format(ns.FullName(unit) or "?")
+    end
+    return "Only loot officers and the master looter can change this."
 end
 
 function ns.RankName(i)
@@ -245,6 +305,7 @@ function ns.RankName(i)
 end
 
 function ns.SetOfficerRank(n)
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     n = tonumber(n)
     if not n or n < 0 or n > 9 or n ~= math.floor(n) then return false, "Rank: 0 (Guild Master) to 9." end
     ns.db.officerRank = n
@@ -253,6 +314,7 @@ function ns.SetOfficerRank(n)
 end
 
 function ns.AddOption()
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     local opts = ns.db.options
     if #opts >= ns.MAX_OPTIONS then return nil, ("At most %d options."):format(ns.MAX_OPTIONS) end
     local used = {}
@@ -267,6 +329,7 @@ function ns.AddOption()
 end
 
 function ns.RemoveOption(id)
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     local opts = ns.db.options
     if #opts <= 1 then return false, "Keep at least one option." end
     local _, i = ns.OptionById(id)
@@ -277,6 +340,7 @@ function ns.RemoveOption(id)
 end
 
 function ns.MoveOption(id, delta)
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     local opts = ns.db.options
     local _, i = ns.OptionById(id)
     local j = i and i + delta
@@ -287,6 +351,7 @@ function ns.MoveOption(id, delta)
 end
 
 function ns.SetOptionLabel(id, label)
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     local o = ns.OptionById(id)
     if not o or type(label) ~= "string" then return false, "No such option." end
     label = Trim((label:gsub("[|\t:,;=~]", "")))
@@ -298,6 +363,7 @@ function ns.SetOptionLabel(id, label)
 end
 
 function ns.SetOptionMax(id, max)
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     local o = ns.OptionById(id)
     max = tonumber(max)
     if not o then return false, "No such option." end
@@ -315,6 +381,7 @@ function ns.SetOptionMax(id, max)
 end
 
 function ns.SetOptionPlus(id, on)
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     local o = ns.OptionById(id)
     if not o then return false end
     o.plus = on and true or false
@@ -323,6 +390,7 @@ function ns.SetOptionPlus(id, on)
 end
 
 function ns.ResetOptions()
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     ns.db.options = {}
     for i, o in ipairs(ns.DEFAULT_OPTIONS) do
         ns.db.options[i] = { id = o.id, label = o.label, max = o.max, plus = o.plus }
@@ -367,9 +435,22 @@ function ns.AddPlus(name, id, delta)
     return n
 end
 
+-- A +1 changed by hand: allowed for whoever may edit, and written to the history.
+function ns.AdjustPlus(name, id, delta)
+    if not ns.CanEdit() then Print(ns.WhyNoEdit()); return nil end
+    local before = ns.GetPlus(name, id)
+    local n = ns.AddPlus(name, id, delta)
+    if n ~= before then
+        ns.Log(("%s %s (now %d)"):format(ns.LabelFor(id), delta and delta < 0 and "-1" or "+1", n), name)
+    end
+    return n
+end
+
 function ns.ResetPlus()
+    if not ns.CanEdit() then Print(ns.WhyNoEdit()); return false end
     wipe(ns.db.plusOnes)
-    DataEdited()
+    ns.Log("All +1s reset to 0")
+    return true
 end
 
 -- Text form of the counters: "name=id:n,id:n;name=..."
@@ -411,8 +492,9 @@ function ns.Import(text)
     if not fresh then return false, err end
     local n = 0
     for _ in pairs(fresh) do n = n + 1 end
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     ns.db.plusOnes = fresh
-    DataEdited()
+    ns.Log(("+1s replaced by an import (%d players)"):format(n))
     return true, n
 end
 
@@ -423,6 +505,17 @@ function ns.CurrentRaidName()
     local name, kind = GetInstanceInfo()
     if name and not IsSecret(name) and kind and kind ~= "none" then return name end
     return "Outside"
+end
+
+-- Every change made by hand goes into the history as a log line, for everyone to see.
+function ns.Log(text, name)
+    local entry = {
+        t = time(), zone = ns.CurrentRaidName(), link = text, name = name and ns.Clean(name) or "",
+        id = "log", label = "Changed by hand", roll = 0, plus = 0, by = ns.MyName(),
+    }
+    ns.AddHistory(entry)
+    DataEdited()
+    return entry
 end
 
 function ns.AddHistory(e)
@@ -511,8 +604,8 @@ function ns.RemoveRoll(key)
 end
 
 function ns.StartRoll(link)
-    if not ns.AmOfficer() then
-        Print("Only loot officers can roll out items.")
+    if not ns.CanEdit() then
+        Print(ns.WhyNoEdit():gsub("change this", "roll out items"))
         return
     end
     if ns.session then
@@ -738,9 +831,16 @@ end
 
 -- Undo an award from the history: remove it and give back the +1.
 function ns.UndoAward(entry)
+    if not ns.CanEdit() then Print(ns.WhyNoEdit()); return false end
+    if entry.id == "log" or entry.id == "undo" then return false end
     for i = #ns.db.history, 1, -1 do
         if ns.db.history[i] == entry then
             table.remove(ns.db.history, i)
+            -- The undo stays in the history, and tells other copies to drop the award.
+            ns.AddHistory({
+                t = time(), zone = entry.zone, link = entry.link, name = entry.name, id = "undo",
+                label = "Undone (" .. (entry.label or "?") .. ")", roll = 0, plus = 0, by = ns.MyName(), ref = entry.t,
+            })
             if entry.plus == 1 then
                 local e = Entry(entry.name)
                 if e and e[entry.id] then
@@ -799,6 +899,7 @@ f:RegisterEvent("CHAT_MSG_ADDON")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("GUILD_ROSTER_UPDATE")
 f:RegisterEvent("PLAYER_GUILD_UPDATE")
+f:RegisterEvent("PARTY_LOOT_METHOD_CHANGED")
 f:SetScript("OnEvent", function(_, event, a1, ...)
     if event == "ADDON_LOADED" and a1 == ADDON then
         LoadDB()
@@ -811,6 +912,8 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
         C_Timer.After(20, function()
             if ns.RequestSync and IsInGuild and IsInGuild() then ns.RequestSync(true) end
         end)
+    elseif event == "PARTY_LOOT_METHOD_CHANGED" and ns.db then
+        Changed()
     elseif (event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE") and ns.db then
         ns.ScanGuild()
         Changed()
@@ -858,7 +961,7 @@ SlashCmdList.OKSLOOT = function(input)
         Print(("Guild: %s. Your rank: %s (number %s). Officers are ranks 0 to %d%s. You are %s."):format(
             tostring(guild or "none"), tostring(rankName or "?"), tostring(rankIndex or "?"), ns.db.officerRank or 0,
             #ns.db.officers > 0 and (" plus " .. table.concat(ns.db.officers, ", ")) or "",
-            ns.AmOfficer() and "a loot officer" or "a raider (read only)"))
+            ns.IsMasterLooter() and "the master looter" or ns.AmOfficer() and "a loot officer" or "a raider (read only)"))
     elseif cmd == "minimap" then
         if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
     elseif cmd == "test" then
