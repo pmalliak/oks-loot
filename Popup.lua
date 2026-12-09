@@ -72,10 +72,27 @@ local function Build()
     end)
 end
 
+-- Same colours as the roll window: first option green, second gold, third blue...
+local COLORS = {
+    { 0.35, 0.85, 0.35 }, { 0.95, 0.8, 0.3 }, { 0.45, 0.7, 1 },
+    { 0.8, 0.55, 0.95 }, { 0.95, 0.5, 0.5 }, { 0.6, 0.9, 0.9 },
+}
+local PASS_COLOR = { 0.6, 0.6, 0.6 }
+
+local function Paint(b, hover)
+    local c = b.tint or PASS_COLOR
+    local k = hover and 0.38 or 0.2
+    S.Fill(b, { c[1] * k, c[2] * k, c[3] * k, 1 })
+    S.Edge(b, { c[1], c[2], c[3], hover and 1 or 0.85 })
+    b.text:SetTextColor(c[1], c[2], c[3])
+end
+
 local function Button(i)
     local b = pop.buttons[i]
     if not b then
         b = S.Button(pop, "", 60, 22, nil)
+        b:SetScript("OnEnter", function(self) Paint(self, true) end)
+        b:SetScript("OnLeave", function(self) Paint(self, false) end)
         pop.buttons[i] = b
     end
     return b
@@ -115,6 +132,8 @@ function ns.ShowPopup(from, link, secs, options)
             b:SetSize(bw, 22)
             b:ClearAllPoints()
             b:SetPoint("BOTTOMLEFT", 10 + (i - 1) * (bw + 4), 10)
+            b.tint = o and (COLORS[i] or COLORS[#COLORS]) or PASS_COLOR
+            Paint(b, false)
             if o then
                 b:SetText(o.label)
                 b:SetScript("OnClick", function()

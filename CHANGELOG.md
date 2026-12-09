@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.3
+
+- Roll popup: every button has its own colour (the same colours as in the
+  roll window: first option green, second gold, third blue, fourth purple)
+  and Pass is grey.
+- Raiders can no longer turn off the roll popup: it always shows when an item
+  is rolled out. Only the Guild Master and the officers keep that switch.
+
 ## 0.9.2
 
 - The Options tab (loot options, officer rank, officer names) is for the

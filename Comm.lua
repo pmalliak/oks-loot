@@ -267,7 +267,8 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
 
     if kind == "S" then
         local secs, opts, itemID = msg:match("^S\t(%d+)\t(.-)\t(%d+)$")
-        if not secs or not ns.db.popup or not MayRollOut(sender) then return end
+        if not secs or not MayRollOut(sender) then return end
+        if not ns.db.popup and ns.CanOptions() then return end     -- only the GM and officers may turn it off
         local list = {}
         for label, max in opts:gmatch("([^,~]+)~(%d+)") do list[#list + 1] = { label = label, max = tonumber(max) } end
         if #list > 0 and ns.ShowPopup then ns.ShowPopup(sender, ns.ItemLink(tonumber(itemID)), tonumber(secs), list) end
