@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+
+- Look: the windows now use the game's own look by default (rounded border,
+  red buttons with gold text, check boxes). The flat EllesmereUI look is
+  still there. "Look" in Options or Settings switches between Auto, WoW and
+  Flat (`/okl look wow|flat|auto`), then asks for a reload. Auto picks Flat
+  when EllesmereUI is loaded and WoW otherwise.
+
 ## 0.10.2
 
 - Roll window (master looter): no coloured border around the window any

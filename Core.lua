@@ -1238,6 +1238,10 @@ end
 local function LoadDB()
     OKSLootDB = OKSLootDB or {}
     local db = OKSLootDB
+    -- The look is chosen before any window is built: "auto" = the game's look,
+    -- or the flat one when EllesmereUI is loaded.
+    if db.look ~= "wow" and db.look ~= "flat" then db.look = "auto" end
+    if ns.Style and ns.Style.Apply then ns.Style.Apply(db.look) end
     -- 0.1.0 and 0.2.0 kept other shapes; start clean but keep nothing broken.
     if not db.options then
         db.plusOnes, db.history, db.cats, db.modifier, db.pos = nil, nil, nil, nil, nil
@@ -1395,6 +1399,14 @@ SlashCmdList.OKSLOOT = function(input)
             tostring(guild or "none"), tostring(rankName or "?"), tostring(rankIndex or "?"), ns.db.officerRank or 0,
             #ns.db.officers > 0 and (" plus " .. table.concat(ns.db.officers, ", ")) or "",
             ns.IsMasterLooter() and "the master looter" or ns.AmOfficer() and "a loot officer" or "a raider (read only)"))
+    elseif cmd == "look" then
+        local want = rest:lower()
+        if want == "wow" or want == "flat" or want == "auto" then
+            ns.db.look = want
+            Print("Look set to " .. want .. ". Type /reload to see it.")
+        else
+            Print("/okl look wow | flat | auto   (now: " .. tostring(ns.db.look) .. ")")
+        end
     elseif cmd == "lock" then
         ns.db.lockWindows = not ns.db.lockWindows
         Print(ns.db.lockWindows and "Windows locked in place." or "Windows unlocked: drag them where you want.")
