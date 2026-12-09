@@ -657,3 +657,11 @@ do
   RAID = raid0
 end
 print("ALL OK (popup always on)")
+
+-- the popup builds and paints its buttons
+do
+  local okp, err = pcall(ns.ShowPopup, "Panos Malliak", LINK, 30, { { label = "MS Need", max = 100 }, { label = "OS Need", max = 98 } })
+  check(okp, "popup shows: " .. tostring(err))
+  if ns.HidePopup then ns.HidePopup() end
+end
+print("ALL OK (popup buttons)")
