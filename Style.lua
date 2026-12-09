@@ -29,6 +29,29 @@ local function Edge(f, c)
 end
 S.Fill, S.Edge = Fill, Edge
 
+-- Item quality color from a link ("|cffRRGGBB"), else from the item API. Returns r, g, b or nil.
+function S.QualityColor(link, itemID)
+    local hex = type(link) == "string" and link:match("|cff(%x%x%x%x%x%x)")
+    if hex then
+        return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+    end
+    local q = itemID and C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(itemID)
+    local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+    if c then return c.r, c.g, c.b end
+    return nil
+end
+
+-- A 1px colored frame around an icon texture. Returns the border holder with :SetColor(r, g, b).
+function S.IconBorder(parent, icon)
+    local h = CreateFrame("Frame", nil, parent, S.TEMPLATE)
+    h:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+    h:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+    h:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    function h:SetColor(r, g, b) self:SetBackdropBorderColor(r, g, b, 1) end
+    h:SetColor(S.EDGE[1], S.EDGE[2], S.EDGE[3])
+    return h
+end
+
 -- Flat panel. With r, g, b, a it uses that fill; otherwise the row colour.
 function S.Flat(f, r, g, b, a)
     if f.SetBackdrop then

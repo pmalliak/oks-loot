@@ -27,6 +27,7 @@ local function Build()
     pop.icon:SetSize(32, 32)
     pop.icon:SetPoint("TOPLEFT", 10, -10)
     pop.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    pop.iconBorder = S.IconBorder(pop, pop.icon)
 
     local itemBtn = CreateFrame("Button", nil, pop)
     itemBtn:SetPoint("TOPLEFT", pop.icon, "TOPRIGHT", 8, 0)
@@ -85,6 +86,17 @@ function ns.ShowPopup(from, link, secs, options)
     local icon = itemID and (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
         or GetItemIcon and GetItemIcon(itemID))
     pop.icon:SetTexture(icon or 134400)
+    -- Window edge, icon border and timer bar follow the item's quality color.
+    local r, g, b = S.QualityColor(link, itemID)
+    if r then
+        S.Edge(pop, { r, g, b, 1 })
+        pop.iconBorder:SetColor(r, g, b)
+        pop.bar:SetStatusBarColor(r, g, b, 1)
+    else
+        S.Edge(pop, S.EDGE)
+        pop.iconBorder:SetColor(S.EDGE[1], S.EDGE[2], S.EDGE[3])
+        pop.bar:SetStatusBarColor(S.ACCENT[1], S.ACCENT[2], S.ACCENT[3], 1)
+    end
     pop.from:SetText("Rolled out by " .. (ns.Clean(from):match("^(%S+)") or from))
 
     local count = #options + 1

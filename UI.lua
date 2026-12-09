@@ -104,6 +104,14 @@ local function RefreshRoll()
     local icon = s.itemID and (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(s.itemID)
         or GetItemIcon and GetItemIcon(s.itemID))
     roll.icon:SetTexture(icon or 134400)
+    local qr, qg, qb = S.QualityColor(s.link, s.itemID)
+    if qr then
+        S.Edge(roll, { qr, qg, qb, 1 })
+        roll.iconBorder:SetColor(qr, qg, qb)
+    else
+        S.Edge(roll, S.EDGE)
+        roll.iconBorder:SetColor(S.EDGE[1], S.EDGE[2], S.EDGE[3])
+    end
 
     local list = ns.SortedRolls()
     roll.list = list
@@ -180,6 +188,7 @@ local function BuildRoll()
     roll.icon:SetSize(28, 28)
     roll.icon:SetPoint("TOPLEFT", 10, -28)
     roll.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    roll.iconBorder = S.IconBorder(roll, roll.icon)
 
     local itemBtn = CreateFrame("Button", nil, roll)
     itemBtn:SetPoint("LEFT", roll.icon, "RIGHT", 8, 0)
