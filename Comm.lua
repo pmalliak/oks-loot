@@ -87,6 +87,15 @@ function ns.SendStart(link, secs, target)
     end
 end
 
+-- The master looter (or, with no master looter, whoever runs the loot) tells the
+-- group which +1 table this raid uses.
+function ns.SendTable()
+    local ch = GroupChannel()
+    if ch and ns.MayUseRollKey and ns.MayUseRollKey() then
+        Send("A" .. SEP .. (ns.db.activeTable or "main"), ch)
+    end
+end
+
 function ns.SendEnd()
     local ch = GroupChannel()
     if ch then Send("E", ch) elseif ns.HidePopup then ns.HidePopup() end
@@ -116,7 +125,7 @@ local function Safe(s) return (tostring(s or ""):gsub("[~%^\n\t]", " ")) end
 
 local function EncodeHistory(e)
     return table.concat({ e.t or 0, Safe(e.zone), Safe(e.link), Safe(e.name), Safe(e.id),
-        Safe(e.label), e.roll or 0, e.plus or 0, Safe(e.by), Safe(e.passed), Safe(e.silent), e.ref or "", Safe(e.had) }, "~")
+        Safe(e.label), e.roll or 0, e.plus or 0, Safe(e.by), Safe(e.passed), Safe(e.silent), e.ref or "", Safe(e.had), Safe(e.tb) }, "~")
 end
 
 local function DecodeHistory(line)
@@ -126,7 +135,7 @@ local function DecodeHistory(line)
     if not t or not roll or not plus or #f < 9 then return nil end
     local function opt(v) return v ~= nil and v ~= "" and v or nil end
     return { t = t, zone = f[2], link = f[3], name = f[4], id = f[5], label = f[6],
-        roll = roll, plus = plus, by = opt(f[9]), passed = opt(f[10]), silent = opt(f[11]), ref = tonumber(f[12] or ""), had = opt(f[13]) }
+        roll = roll, plus = plus, by = opt(f[9]), passed = opt(f[10]), silent = opt(f[11]), ref = tonumber(f[12] or ""), had = opt(f[13]), tb = opt(f[14]) }
 end
 
 local function HistoryKey(e)
@@ -139,13 +148,23 @@ local function Payload(count)
     for _, o in ipairs(ns.db.options) do
         opts[#opts + 1] = table.concat({ o.id, o.label, o.max, o.plus and 1 or 0 }, "~")
     end
-    local lines = { "U" .. (ns.db.updated or 0), ns.EncodePlus(),
+    -- Lines 2 and "T" are the first table ("main"), the one older versions know.
+    local lines = { "U" .. (ns.db.updated or 0), ns.WithTable("main", ns.EncodePlus) or "",
         ("O%d:%d:%s"):format(ns.db.optUpdated or 0, ns.db.officerRank or 0, table.concat(opts, ",")) }
-    lines[#lines + 1] = "T" .. ns.EncodePlusStamps()
+    lines[#lines + 1] = "T" .. (ns.WithTable("main", ns.EncodePlusStamps) or "")
     -- loot officer names (0.9.5); taken only from the Guild Master or a guild officer
     local names = {}
     for _, n in ipairs(ns.db.officers) do names[#names + 1] = Safe(n):gsub(",", " ") end
-    lines[#lines + 1] = ("N%d:%s"):format(ns.db.offUpdated or 0, table.concat(names, ","))    -- per counter times; older versions skip this line
+    lines[#lines + 1] = ("N%d:%s"):format(ns.db.offUpdated or 0, table.concat(names, ","))
+    -- +1 tables (0.10.0): the list, then the counters of every table after the first
+    local tabs = {}
+    for _, t in ipairs(ns.db.tables) do tabs[#tabs + 1] = t.id .. "~" .. Safe(t.name) end
+    lines[#lines + 1] = ("L%d:%s"):format(ns.db.tablesUpdated or 0, table.concat(tabs, ","))
+    for _, t in ipairs(ns.db.tables) do
+        if t.id ~= "main" then
+            lines[#lines + 1] = "B" .. t.id .. ":" .. (ns.WithTable(t.id, ns.EncodePlusStamps) or "")
+        end
+    end
     local h = ns.db.history
     for i = math.max(1, #h - count + 1), #h do lines[#lines + 1] = EncodeHistory(h[i]) end
     return table.concat(lines, "^")
@@ -211,23 +230,25 @@ function ns.ApplyPayload(text, sender)
         if ApplyOptions(lines[3]) then changed = true end
         first = 4
     end
-    if (lines[first] or ""):sub(1, 1) == "T" then
-        -- 0.9.0 and newer: merge counter by counter, the later change of each one wins.
-        local took, ahead = ns.MergePlusStamps(lines[first]:sub(2))
-        if took then changed = true end
-        if updated > (ns.db.updated or 0) then ns.db.updated = updated end
-        if ahead then ns.QueueOfficerPush() end     -- we hold changes the sender lacks: send them back
-        first = first + 1
-    elseif updated > (ns.db.updated or 0) then
-        -- An older version sent this: its whole table replaces ours, as before.
-        local plus = ns.DecodePlus(lines[2] or "")
-        if plus then
-            ns.db.plusOnes = plus
-            ns.db.updated = updated
-            ns.StampPlus(updated)
-            changed = true
+    ns.WithTable("main", function()
+        if (lines[first] or ""):sub(1, 1) == "T" then
+            -- 0.9.0 and newer: merge counter by counter, the later change of each one wins.
+            local took, ahead = ns.MergePlusStamps(lines[first]:sub(2))
+            if took then changed = true end
+            if updated > (ns.db.updated or 0) then ns.db.updated = updated end
+            if ahead then ns.QueueOfficerPush() end     -- we hold changes the sender lacks: send them back
+            first = first + 1
+        elseif updated > (ns.db.updated or 0) then
+            -- An older version sent this: its whole table replaces ours, as before.
+            local plus = ns.DecodePlus(lines[2] or "")
+            if plus then
+                ns.db.plusOnes = plus
+                ns.db.updated = updated
+                ns.StampPlus(updated)
+                changed = true
+            end
         end
-    end
+    end)
     if (lines[first] or ""):sub(1, 1) == "N" then
         local ts, list = lines[first]:match("^N(%d+):(.*)$")
         ts = tonumber(ts)
@@ -238,6 +259,33 @@ function ns.ApplyPayload(text, sender)
             changed = true
         end
         first = first + 1
+    end
+    if (lines[first] or ""):sub(1, 1) == "L" then
+        local ts, list = lines[first]:match("^L(%d+):(.*)$")
+        ts = tonumber(ts)
+        if ts and ts > (ns.db.tablesUpdated or 0) then
+            local tabs = {}
+            for item in list:gmatch("[^,]+") do
+                local id, name = item:match("^(.-)~(.+)$")
+                if id and id ~= "" then tabs[#tabs + 1] = { id = id, name = name } end
+            end
+            if ns.ApplyTables(tabs, ts) then changed = true end
+        end
+        first = first + 1
+    end
+    while (lines[first] or ""):sub(1, 1) == "B" do
+        local id, stamps = lines[first]:match("^B([^:]+):(.*)$")
+        if id and ns.TableById(id) then
+            local took, ahead = ns.WithTable(id, ns.MergePlusStamps, stamps)
+            if took then changed = true end
+            if ahead then ns.QueueOfficerPush() end
+        end
+        first = first + 1
+    end
+    if ns.pendingTable and ns.TableById(ns.pendingTable) then
+        ns.SetActiveTable(ns.pendingTable, true)
+        ns.pendingTable = nil
+        changed = true
     end
     local have, undone = {}, {}
     local function AwardKey(t, e)
@@ -287,6 +335,21 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         local list = {}
         for label, max in opts:gmatch("([^,~]+)~(%d+)") do list[#list + 1] = { label = label, max = tonumber(max) } end
         if #list > 0 and ns.ShowPopup then ns.ShowPopup(sender, ns.ItemLink(tonumber(itemID)), tonumber(secs), list) end
+    elseif kind == "A" then
+        -- The raid's +1 table, from its master looter (or leader when there is none).
+        local id = msg:match("^A\t(.+)$")
+        if not id or ns.Key(sender) == me then return end
+        local from = ns.MasterLooterUnit() and ns.IsMasterLooter(sender) or (not ns.MasterLooterUnit() and MayRollOut(sender))
+        if not from then return end
+        if ns.TableById(id) then
+            if ns.db.activeTable ~= id then
+                ns.SetActiveTable(id, true)
+                ns.Print(("This raid uses the +1 table %s (set by %s)."):format(ns.TableName(id), ns.Clean(sender)))
+            end
+        else
+            ns.pendingTable = id        -- a table we have not heard of yet: ask for the data
+            ns.RequestSync(true)
+        end
     elseif kind == "E" then
         if ns.HidePopup and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) then ns.HidePopup() end
     elseif kind == "P" then

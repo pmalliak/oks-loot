@@ -554,7 +554,8 @@ print("ALL OK (master sync)")
 -- two raids at once: +1s merge per player and option
 do
   local db0 = ns.db
-  local function fresh() return { plusOnes = {}, history = {}, options = db0.options, updated = 0, optUpdated = db0.optUpdated } end
+  local function fresh() return { plusOnes = {}, history = {}, options = db0.options, updated = 0, optUpdated = db0.optUpdated,
+    officers = {}, tables = { { id = "main", name = "Main" } }, tableData = {}, activeTable = "main", curTable = "main", tablesUpdated = 0 } end
   local A, B = fresh(), fresh()
   local T = 1790001000
   local function edit(db, name, id, delta, t)
@@ -731,3 +732,67 @@ do
   GUILD, GUILD_RANK, ns.db.officerRank, ns.db.officers = g0, r0, rank0, off0
 end
 print("ALL OK (specific logs)")
+
+-- +1 tables: one per raid group, weekly reset into History, sync
+do
+  local g0, r0, rank0 = GUILD, GUILD_RANK, ns.db.officerRank
+  GUILD, GUILD_RANK, ns.db.officerRank = true, 0, 0
+  local db = ns.db
+  check(#db.tables >= 1 and db.tables[1].id == "main" and db.activeTable == "main", "starts with the Main table")
+  ns.AddPlus("Kostas Dawn", "msneed", 1)
+  local base = ns.GetPlus("Kostas Dawn", "msneed")
+  local id = ns.AddTable("Raid 2")
+  check(id and #db.tables == 2 and ns.TableName(id) == "Raid 2", "table added")
+  check(not ns.AddTable("raid 2"), "no two tables with one name")
+  check(ns.SetActiveTable(id) and ns.GetPlus("Kostas Dawn", "msneed") == 0, "new table starts empty")
+  ns.AddPlus("Kostas Dawn", "msneed", 1); ns.AddPlus("Kostas Dawn", "msneed", 1); ns.AddPlus("Maria Stone", "osneed", 1)
+  check(ns.GetPlus("Kostas Dawn", "msneed") == 2, "counts in table 2")
+  ns.SetActiveTable("main")
+  check(ns.GetPlus("Kostas Dawn", "msneed") == base and ns.GetPlus("Maria Stone", "osneed") == 0, "main table untouched")
+  check(ns.WithTable(id, ns.GetPlus, "Kostas Dawn", "msneed") == 2 and db.curTable == "main", "WithTable reads and returns")
+  -- weekly reset of table 2
+  ns.SetActiveTable(id)
+  check(ns.ResetPlus() and ns.GetPlus("Kostas Dawn", "msneed") == 0, "table reset")
+  local e = db.history[#db.history]
+  check(e.id == "log" and e.tb == id and e.had and e.had:find("Kostas Dawn=msneed:2", 1, true) and e.link:find("Raid 2", 1, true), "reset moved to History: " .. tostring(e.had))
+  ns.SetActiveTable("main")
+  check(ns.GetPlus("Kostas Dawn", "msneed") == base, "reset left the other table alone")
+  -- put back, from another table's view
+  check(ns.RestorePlayer(e) and ns.WithTable(id, ns.GetPlus, "Kostas Dawn", "msneed") == 2
+    and ns.GetPlus("Kostas Dawn", "msneed") == base, "restore goes to its own table")
+  -- survives a save and load: the top level is the active table
+  ns.SetActiveTable(id)
+  FireEvent("ADDON_LOADED", "OKSLoot")
+  check(ns.db.activeTable == id and ns.GetPlus("Kostas Dawn", "msneed") == 2
+    and ns.WithTable("main", ns.GetPlus, "Kostas Dawn", "msneed") == base, "tables survive a reload")
+  -- sync: a fresh officer copy receives the list and both tables
+  ADDONMSG = {}
+  ns.QueueOfficerPush(); RunTimers()
+  local msgs = {}
+  for _, a in ipairs(ADDONMSG) do if a.m:sub(1, 1) == "D" then msgs[#msgs + 1] = a.m end end
+  check(#msgs >= 1, "payload sent")
+  local mine = OKSLootDB
+  OKSLootDB = nil
+  FireEvent("ADDON_LOADED", "OKSLoot")
+  check(#ns.db.tables == 1, "fresh copy has one table")
+  ns.db.officers = { "Maria" }
+  for _, m in ipairs(msgs) do ns.OnAddonMessage("OKSLoot", m, "GUILD", "Maria-Stone") end
+  check(#ns.db.tables == 2 and ns.TableName(id) == "Raid 2", "table list synced")
+  check(ns.WithTable(id, ns.GetPlus, "Kostas Dawn", "msneed") == 2 and ns.WithTable("main", ns.GetPlus, "Kostas Dawn", "msneed") == base,
+    "both tables synced")
+  -- the raid's table from its leader
+  local raid1, lm1 = RAID, LOOTMETHOD
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" } }; LOOTMETHOD = { "group" }
+  ns.OnAddonMessage("OKSLoot", "A\t" .. id, "PARTY", "Maria-Stone")
+  RAID, LOOTMETHOD = raid1, lm1
+  check(ns.db.activeTable == id, "raider follows the master looter's table")
+  -- removing a table (officer) drops it everywhere, its +1s stay readable in History
+  OKSLootDB = mine
+  FireEvent("ADDON_LOADED", "OKSLoot")
+  check(not ns.RemoveTable("main"), "first table stays")
+  check(ns.RemoveTable(id) and #ns.db.tables == 1 and ns.db.activeTable == "main" and ns.db.tableData[id] == nil, "table removed")
+  check(ns.db.history[#ns.db.history].had ~= nil, "removed table's +1s kept in History")
+  check(ns.GetPlus("Kostas Dawn", "msneed") == base, "main still intact")
+  GUILD, GUILD_RANK, ns.db.officerRank = g0, r0, rank0
+end
+print("ALL OK (+1 tables)")
