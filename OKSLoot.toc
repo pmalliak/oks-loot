@@ -2,7 +2,7 @@
 ## Title: |cffffd100OKS|r Loot
 ## Notes: Loot rolls with your own options (MS Need, MS Greed, OS Need, OS Greed...), each with its own +1 pool. Roll popup for raiders, +1s and per-raid history for officers.
 ## Author: Panos
-## Version: 0.8.2
+## Version: 0.8.3
 ## SavedVariables: OKSLootDB
 ## OptionalDeps: Auctionator, TradeSkillMaster, NaowhForever
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10

@@ -101,17 +101,17 @@ local function Build(p)
     end
     Head("Bring", 10, 30)
     Head("For", 44, 96)
-    Head("Item", 140, 150)
-    Head("Or instead (click)", 296, 100)
-    Head("Need", 392, 36, "CENTER")
-    Head("Have", 420, 38, "CENTER")
-    Head("Buy", 460, 28, "CENTER")
-    Head("Cost", 482, 54, "RIGHT")
+    Head("Item", 140, 180)
+    Head("Or instead (click)", 326, 100)
+    Head("Need", 422, 36, "CENTER")
+    Head("Have", 458, 38, "CENTER")
+    Head("Buy", 494, 28, "CENTER")
+    Head("Cost", 538, 70, "RIGHT")
 
     p.rows = {}
     for i = 1, VISIBLE do
         local row = CreateFrame("Frame", nil, p, S.TEMPLATE)
-        row:SetSize(524, ROW_H)
+        row:SetSize(600, ROW_H)
         row:SetPoint("TOPLEFT", 10, top - 14 - (i - 1) * (ROW_H + 2))
         S.Flat(row)
         row.on = S.Toggle(row, "", function(_, on)
@@ -120,11 +120,11 @@ local function Build(p)
         row.on:SetPoint("LEFT", 3, 0)
         row.what = S.Text(row, "GameFontHighlightSmall"); row.what:SetPoint("LEFT", 34, 0); row.what:SetWidth(94)
         row.pick = CreateFrame("Button", nil, row)
-        row.pick:SetSize(152, ROW_H)
+        row.pick:SetSize(182, ROW_H)
         row.pick:SetPoint("LEFT", 130, 0)
         row.icon = row.pick:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(16, 16); row.icon:SetPoint("LEFT", 0, 0); row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        row.name = S.Text(row.pick, "GameFontHighlightSmall"); row.name:SetPoint("LEFT", 20, 0); row.name:SetWidth(130)
+        row.name = S.Text(row.pick, "GameFontHighlightSmall"); row.name:SetPoint("LEFT", 20, 0); row.name:SetWidth(160)
         if row.name.SetWordWrap then row.name:SetWordWrap(false) end
         row.pick:SetScript("OnClick", function() PickMenu(row) end)
         row.pick:SetScript("OnEnter", function(self)
@@ -151,7 +151,7 @@ local function Build(p)
         for n = 1, ALTS do
             local alt = CreateFrame("Button", nil, row)
             alt:SetSize(16, 16)
-            alt:SetPoint("LEFT", 286 + (n - 1) * 19, 0)
+            alt:SetPoint("LEFT", 316 + (n - 1) * 19, 0)
             alt.icon = alt:CreateTexture(nil, "ARTWORK")
             alt.icon:SetAllPoints(); alt.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             alt:SetScript("OnClick", function(self)
@@ -182,15 +182,15 @@ local function Build(p)
             ns.RefreshCons()
             return true
         end, true)
-        row.need:SetPoint("LEFT", 383, 0)
+        row.need:SetPoint("LEFT", 413, 0)
         row.need.restore = function() return row.r and row.r.need or "" end
-        row.have = S.Text(row, "GameFontHighlightSmall", "CENTER"); row.have:SetPoint("LEFT", 416, 0); row.have:SetWidth(38)
-        row.buy = S.Text(row, "GameFontHighlightSmall", "CENTER"); row.buy:SetPoint("LEFT", 450, 0); row.buy:SetWidth(28)
+        row.have = S.Text(row, "GameFontHighlightSmall", "CENTER"); row.have:SetPoint("LEFT", 448, 0); row.have:SetWidth(38)
+        row.buy = S.Text(row, "GameFontHighlightSmall", "CENTER"); row.buy:SetPoint("LEFT", 484, 0); row.buy:SetWidth(28)
         -- Cost: click to switch between buying the item and buying what it is made from.
         row.cost = CreateFrame("Button", nil, row)
-        row.cost:SetSize(62, ROW_H); row.cost:SetPoint("RIGHT", -2, 0)
+        row.cost:SetSize(86, ROW_H); row.cost:SetPoint("RIGHT", -2, 0)
         row.cost.text = S.Text(row.cost, "GameFontHighlightSmall", "RIGHT")
-        row.cost.text:SetPoint("RIGHT", -2, 0); row.cost.text:SetWidth(60)
+        row.cost.text:SetPoint("RIGHT", -2, 0); row.cost.text:SetWidth(84)
         row.cost:SetScript("OnClick", function()
             local r = row.r
             if not r or not r.mats or r.quest then return end
@@ -238,7 +238,7 @@ local function Build(p)
 
     p.total = S.Text(p, "GameFontHighlight")
     p.total:SetPoint("BOTTOMLEFT", 12, 38)
-    p.total:SetWidth(520)
+    p.total:SetWidth(596)
     p.add = S.Button(p, "Add to buy list", 110, 20, function()
         local n = C.AddToBuyList()
         if n == 0 then ns.Print("Nothing to buy: you have everything that is ticked.")
@@ -341,11 +341,11 @@ function ns.RefreshCons()
             local bags = r.have - r.bank
             row.have:SetText((bags > 0 and bags or "|cff5555550|r") .. (r.bank > 0 and (" |cff66bbff+%d|r"):format(r.bank) or ""))
             row.buy:SetText(r.buy > 0 and ("|cffffd100%d|r"):format(r.buy) or "|cff55ff55ok|r")
-            -- Blue "m" = this row buys the materials.
+            -- Blue "mats" = this row buys the materials.
             local costText = ""
             if r.buy > 0 then
                 if r.useMats then
-                    costText = "|cff66bbffm|r " .. ((r.matsCost and r.matsCost > 0) and M.ShortMoney(r.matsCost) or "?")
+                    costText = "|cff66bbffmats|r  " .. ((r.matsCost and r.matsCost > 0) and M.ShortMoney(r.matsCost) or "?")
                 else
                     local cheaper = r.mats and r.cost and r.matsCost and r.matsCost > 0 and not r.matsUnknown and r.matsCost < r.cost
                     -- "m" = can be made from materials (grey), green when that is cheaper

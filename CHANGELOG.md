@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.3
+
+- The window is wider on the Consumables tab. Item names and the Cost column
+  have more room, and a row that buys its materials reads "mats" and the
+  price clearly.
+
 ## 0.8.2
 
 - Consumables: tidier columns. Shorter headers, and a row that buys its
