@@ -1004,8 +1004,21 @@ function ns.StopRoll()
     local s = ns.session
     if s and s.open then
         s.open, s.only = false, nil
+        if ns.SendClosed then ns.SendClosed() end
         Changed()
     end
+end
+
+-- Everyone online has rolled or passed: no need to wait for the timer.
+function ns.CheckAllAnswered()
+    local s = ns.session
+    if not s or not s.open or s.only then return end
+    for _, m in ipairs(ns.Roster()) do
+        local online = not UnitIsConnected or UnitIsConnected(m.unit) ~= false
+        if online and not s.rolls[m.key] and not s.passed[m.key] then return end
+    end
+    s.allIn = true
+    ns.StopRoll()
 end
 
 function ns.CancelRoll()
@@ -1052,6 +1065,7 @@ function ns.OnSystemMessage(msg)
         ns.BoardRoll(m.name, idx, roll, o and o.plus and ns.GetPlus(m.name, opt.id) or nil)
     end
     if s.only then s.open, s.only = false, nil end   -- their reroll is in: close again
+    ns.CheckAllAnswered()
     Changed()
     return r
 end
@@ -1062,6 +1076,7 @@ function ns.OnPass(sender)
     if not s or not m or s.rolls[m.key] then return end
     s.passed[m.key] = m.name
     if ns.BoardRoll then ns.BoardRoll(m.name, 0) end
+    ns.CheckAllAnswered()
     Changed()
 end
 

@@ -288,6 +288,16 @@ function ns.PopupWinner(name, what)
     pop.deadline = GetTime() + 60
 end
 
+-- The master looter closed the roll: no more waiting for the timer.
+function ns.PopupClosed()
+    if not pop or not pop:IsShown() or not pop.ends then return end
+    if not pop.live then pop:Hide(); return end
+    pop.ends = nil
+    pop.bar:SetValue(0)
+    if not pop.chosen then Status("Roll closed") end
+    pop.deadline = GetTime() + 180
+end
+
 -- The roll is over: show the result a little longer, then fade out.
 function ns.PopupEnd()
     if not pop or not pop:IsShown() then return end
