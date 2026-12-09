@@ -913,6 +913,16 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
             if ns.RequestSync and IsInGuild and IsInGuild() then ns.RequestSync(true) end
         end)
     elseif event == "PARTY_LOOT_METHOD_CHANGED" and ns.db then
+        -- Just became the master looter: fetch the newest +1s and history first,
+        -- so a fresh copy does not start from zero.
+        local ml = ns.IsMasterLooter() and true or false
+        if ml and not ns.wasMaster and ns.RequestSync and IsInGuild and IsInGuild() then
+            ns.RequestSync(true)
+            if (ns.db.updated or 0) == 0 then
+                Print("You are the master looter and have no loot data yet. Asking the officers for the +1s and history; wait for it before the first roll.")
+            end
+        end
+        ns.wasMaster = ml
         Changed()
     elseif (event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE") and ns.db then
         ns.ScanGuild()

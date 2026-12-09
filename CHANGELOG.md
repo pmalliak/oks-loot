@@ -10,6 +10,8 @@
 - Quest rewards that bind when picked up (the Blasted Lands buffs, Juju
   Power, Juju Might) put what the quest asks for on the buy list.
 - Oils with charges count as several uses, so you need fewer of them.
+- When you become the master looter, the addon asks the officers for the
+  newest +1s and history right away, so a fresh copy does not start from zero.
 - Test popup: Thunderfury now shows in legendary orange.
 
 ## 0.7.3

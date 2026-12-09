@@ -532,3 +532,18 @@ do
   RAID = raid0; ns.version = ver0
 end
 print("ALL OK (versions)")
+
+-- becoming master looter asks for the data
+do
+  local raid0 = RAID
+  RAID = { RAID[1], { "Maria", "Stone", "MAGE" }, { "A", "A", "MAGE" }, { "B", "B", "MAGE" }, { "C", "C", "MAGE" }, { "D", "D", "MAGE" } }
+  NS.wasMaster = false
+  ADDONMSG = {}
+  LOOTMETHOD = { "master", 0, 1 }
+  FireEvent("PARTY_LOOT_METHOD_CHANGED")
+  local asked = false
+  for _, m in ipairs(ADDONMSG) do if m.ch == "GUILD" and m.m:sub(1, 1) == "R" then asked = true end end
+  check(asked, "new master looter asks for data")
+  LOOTMETHOD = { "group" }; FireEvent("PARTY_LOOT_METHOD_CHANGED"); RAID = raid0
+end
+print("ALL OK (master sync)")
