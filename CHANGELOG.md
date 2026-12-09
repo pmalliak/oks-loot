@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- Consumables are now listed per spec, not per role. Pick your spec at the
+  top; the rows come from the consumable tables of the Wowhead class guides
+  for WoW: Forever. What a guide marks as highly important is ticked.
+- The list is split into sections (flask, elixirs, food and drink, weapon,
+  Blasted Lands, potions) so it is easier to read.
+- Alternatives are shown as icons next to each item. Hover one to see it,
+  click it to bring that one instead.
+- Health and armor is one row (Elixir of the Phalanx gives both), and all
+  magic protection potions are one row where you pick the school.
+- Your ticks and picks on this tab are reset once, because the rows changed.
+
 ## 0.6.2
 
 - Consumables: the Potions per hour box is gone. Buffs are counted from how
