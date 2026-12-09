@@ -492,6 +492,8 @@ local function RefreshRaider()
 end
 
 RefreshMain = function()
+    -- The Consumables tab has more columns: the window is wider while it shows.
+    if main and main.baseWidth then main:SetWidth(main.tab == "cons" and main.baseWidth + 76 or main.baseWidth) end
     if not main or not main:IsShown() then return end
     local officer, edit = ns.AmOfficer(), ns.CanEdit()
     local master = officer   -- Options are shown to officers, the Guild Master and the master looter
@@ -869,6 +871,7 @@ end
 local function BuildMain()
     local width = 20 + NAME_W + ns.MAX_OPTIONS * (COL_W + 2)
     main = Window("OKSLootMainFrame", "main", width, 545, "Loot", -200, 40)
+    main.baseWidth = width
     main.tab = "plus"
 
     main.ver = S.Text(main, "GameFontDisableSmall", "RIGHT")
