@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.10.0
+
+- +1 tables: a guild with several raids keeps one +1 table per raid group
+  (for example Raid 1, Raid 2, 20 man). The "Table" button on the +1s tab
+  picks the table; officers add, rename and remove tables there. The master
+  looter's pick is the table the raid uses and everyone's window follows it.
+  Awards, undo and History lines remember their table. What you had before
+  is the table "Main".
+- Weekly reset: "Reset table" sets the table in use back to 0 and moves its
+  +1s to History. Hover that History line to read them, right click it to put
+  them back. Removing a table keeps its +1s in History the same way.
+- Tables and their +1s sync between officers (both sides need 0.10.0; older
+  versions only see the first table).
+- Roll window: when the time is up it says so instead of "Waiting for
+  rolls", and it lists who timed out (counted as a pass). While the roll is
+  open it lists who has not answered yet.
+- Roll popup: an item your game has not seen yet no longer stays "[Item
+  12345]" in white; the real name and quality colour appear once it loads.
+  The item tooltip opens beside the popup and no longer covers the buttons.
+- Windows: they reopen where you left them, a click brings a window to the
+  front, the roll window and the popup always sit above the main window (no
+  more windows drawn through each other), and "Lock the windows in place"
+  (or `/okl lock`) stops them from being dragged.
+
 ## 0.9.5
 
 - History lines for changes are specific: which loot option was added,

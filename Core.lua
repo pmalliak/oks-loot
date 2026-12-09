@@ -565,23 +565,201 @@ end
 -- Revert a removal: give the player back the +1s the log line remembers.
 function ns.RestorePlayer(entry)
     if not ns.CanEdit() then Print(ns.WhyNoEdit()); return false end
-    if not entry or entry.id ~= "log" or not entry.had or entry.had == "" or (entry.name or "") == "" then return false end
-    local e = Entry(entry.name, true)
-    if not e then return false end
-    local changed = false
-    for id, n in entry.had:gmatch("([^,:]+):(%d+)") do
-        n = tonumber(n)
-        if (e[id] or 0) < n then e[id] = n; changed = true end
-    end
+    if not entry or entry.id ~= "log" or not entry.had or entry.had == "" then return false end
+    if entry.had:find("=", 1, true) then return ns.RestoreTable(entry) end     -- a whole table
+    if (entry.name or "") == "" then return false end
+    local id = ns.TableById(entry.tb) and entry.tb or ns.db.activeTable
+    local changed = ns.WithTable(id, function()
+        local e = Entry(entry.name, true)
+        if not e then return false end
+        local ch = false
+        for cid, n in entry.had:gmatch("([^,:]+):(%d+)") do
+            n = tonumber(n)
+            if (e[cid] or 0) < n then e[cid] = n; ch = true end
+        end
+        if ch then ns.StampPlus((GetServerTime and GetServerTime()) or time()) end
+        return ch
+    end)
     if not changed then return false end
     ns.Log("Put back in the +1 table", entry.name)
     return true
 end
 
+---------------------------------------------------------------------------
+-- +1 tables. A guild can run several raids in a week, each with its own +1s:
+-- db.tables = { { id, name }, ... }, db.tableData[id] = { plusOnes, plusT, plusSeen }.
+-- db.plusOnes / plusT / plusSeen are always the table in use (db.curTable), which
+-- is the table you picked (db.activeTable) except briefly inside ns.WithTable.
+---------------------------------------------------------------------------
+ns.MAX_TABLES = 8
+
+local function StashTable()
+    local db = ns.db
+    db.tableData[db.curTable] = db.tableData[db.curTable] or {}
+    local d = db.tableData[db.curTable]
+    d.plusOnes, d.plusT, d.plusSeen = db.plusOnes, db.plusT, db.plusSeen
+end
+
+local function LoadTable(id)
+    local db = ns.db
+    db.tableData[id] = db.tableData[id] or {}
+    local d = db.tableData[id]
+    d.plusOnes, d.plusT, d.plusSeen = d.plusOnes or {}, d.plusT or {}, d.plusSeen or {}
+    db.plusOnes, db.plusT, db.plusSeen = d.plusOnes, d.plusT, d.plusSeen
+    db.curTable = id
+end
+
+function ns.TableById(id)
+    if not id then return nil end
+    for i, t in ipairs(ns.db.tables) do
+        if t.id == id then return t, i end
+    end
+    return nil
+end
+
+function ns.TableName(id)
+    local t = ns.TableById(id or ns.db.activeTable)
+    return t and t.name or "?"
+end
+
+-- Run fn on another table's +1s, then come back to the table in use.
+function ns.WithTable(id, fn, ...)
+    local db = ns.db
+    if not ns.TableById(id) then return nil end
+    local prev = db.curTable
+    if prev == id then return fn(...) end
+    StashTable(); LoadTable(id)
+    local ok, a, b = pcall(fn, ...)
+    StashTable(); LoadTable(prev)
+    if not ok then error(a, 0) end
+    return a, b
+end
+
+-- Pick the table your window shows and your awards count in. The master looter's
+-- pick is sent to the group, so everyone's window follows it.
+function ns.SetActiveTable(id, quiet)
+    local db = ns.db
+    if not ns.TableById(id) then return false end
+    if db.activeTable ~= id or db.curTable ~= id then
+        StashTable(); LoadTable(id)
+        db.activeTable = id
+    end
+    Changed()
+    if not quiet and ns.SendTable then ns.SendTable() end
+    return true
+end
+
+local function TableNameClean(name)
+    name = Trim((tostring(name or ""):gsub("[|\t:,;=~%^]", "")))
+    if #name > 20 then name = name:sub(1, 20) end
+    return name
+end
+
+local function TablesEdited(what)
+    ns.db.tablesUpdated = (GetServerTime and GetServerTime()) or time()
+    ns.Log(what)
+end
+
+function ns.AddTable(name)
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
+    name = TableNameClean(name)
+    if name == "" then return false, "Type a name for the table." end
+    if #ns.db.tables >= ns.MAX_TABLES then return false, ("At most %d tables."):format(ns.MAX_TABLES) end
+    for _, t in ipairs(ns.db.tables) do
+        if t.name:lower() == name:lower() then return false, "There is already a table with that name." end
+    end
+    local id = ("t%d%d"):format((GetServerTime and GetServerTime()) or time(), math.random(100, 999))
+    ns.db.tables[#ns.db.tables + 1] = { id = id, name = name }
+    ns.db.tableData[id] = { plusOnes = {}, plusT = {}, plusSeen = {} }
+    TablesEdited("+1 table added: " .. name)
+    return id
+end
+
+function ns.RenameTable(id, name)
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
+    local t = ns.TableById(id)
+    name = TableNameClean(name)
+    if not t then return false, "No such table." end
+    if name == "" then return false, "Type a name for the table." end
+    for _, o in ipairs(ns.db.tables) do
+        if o ~= t and o.name:lower() == name:lower() then return false, "There is already a table with that name." end
+    end
+    if t.name == name then return true end
+    local before = t.name
+    t.name = name
+    TablesEdited(("+1 table renamed: %s is now %s"):format(before, name))
+    return true
+end
+
+function ns.RemoveTable(id)
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
+    local t, i = ns.TableById(id)
+    if not t then return false, "No such table." end
+    if id == "main" then return false, "The first table stays. You can rename or reset it." end
+    -- its +1s go to the History first, so nothing is lost
+    local snap = ns.WithTable(id, ns.EncodePlus)
+    if ns.db.activeTable == id then ns.SetActiveTable("main", true) end
+    table.remove(ns.db.tables, i)
+    ns.db.tableData[id] = nil
+    ns.db.tablesUpdated = (GetServerTime and GetServerTime()) or time()
+    local entry = ns.Log("+1 table removed: " .. t.name)
+    if snap and snap ~= "" then entry.had = snap end
+    entry.tb = nil
+    return true
+end
+
+-- A newer table list arrived from an officer.
+function ns.ApplyTables(list, ts)
+    local db = ns.db
+    local hasMain = false
+    for _, t in ipairs(list) do if t.id == "main" then hasMain = true end end
+    if not hasMain or #list == 0 or #list > ns.MAX_TABLES then return false end
+    local keep = {}
+    for _, t in ipairs(list) do keep[t.id] = true end
+    StashTable()
+    db.tables = list
+    for id in pairs(db.tableData) do
+        if not keep[id] then db.tableData[id] = nil end
+    end
+    if not keep[db.activeTable] then db.activeTable = "main" end
+    LoadTable(db.activeTable)
+    db.tablesUpdated = ts
+    return true
+end
+
+-- Weekly reset: the table in use goes back to 0 and its +1s move to the History,
+-- where the line shows them and a right click puts them back.
 function ns.ResetPlus()
     if not ns.CanEdit() then Print(ns.WhyNoEdit()); return false end
+    local snap, n = ns.EncodePlus(), 0
+    for _, e in pairs(ns.db.plusOnes) do if next(e) then n = n + 1 end end
     wipe(ns.db.plusOnes)
-    ns.Log("All +1s reset to 0")
+    local entry = ns.Log(("Table %s reset: the +1s of %d players moved to History"):format(ns.TableName(ns.db.curTable), n))
+    if snap ~= "" then entry.had = snap end
+    return true
+end
+
+function ns.RestoreTable(entry)
+    if not ns.CanEdit() then Print(ns.WhyNoEdit()); return false end
+    if not entry or entry.id ~= "log" or not entry.had or not entry.had:find("=", 1, true) then return false end
+    local id = ns.TableById(entry.tb) and entry.tb or ns.db.activeTable
+    local snap = ns.DecodePlus(entry.had)
+    if not snap then return false end
+    local changed = ns.WithTable(id, function()
+        local ch = false
+        for name, cats in pairs(snap) do
+            local e = ns.Entry(name, true)
+            if e then
+                for cid, n in pairs(cats) do
+                    if (e[cid] or 0) < n then e[cid] = n; ch = true end
+                end
+            end
+        end
+        if ch then ns.StampPlus((GetServerTime and GetServerTime()) or time()) end
+        return ch
+    end)
+    if not changed then return false end
+    ns.Log(("Table %s: +1s put back from History"):format(ns.TableName(id)))
     return true
 end
 
@@ -705,6 +883,7 @@ function ns.Log(text, name)
     local entry = {
         t = time(), zone = ns.CurrentRaidName(), link = text, name = name and ns.Clean(name) or "",
         id = "log", label = "Changed by hand", roll = 0, plus = 0, by = ns.MyName(),
+        tb = ns.db.curTable,
     }
     ns.AddHistory(entry)
     DataEdited()
@@ -816,6 +995,7 @@ function ns.StartRoll(link)
     }
     ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
     if ns.SendStart then ns.SendStart(link, secs) end
+    if ns.SendTable then ns.SendTable() end
     if ns.ShowRollWindow then ns.ShowRollWindow() end
 end
 
@@ -1010,6 +1190,7 @@ function ns.Award(name, id, addPlusOne, roll)
         t = time(), zone = ns.CurrentRaidName(), link = s.link, name = ns.Clean(name),
         id = id, label = label, roll = roll, plus = addPlusOne and 1 or 0, by = ns.MyName(),
         passed = table.concat(passed, ","), silent = table.concat(silent, ","),
+        tb = ns.db.curTable,
     }
     ns.AddHistory(entry)
     local msg = ("%s goes to %s (%s"):format(s.link, name, label)
@@ -1035,10 +1216,14 @@ function ns.UndoAward(entry)
                 label = "Undone (" .. (entry.label or "?") .. ")", roll = 0, plus = 0, by = ns.MyName(), ref = entry.t,
             })
             if entry.plus == 1 then
-                local e = Entry(entry.name)
-                if e and e[entry.id] then
-                    e[entry.id] = e[entry.id] > 1 and e[entry.id] - 1 or nil
-                end
+                -- the +1 comes off the table the award counted in
+                ns.WithTable(ns.TableById(entry.tb) and entry.tb or ns.db.curTable, function()
+                    local e = Entry(entry.name)
+                    if e and e[entry.id] then
+                        e[entry.id] = e[entry.id] > 1 and e[entry.id] - 1 or nil
+                        ns.StampPlus((GetServerTime and GetServerTime()) or time())
+                    end
+                end)
             end
             DataEdited()
             return true
@@ -1084,6 +1269,14 @@ local function LoadDB()
     db.version = ns.version
     ns.db = db
     if not db.plusT then ns.StampPlus(db.updated) end
+    -- +1 tables (0.10.0): what was the one table becomes "Main".
+    if type(db.tables) ~= "table" or #db.tables == 0 then db.tables = { { id = "main", name = "Main" } } end
+    db.tableData = db.tableData or {}
+    db.tablesUpdated = db.tablesUpdated or 0
+    if not ns.TableById(db.activeTable) then db.activeTable = db.tables[1].id end
+    db.curTable = db.activeTable
+    db.plusSeen = db.plusSeen or {}
+    StashTable()        -- the saved top level always is the table that was in use
 end
 
 local f = CreateFrame("Frame")
@@ -1117,6 +1310,7 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
                 Print("You are the master looter and have no loot data yet. Asking the officers for the +1s and history; wait for it before the first roll.")
             end
         end
+        if ml and not ns.wasMaster and ns.SendTable then ns.SendTable() end
         ns.wasMaster = ml
         Changed()
     elseif (event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE") and ns.db then
@@ -1201,6 +1395,27 @@ SlashCmdList.OKSLOOT = function(input)
             tostring(guild or "none"), tostring(rankName or "?"), tostring(rankIndex or "?"), ns.db.officerRank or 0,
             #ns.db.officers > 0 and (" plus " .. table.concat(ns.db.officers, ", ")) or "",
             ns.IsMasterLooter() and "the master looter" or ns.AmOfficer() and "a loot officer" or "a raider (read only)"))
+    elseif cmd == "lock" then
+        ns.db.lockWindows = not ns.db.lockWindows
+        Print(ns.db.lockWindows and "Windows locked in place." or "Windows unlocked: drag them where you want.")
+        Changed()
+    elseif cmd == "table" then
+        -- /okl table            list
+        -- /okl table Name       look at / use that table
+        -- /okl table new Name   (officers) add a table
+        local sub, arg = rest:match("^(%S*)%s*(.-)$")
+        if rest == "" then
+            local names = {}
+            for _, t in ipairs(ns.db.tables) do names[#names + 1] = (t.id == ns.db.activeTable and "[" .. t.name .. "]" or t.name) end
+            Print("+1 tables: " .. table.concat(names, ", "))
+        elseif sub:lower() == "new" then
+            local id, err = ns.AddTable(arg)
+            if id then ns.SetActiveTable(id); Print("Table added: " .. ns.TableName(id)) else Print(err) end
+        else
+            local found
+            for _, t in ipairs(ns.db.tables) do if t.name:lower() == rest:lower() then found = t end end
+            if found then ns.SetActiveTable(found.id); Print("Table: " .. found.name) else Print("No table with that name. /okl table lists them.") end
+        end
     elseif cmd == "minimap" then
         if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
     elseif cmd == "test" then

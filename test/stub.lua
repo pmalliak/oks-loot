@@ -162,8 +162,8 @@ function CreateFrame(kind, name, parent, tmpl)
     f.HasFocus = function(s) return s._focus end
     f.SetFocus = function(s) s._focus = true; if s._scripts.OnEditFocusGained then s._scripts.OnEditFocusGained(s) end end
     f.ClearFocus = function(s) if s._focus then s._focus = false; if s._scripts.OnEditFocusLost then s._scripts.OnEditFocusLost(s) end end end
-    f.HookScript = function(s, n, fn) local o = s._scripts[n]; s._scripts[n] = function(...) if o then o(...) end; fn(...) end end
   end
+  f.HookScript = function(s, n, fn) local o = s._scripts[n]; s._scripts[n] = function(...) if o then o(...) end; fn(...) end end
   if kind == "StatusBar" then f.SetValue = function(s, v) s._value = v end end
   return f
 end

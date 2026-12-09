@@ -25,19 +25,40 @@ end
 local function Window(name, key, w, h, title, dx, dy)
     local f = CreateFrame("Frame", name, UIParent, S.TEMPLATE)
     f:SetSize(w, h)
-    f:SetFrameStrata("HIGH")
+    -- The roll window sits a layer above the main window, and a click brings a
+    -- window to the front, so two windows never draw through each other.
+    f:SetFrameStrata(key == "roll" and "DIALOG" or "HIGH")
+    f:SetToplevel(true)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
+    local function Save(self)
         local p, _, rp, x, y = self:GetPoint(1)
-        ns.db.pos[key] = { p, rp, x, y }
+        if p then ns.db.pos[key] = { p, rp, x, y } end
+    end
+    f:SetScript("OnDragStart", function(self)
+        if ns.db.lockWindows then return end
+        self.moving = true
+        self:StartMoving()
     end)
-    local pos = ns.db.pos[key]
-    if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER", dx, dy) end
+    f:SetScript("OnDragStop", function(self)
+        if not self.moving then return end
+        self.moving = nil
+        self:StopMovingOrSizing()
+        Save(self)
+    end)
+    local function Place(self)
+        local pos = ns.db.pos[key]
+        self:ClearAllPoints()
+        if pos then self:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else self:SetPoint("CENTER", dx, dy) end
+    end
+    Place(f)
+    -- Back where you left it every time it opens.
+    f:SetScript("OnShow", function(self) Place(self); if self.Raise then self:Raise() end end)
+    f:SetScript("OnHide", function(self)
+        if self.moving then self.moving = nil; self:StopMovingOrSizing(); Save(self) end
+    end)
     S.Flat(f)
     S.Fill(f, S.BG)
     S.Shadow(f)
@@ -148,6 +169,7 @@ local function RefreshRoll()
     end
     local shown = math.min(#list, MAX_ROLL_ROWS)
     roll.empty:SetShown(#list == 0)
+    roll.empty:SetText(s.open and "Waiting for rolls..." or "Time is up. Nobody rolled.")
     roll:SetHeight(116 + math.max(1, shown) * (ROW_H + 2))
 
     local sel = Selected()
@@ -167,13 +189,36 @@ local function RefreshRoll()
     local passed = {}
     for _, name in pairs(s.passed) do passed[#passed + 1] = name:match("^(%S+)") or name end
     table.sort(passed)
-    if #passed > 0 then notes[#notes + 1] = "Passed: " .. table.concat(passed, ", ") end
+    local function short(names)
+        if #names > 8 then
+            local n = #names - 8
+            names = { unpack(names, 1, 8) }
+            names[#names + 1] = "+" .. n
+        end
+        return table.concat(names, ", ")
+    end
+    if #passed > 0 then notes[#notes + 1] = "Passed: " .. short(passed) end
+    -- Who gave no answer: still waited for while the roll is open, timed out once it
+    -- closed (counted as a pass, and kept in History as "No answer").
+    if not s.only then
+        local _, silent = ns.PassInfo(s)
+        local quiet = {}
+        for _, name in ipairs(silent) do quiet[#quiet + 1] = name:match("^(%S+)") or name end
+        if #quiet > 0 then
+            notes[#notes + 1] = (s.open and "Waiting for: " or "|cffff9060Timed out (counts as pass): ") .. short(quiet) .. (s.open and "" or "|r")
+        end
+    end
     if s.only then
         local m = ns.FindMember(s.only)
         notes[#notes + 1] = "Waiting for " .. (m and m.name or s.only) .. " to roll again"
     end
     if s.ignored > 0 then notes[#notes + 1] = ("%d roll(s) with another range ignored"):format(s.ignored) end
     roll.note:SetText(table.concat(notes, ". "))
+    -- A long note wraps: the window grows so it never covers the rows.
+    local nh = roll.note.GetStringHeight and roll.note:GetStringHeight()
+    if type(nh) == "number" and nh > 12 then
+        roll:SetHeight(116 + math.max(1, shown) * (ROW_H + 2) + math.ceil(nh - 12))
+    end
 end
 
 local function UpdateTimer()
@@ -304,7 +349,7 @@ local function BuildRoll()
         acc = 0
         UpdateTimer()
     end)
-    roll:SetScript("OnHide", function()
+    roll:HookScript("OnHide", function()
         if ns.session then ns.CancelRoll() end   -- closing the window cancels the roll
     end)
 end
@@ -361,6 +406,7 @@ local function RefreshPlus()
             h:Hide()
         end
     end
+    pp.table:SetText("Table: " .. ns.TableName())
     local list = PlusRows()
     pp.offset = math.max(0, math.min(pp.offset or 0, #list - VISIBLE))
     for i = 1, VISIBLE do
@@ -451,6 +497,7 @@ local function RefreshOptions()
     if not op.secs:HasFocus() then op.secs:SetText(ns.db.rollSeconds) end
     if not op.de:HasFocus() then op.de:SetText(ns.db.disenchanter or "") end
     op.minimap:SetChecked(ns.db.minimap)
+    op.lock:SetChecked(ns.db.lockWindows)
     if not op.rank:HasFocus() then op.rank:SetText(ns.db.officerRank or 0) end
     local names = {}
     for i = 0, ns.db.officerRank or 0 do names[#names + 1] = ns.RankName(i) end
@@ -471,6 +518,7 @@ end
 local function RefreshRaider()
     local rp = main.raiderPane
     rp.minimap:SetChecked(ns.db.minimap)
+    rp.lock:SetChecked(ns.db.lockWindows)
     local officer = ns.AmOfficer()
     rp.ml:SetShown(officer)
     if officer then
@@ -551,10 +599,19 @@ local function TextDialog(title, text, onAccept)
     d:Show()
 end
 
-StaticPopupDialogs.OKSLOOT_RESET = {
-    text = "Reset every OKS Loot +1 to 0?",
+StaticPopupDialogs.OKSLOOT_DELTABLE = {
+    text = "Remove the +1 table %s? Its +1s move to History.",
     button1 = YES or "Yes", button2 = NO or "No",
-    OnAccept = function() if ns.ResetPlus() then ns.Print("All +1s reset.") end end,
+    OnAccept = function(self, id)
+        local ok, err = ns.RemoveTable(id)
+        if not ok then ns.Print(err) end
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
+StaticPopupDialogs.OKSLOOT_RESET = {
+    text = "Reset the +1 table %s to 0?\nIts +1s move to History, where you can read them and put them back.",
+    button1 = YES or "Yes", button2 = NO or "No",
+    OnAccept = function() if ns.ResetPlus() then ns.Print("Table reset. Its +1s are in History.") end end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 StaticPopupDialogs.OKSLOOT_REMOVE = {
@@ -677,9 +734,50 @@ local function BuildPlusPane(pp)
         end)
     end, "Replace all +1s with an export.")
     imp:SetPoint("LEFT", exp, "RIGHT", 6, 0)
-    local reset = S.Button(pp, "Reset +1s", 70, 20, function() StaticPopup_Show("OKSLOOT_RESET") end,
-        "Set every +1 back to 0, for example at the start of a new tier.")
+    local reset = S.Button(pp, "Reset table", 76, 20, function() StaticPopup_Show("OKSLOOT_RESET", ns.TableName()) end,
+        "Start of the raid week: set this table back to 0. Its +1s move to History, where a right click puts them back.")
     reset:SetPoint("BOTTOMRIGHT", -10, 10)
+    -- Which +1 table: one per raid group (Raid 1, Raid 2, 20 man...). Everyone can
+    -- look at any table; the master looter's pick is the one the raid uses.
+    pp.table = S.Button(pp, "Table: Main", 170, 20, function(self)
+        local function ask(title, text, fn)
+            TextDialog(title, text, function(t)
+                local ok, err = fn((t or ""):gsub("\n", " "))
+                if not ok then ns.Print(err) end
+            end)
+        end
+        if MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(self, function(_, root)
+                root:CreateTitle("+1 tables")
+                for _, t in ipairs(ns.db.tables) do
+                    root:CreateButton((t.id == ns.db.activeTable and "|cff40ff40" or "") .. t.name, function() ns.SetActiveTable(t.id) end)
+                end
+                if ns.CanOptions() then
+                    root:CreateDivider()
+                    root:CreateButton("New table...", function()
+                        ask("Name of the new table, then OK", "", function(name)
+                            local id, err = ns.AddTable(name)
+                            if id then ns.SetActiveTable(id) end
+                            return id, err
+                        end)
+                    end)
+                    root:CreateButton("Rename this table...", function()
+                        ask("New name, then OK", ns.TableName(), function(name) return ns.RenameTable(ns.db.activeTable, name) end)
+                    end)
+                    if ns.db.activeTable ~= "main" then
+                        root:CreateButton("Remove this table", function()
+                            StaticPopup_Show("OKSLOOT_DELTABLE", ns.TableName(), nil, ns.db.activeTable)
+                        end)
+                    end
+                end
+            end)
+        else
+            -- No menu API: each click steps to the next table. /okl table does the rest.
+            local _, i = ns.TableById(ns.db.activeTable)
+            ns.SetActiveTable(ns.db.tables[(i or 0) % #ns.db.tables + 1].id)
+        end
+    end, "Each raid group has its own +1 table. Click to look at another one. The master looter's pick is the table the raid uses, and everyone's window follows it. Officers add, rename and remove tables here.")
+    pp.table:SetPoint("RIGHT", reset, "LEFT", -8, 0)
     pp.editButtons = { post, exp, imp, reset }
     pp.readOnly = S.Text(pp, "GameFontDisableSmall")
     pp.readOnly:SetPoint("BOTTOMLEFT", 12, 14)
@@ -709,7 +807,7 @@ local function BuildHistoryPane(hp)
         row.roll = S.Text(row, nil, "RIGHT"); row.roll:SetPoint("RIGHT", -6, 0); row.roll:SetWidth(30)
         row:SetScript("OnClick", function(self)
             if self.e and ns.CanEdit() and self.e.id == "log" and self.e.had then
-                StaticPopup_Show("OKSLOOT_RESTORE", self.e.name or "?", nil, self.e)
+                StaticPopup_Show("OKSLOOT_RESTORE", (self.e.name or "") ~= "" and self.e.name or "everyone on that list", nil, self.e)
             elseif self.e and ns.CanEdit() and self.e.id ~= "log" and self.e.id ~= "undo" then
                 StaticPopup_Show("OKSLOOT_UNDO", ("%s to %s"):format(self.e.link or "?", self.e.name or "?"), nil, self.e)
             end
@@ -733,6 +831,27 @@ local function BuildHistoryPane(hp)
             if q then GameTooltip:AddLine("No answer: " .. q, 1, 0.6, 0.4, true) end
             if not p and not q and self.e.passed == nil then
                 GameTooltip:AddLine("No pass info (older entry).", 0.5, 0.5, 0.5, true)
+            end
+            if self.e.tb and #ns.db.tables > 1 and ns.TableById(self.e.tb) then
+                GameTooltip:AddLine("Table: " .. ns.TableName(self.e.tb), 0.6, 0.8, 1)
+            end
+            if self.e.id == "log" and self.e.had and self.e.had:find("=", 1, true) then
+                -- a table that was reset: what everyone had
+                local snap, n = ns.DecodePlus(self.e.had) or {}, 0
+                local names = {}
+                for name in pairs(snap) do names[#names + 1] = name end
+                table.sort(names)
+                for _, name in ipairs(names) do
+                    n = n + 1
+                    if n <= 30 then
+                        local parts = {}
+                        for _, o in ipairs(ns.db.options) do
+                            if snap[name][o.id] then parts[#parts + 1] = o.label .. " " .. snap[name][o.id] end
+                        end
+                        GameTooltip:AddDoubleLine(name, table.concat(parts, ", "), 1, 1, 1, 0.8, 0.8, 0.8)
+                    end
+                end
+                if n > 30 then GameTooltip:AddLine(("...and %d more"):format(n - 30), 0.6, 0.6, 0.6) end
             end
             if self.e.id == "log" and self.e.had and ns.CanEdit() then
                 GameTooltip:AddLine("Right click to give these +1s back.", 0.4, 0.9, 0.4, true)
@@ -827,6 +946,7 @@ local function BuildOptionsPane(op)
     op.popup = Toggle(op, "Show the roll popup when someone rolls out", 14, y - 60, function(_, on) ns.db.popup = on end)
     op.plusDefault = Toggle(op, "+1 switched on when awarding", 14, y - 80, function(_, on) ns.db.addPlusOne = on end)
     op.minimap = Toggle(op, "Minimap button", 14, y - 100, function(_, on) ns.SetMinimap(on) end)
+    op.lock = Toggle(op, "Lock the windows in place", 280, y - 100, function(_, on) ns.db.lockWindows = on end)
     local secsLabel = S.Text(op, "GameFontHighlightSmall")
     secsLabel:SetPoint("TOPLEFT", 280, y - 20)
     secsLabel:SetText("Roll time (sec)")
@@ -947,6 +1067,7 @@ local function BuildMain()
     main.raiderPane = rp
     local h = S.Text(rp, "GameFontNormal"); h:SetPoint("TOPLEFT", 10, 0); h:SetText("Settings")
     -- No switch for the roll popup here: raiders always get it.
+    rp.lock = Toggle(rp, "Lock the windows in place", 180, -20, function(_, on) ns.db.lockWindows = on end)
     rp.minimap = Toggle(rp, "Minimap button", 14, -20, function(_, on) ns.SetMinimap(on) end)
     local test = S.Button(rp, "Test popup", 80, 20, function() ns.TestPopup() end, "Show the roll popup.")
     test:SetPoint("TOPLEFT", 14, -46)
@@ -984,7 +1105,7 @@ local function BuildMain()
     rp.sync = S.Text(rp, "GameFontDisableSmall"); rp.sync:SetPoint("LEFT", ask, "RIGHT", 8, 0)
     rp:Hide()
 
-    main:SetScript("OnShow", RefreshMain)
+    main:HookScript("OnShow", RefreshMain)
     main:RegisterEvent("GROUP_ROSTER_UPDATE")
     main:SetScript("OnEvent", RefreshMain)
 end

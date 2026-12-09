@@ -7,16 +7,23 @@ local pop
 local function Build()
     pop = CreateFrame("Frame", "OKSLootPopupFrame", UIParent, S.TEMPLATE)
     pop:SetSize(300, 96)
-    pop:SetFrameStrata("DIALOG")
+    pop:SetFrameStrata("FULLSCREEN_DIALOG")     -- above our other windows
+    pop:SetToplevel(true)
     pop:SetClampedToScreen(true)
     pop:EnableMouse(true)
     pop:SetMovable(true)
     pop:RegisterForDrag("LeftButton")
-    pop:SetScript("OnDragStart", pop.StartMoving)
+    pop:SetScript("OnDragStart", function(self)
+        if ns.db.lockWindows then return end
+        self.moving = true
+        self:StartMoving()
+    end)
     pop:SetScript("OnDragStop", function(self)
+        if not self.moving then return end
+        self.moving = nil
         self:StopMovingOrSizing()
         local p, _, rp, x, y = self:GetPoint(1)
-        ns.db.pos.popup = { p, rp, x, y }
+        if p then ns.db.pos.popup = { p, rp, x, y } end
     end)
     local pos = ns.db.pos.popup
     if pos then pop:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else pop:SetPoint("TOP", 0, -160) end
@@ -37,7 +44,10 @@ local function Build()
     pop.item:SetWidth(240)
     itemBtn:SetScript("OnEnter", function(self)
         if pop.link then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            -- beside the popup, so it never covers the buttons
+            GameTooltip:SetOwner(pop, "ANCHOR_NONE")
+            GameTooltip:ClearAllPoints()
+            GameTooltip:SetPoint("TOPLEFT", pop, "TOPRIGHT", 6, 0)
             GameTooltip:SetHyperlink(pop.link)
             GameTooltip:Show()
         end
@@ -103,21 +113,38 @@ function ns.ShowPopup(from, link, secs, options)
     if not pop then Build() end
     pop.link, pop.ends, pop.total = link, GetTime() + (secs or 30), secs or 30
     ns.popupFrom = from
-    pop.item:SetText(link)
     local itemID = tonumber(link:match("|Hitem:(%d+)") or "")
-    local icon = itemID and (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
-        or GetItemIcon and GetItemIcon(itemID))
-    pop.icon:SetTexture(icon or 134400)
-    -- Window edge, icon border and timer bar follow the item's quality color.
-    local r, g, b = S.QualityColor(link, itemID)
-    if r then
-        S.Edge(pop, { r, g, b, 1 })
-        pop.iconBorder:SetColor(r, g, b)
-        pop.bar:SetStatusBarColor(r, g, b, 1)
-    else
-        S.Edge(pop, S.EDGE)
-        pop.iconBorder:SetColor(S.EDGE[1], S.EDGE[2], S.EDGE[3])
-        pop.bar:SetStatusBarColor(S.ACCENT[1], S.ACCENT[2], S.ACCENT[3], 1)
+    pop.itemID = itemID
+    local function ShowItem(l)
+        pop.link = l
+        pop.item:SetText(l)
+        local icon = itemID and (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
+            or GetItemIcon and GetItemIcon(itemID))
+        pop.icon:SetTexture(icon or 134400)
+        -- Window edge, icon border and timer bar follow the item's quality color.
+        local r, g, b = S.QualityColor(l, itemID)
+        if r then
+            S.Edge(pop, { r, g, b, 1 })
+            pop.iconBorder:SetColor(r, g, b)
+            pop.bar:SetStatusBarColor(r, g, b, 1)
+        else
+            S.Edge(pop, S.EDGE)
+            pop.iconBorder:SetColor(S.EDGE[1], S.EDGE[2], S.EDGE[3])
+            pop.bar:SetStatusBarColor(S.ACCENT[1], S.ACCENT[2], S.ACCENT[3], 1)
+        end
+    end
+    ShowItem(link)
+    -- An item this client has not seen yet arrives as "[Item 12345]": load it, then
+    -- show its real name and quality color.
+    if itemID and link:find("[Item " .. itemID .. "]", 1, true) and Item and Item.CreateFromItemID then
+        local ok, obj = pcall(Item.CreateFromItemID, Item, itemID)
+        if ok and obj and obj.ContinueOnItemLoad then
+            pcall(obj.ContinueOnItemLoad, obj, function()
+                local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+                local _, real = getInfo and getInfo(itemID)
+                if real and pop:IsShown() and pop.itemID == itemID then ShowItem(real) end
+            end)
+        end
     end
     pop.from:SetText("Rolled out by " .. (ns.Clean(from):match("^(%S+)") or from))
 
