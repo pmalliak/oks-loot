@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+- Two raids at the same time: +1s now merge per player and loot option.
+  Every counter remembers when it last changed and the later change wins, so
+  one raid's +1s no longer replace the other's. A copy that holds changes
+  the sender lacks sends them back by itself.
+- Both sides need 0.9.0 for the merge. Data from an older version still
+  replaces the whole +1 table, as before.
+
 ## 0.8.4
 
 - Edit rights: the Guild Master and the loot officers can always change +1s,

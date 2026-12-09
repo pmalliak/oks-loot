@@ -550,3 +550,54 @@ do
   LOOTMETHOD = { "group" }; FireEvent("PARTY_LOOT_METHOD_CHANGED"); RAID = raid0
 end
 print("ALL OK (master sync)")
+
+-- two raids at once: +1s merge per player and option
+do
+  local db0 = ns.db
+  local function fresh() return { plusOnes = {}, history = {}, options = db0.options, updated = 0, optUpdated = db0.optUpdated } end
+  local A, B = fresh(), fresh()
+  local T = 1790001000
+  local function edit(db, name, id, delta, t)
+    ns.db = db
+    local e = ns.Entry(name, true); local n = (e[id] or 0) + delta; e[id] = n > 0 and n or nil
+    db.updated = t; ns.StampPlus(t)
+  end
+  local function payload(db)
+    ns.db = db
+    return table.concat({ "U" .. db.updated, ns.EncodePlus(), "O0:0:x~X~100~1", "T" .. ns.EncodePlusStamps() }, "^")
+  end
+  local function send(from, to) local p = payload(from); ns.db = to; return ns.ApplyPayload(p, "Panos Malliak") end
+  edit(A, "Kostas Dawn", "msneed", 1, T + 10)      -- raid 1
+  edit(B, "Nikos Vale", "msneed", 1, T + 20)       -- raid 2, later
+  edit(B, "Kostas Dawn", "osneed", 2, T + 30)
+  check(send(B, A), "A takes B's counters")
+  check(ns.GetPlus("Kostas Dawn", "msneed") == 1 and ns.GetPlus("Nikos Vale", "msneed") == 1
+    and ns.GetPlus("Kostas Dawn", "osneed") == 2, "both raids survive on A")
+  check(A.updated == T + 30, "A takes the newer stamp")
+  send(A, B)
+  check(ns.GetPlus("Kostas Dawn", "msneed") == 1 and ns.GetPlus("Nikos Vale", "msneed") == 1, "both raids survive on B")
+  check(not send(A, B), "same data again changes nothing")
+  -- same counter on both: the later change wins
+  edit(A, "Kostas Dawn", "msneed", 1, T + 40)      -- 2
+  edit(B, "Kostas Dawn", "msneed", 4, T + 50)      -- 5, later
+  send(A, B); check(ns.GetPlus("Kostas Dawn", "msneed") == 5, "older change does not win")
+  send(B, A); check(ns.GetPlus("Kostas Dawn", "msneed") == 5, "later change wins")
+  -- a counter set back to 0 travels too
+  edit(A, "Nikos Vale", "msneed", -1, T + 60)
+  check(payload(A):find("Nikos Vale=msneed:%d+:0"), "zero is sent")
+  send(A, B); check(ns.GetPlus("Nikos Vale", "msneed") == 0, "zero arrives")
+  -- the copy that is ahead sends its data back
+  edit(B, "Maria Stone", "msgreed", 1, T + 70)
+  local _, ahead
+  local pa = payload(A):match("%^T(.*)$"); ns.db = B; _, ahead = ns.MergePlusStamps(pa)
+  check(ahead, "B knows it holds more than A")
+  local pb = payload(B):match("%^T(.*)$"); ns.db = A; _, ahead = ns.MergePlusStamps(pb)
+  check(not ahead and ns.GetPlus("Maria Stone", "msgreed") == 1, "A is not ahead after taking it")
+  -- an older version (no T line) still replaces the whole table when newer
+  ns.db = A
+  ns.ApplyPayload("U" .. (T + 500) .. "^" .. "Old Guy=msneed:3" .. "^O0:0:x~X~100~1", "Panos Malliak")
+  check(ns.GetPlus("Old Guy", "msneed") == 3 and ns.GetPlus("Kostas Dawn", "msneed") == 0, "old version replaces the table")
+  check(payload(A):lower():find("kostas dawn=msneed:%d+:0"), "replaced counters are stamped as zero")
+  ns.db = db0
+end
+print("ALL OK (+1 merge)")
