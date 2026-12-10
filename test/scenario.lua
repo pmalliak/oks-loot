@@ -914,3 +914,28 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (all answered)")
+
+-- a free roll-out key
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  ns.session = nil
+  local bound
+  SetOverrideBindingClick = function(owner, pri, key, btn) bound = key .. ">" .. btn end
+  ClearOverrideBindings = function() bound = nil end
+  IsInGroup = function() return true end
+  ns.SetRollBind("F6")
+  check(bound == "F6>OKSLootRollKeyButton" and ns.RollKeyLabel():find("F6", 1, true), "key bound while I run the loot: " .. tostring(bound))
+  local shown = GameTooltip.IsShown
+  GameTooltip.IsShown = function() return true end
+  GameTooltip.GetItem = function() return "Thunderfury", "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r" end
+  TooltipUtil = nil
+  OKSLootRollKeyButton:GetScript("OnClick")()
+  check(ns.session and ns.session.itemID == 19019, "the hovered item is rolled out")
+  ns.session = nil
+  ns.SetRollBind(nil)
+  check(bound == nil, "key removed")
+  GameTooltip.IsShown = shown
+  RunTimers(); if ns.HidePopup then ns.HidePopup() end
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (free roll key)")

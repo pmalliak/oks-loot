@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.5
+
+- Roll-out with any key of your own: right click the key button in Options (or Settings), press the key you want, then put the mouse on an item and press it. Escape while picking removes the key. Holding Alt (or your modifier) and clicking still works.
+- Your own key is only active while you are in a group and you are the one who rolls items out, so it does not take the key from its usual action the rest of the time.
+
 ## 0.12.4
 
 - Minimap button: the ring, background and icon stay centred and in proportion when a minimap button bar resizes the button.
