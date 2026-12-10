@@ -1318,6 +1318,7 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("GUILD_ROSTER_UPDATE")
 f:RegisterEvent("PLAYER_GUILD_UPDATE")
 f:RegisterEvent("PARTY_LOOT_METHOD_CHANGED")
+for _, ev in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }) do pcall(f.RegisterEvent, f, ev) end
 for _, ev in ipairs({ "LOOT_OPENED", "LOOT_CLOSED", "LOOT_SLOT_CLEARED" }) do pcall(f.RegisterEvent, f, ev) end
 f:SetScript("OnEvent", function(_, event, a1, ...)
     if event == "ADDON_LOADED" and a1 == ADDON then
@@ -1333,7 +1334,10 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
         end)
     elseif (event == "LOOT_OPENED" or event == "LOOT_CLOSED" or event == "LOOT_SLOT_CLEARED") and ns.db then
         if ns.session then Changed() end      -- the Award button shows whether it can hand the item over
+    elseif (event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD") and ns.db then
+        if event ~= "PLAYER_REGEN_ENABLED" or ns.bindDirty then ns.ApplyRollBind() end
     elseif event == "PARTY_LOOT_METHOD_CHANGED" and ns.db then
+        ns.ApplyRollBind()
         -- Just became the master looter: fetch the newest +1s and history first,
         -- so a fresh copy does not start from zero.
         local ml = ns.IsMasterLooter() and true or false
@@ -1384,6 +1388,55 @@ ns.RollKeyDown = RollKeyDown
 function ns.MayUseRollKey()
     if ns.MasterLooterUnit() then return ns.IsMasterLooter() end
     return ns.CanEdit()
+end
+
+-- A free key (db.rollBind, like "F6" or "SHIFT-G"): hover an item and press it.
+-- It is a real key binding, so it is only taken while you are the one who rolls
+-- items out in a group, and it cannot be changed in combat.
+function ns.RollHovered()
+    local link
+    if GameTooltip and GameTooltip:IsShown() then
+        if TooltipUtil and TooltipUtil.GetDisplayedItem then
+            local ok, _, l = pcall(TooltipUtil.GetDisplayedItem, GameTooltip)
+            if ok then link = l end
+        elseif GameTooltip.GetItem then
+            local _, l = GameTooltip:GetItem()
+            link = l
+        end
+    end
+    if type(link) == "string" and not IsSecret(link) and link:find("|Hitem:", 1, true) then
+        ns.StartRoll(link)
+    else
+        Print("Put the mouse on an item first, then press the roll-out key.")
+    end
+end
+
+local bindButton
+function ns.ApplyRollBind()
+    if not ns.db or not SetOverrideBindingClick or not ClearOverrideBindings then return end
+    if InCombatLockdown and InCombatLockdown() then ns.bindDirty = true; return end
+    ns.bindDirty = nil
+    if not bindButton then
+        bindButton = CreateFrame("Button", "OKSLootRollKeyButton", UIParent)
+        bindButton:SetScript("OnClick", function() ns.RollHovered() end)
+    end
+    ClearOverrideBindings(bindButton)
+    local key = ns.db.rollBind
+    ns.bindActive = (key and key ~= "" and ns.db.altClick and IsInGroup() and ns.MayUseRollKey()) and true or false
+    if ns.bindActive then SetOverrideBindingClick(bindButton, true, key, "OKSLootRollKeyButton") end
+end
+
+function ns.SetRollBind(key)
+    ns.db.rollBind = (key and key ~= "") and key or nil
+    ns.ApplyRollBind()
+    Changed()
+end
+
+-- What the key button shows: "Alt+click" or "Alt+click / F6".
+function ns.RollKeyLabel()
+    local t = ns.RollKeyText() .. "+click"
+    if ns.db.rollBind then t = t .. " / " .. ns.db.rollBind end
+    return t
 end
 
 if HandleModifiedItemClick then

@@ -512,7 +512,7 @@ local function RefreshOptions()
     op.add:SetEnabled(#opts < ns.MAX_OPTIONS)
     op.warn:SetChecked(ns.db.raidWarning)
     op.alt:SetChecked(ns.db.altClick)
-    op.key:SetText(ns.RollKeyText())
+    op.key:SetText(ns.RollKeyLabel())
     op.popup:SetChecked(ns.db.popup)
     op.board:SetChecked(ns.db.board)
     op.plusDefault:SetChecked(ns.db.addPlusOne)
@@ -549,7 +549,7 @@ local function RefreshRaider()
     if officer then
         rp.warn:SetChecked(ns.db.raidWarning)
         rp.alt:SetChecked(ns.db.altClick)
-        rp.key:SetText(ns.RollKeyText())
+        rp.key:SetText(ns.RollKeyLabel())
         rp.plusDefault:SetChecked(ns.db.addPlusOne)
         if not rp.secs:HasFocus() then rp.secs:SetText(ns.db.rollSeconds) end
         if not rp.de:HasFocus() then rp.de:SetText(ns.db.disenchanter or "") end
@@ -938,6 +938,42 @@ local function Toggle(parent, label, x, y, onClick)
     return t
 end
 
+-- Pick any key for the roll-out: the next key press is saved (Escape removes it).
+local capture
+local MODS = { LSHIFT = 1, RSHIFT = 1, LCTRL = 1, RCTRL = 1, LALT = 1, RALT = 1, LMETA = 1, RMETA = 1, UNKNOWN = 1 }
+local function CaptureRollBind()
+    if InCombatLockdown and InCombatLockdown() then ns.Print("Not in combat.") return end
+    if not capture then
+        capture = CreateFrame("Frame", nil, UIParent, S.TEMPLATE)
+        capture:SetSize(260, 44)
+        capture:SetPoint("CENTER", 0, 120)
+        capture:SetFrameStrata("FULLSCREEN_DIALOG")
+        S.Flat(capture); S.Fill(capture, S.BG); S.Edge(capture, S.GOLD)
+        local t = S.Text(capture, "GameFontHighlight", "CENTER")
+        t:SetPoint("CENTER")
+        t:SetText("Press the key for rolling out items.\nEscape: no key.")
+        capture:EnableKeyboard(true)
+        capture:SetScript("OnKeyDown", function(self, key)
+            if MODS[key] then return end
+            self:Hide()
+            if key == "ESCAPE" then
+                ns.SetRollBind(nil)
+                ns.Print("Roll-out key removed.")
+                return
+            end
+            local full = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
+            ns.SetRollBind(full)
+            ns.Print(("Roll-out key: %s. Put the mouse on an item and press it (in a group, when you run the loot)."):format(full))
+        end)
+    end
+    capture:Show()
+end
+
+local function KeyClick(_, mouse)
+    if mouse == "RightButton" then CaptureRollBind() else ns.NextRollKey() end
+    RefreshMain()
+end
+
 local function BuildOptionsPane(op)
     local h1 = S.Text(op, "GameFontNormal")
     h1:SetPoint("TOPLEFT", 10, 0)
@@ -988,8 +1024,9 @@ local function BuildOptionsPane(op)
     h2:SetText("Settings")
     op.warn = Toggle(op, "Announce roll-outs as raid warnings", 14, y - 20, function(_, on) ns.db.raidWarning = on end)
     op.alt = Toggle(op, "Key+click an item to roll it out", 14, y - 40, function(_, on) ns.db.altClick = on end)
-    op.key = S.Button(op, "Alt", 70, 18, function() ns.NextRollKey(); RefreshMain() end,
-        "The roll-out key, for the master looter only. Click to change it: Alt, Ctrl, Shift or two of them. Ctrl+click also opens the dressing room and Shift+click links the item, so Alt is the safest.")
+    op.key = S.Button(op, "Alt", 118, 18, KeyClick,
+        "Left click: change the key you hold while clicking an item (Alt, Ctrl, Shift or two of them). Right click: pick any key of your own; then put the mouse on an item and press it. Escape while picking removes that key. Your own key only works while you are in a group and you are the one who rolls items out, and it takes that key from its usual action during that time.")
+    op.key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     op.key:SetPoint("TOPLEFT", 196, y - 40)
     op.popup = Toggle(op, "Show the roll popup when someone rolls out", 14, y - 60, function(_, on) ns.db.popup = on end)
     op.board = Toggle(op, "Show everyone's rolls in the popup", 14, y - 80, function(_, on) ns.db.board = on end)
@@ -1140,13 +1177,14 @@ local function BuildMain()
     local h3 = S.Text(ml, "GameFontNormal"); h3:SetPoint("TOPLEFT", 10, 0); h3:SetText("When you run the loot")
     rp.warn = Toggle(ml, "Announce roll-outs as raid warnings", 14, -20, function(_, on) ns.db.raidWarning = on end)
     rp.alt = Toggle(ml, "Key+click an item to roll it out", 14, -40, function(_, on) ns.db.altClick = on end)
-    rp.key = S.Button(ml, "Alt", 70, 18, function() ns.NextRollKey(); RefreshMain() end,
-        "The roll-out key, for the master looter only. Click to change it: Alt, Ctrl, Shift or two of them. Ctrl+click also opens the dressing room and Shift+click links the item, so Alt is the safest.")
+    rp.key = S.Button(ml, "Alt", 118, 18, KeyClick,
+        "Left click: change the key you hold while clicking an item (Alt, Ctrl, Shift or two of them). Right click: pick any key of your own; then put the mouse on an item and press it. Escape while picking removes that key. Your own key only works while you are in a group and you are the one who rolls items out, and it takes that key from its usual action during that time.")
+    rp.key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     rp.key:SetPoint("TOPLEFT", 196, -40)
     rp.plusDefault = Toggle(ml, "+1 switched on when awarding", 14, -60, function(_, on) ns.db.addPlusOne = on end)
     local mlExp = ExportImport(ml)
     mlExp:SetPoint("TOPLEFT", 14, -86)
-    local sl = S.Text(ml, "GameFontHighlightSmall"); sl:SetPoint("TOPLEFT", 280, -20); sl:SetText("Roll time (sec)")
+    local sl = S.Text(ml, "GameFontHighlightSmall"); sl:SetPoint("TOPLEFT", 330, -23); sl:SetText("Roll time (sec)")
     rp.secs = Edit(ml, 40, function(text)
         local n = tonumber(text)
         if not n or n < 5 or n > 300 then return false, "Roll time: 5 to 300 seconds." end
@@ -1155,7 +1193,7 @@ local function BuildMain()
     end, true)
     rp.secs:SetPoint("LEFT", sl, "RIGHT", 8, 0)
     rp.secs.restore = function() return ns.db.rollSeconds end
-    local dl = S.Text(ml, "GameFontHighlightSmall"); dl:SetPoint("TOPLEFT", 280, -44); dl:SetText("Disenchanter")
+    local dl = S.Text(ml, "GameFontHighlightSmall"); dl:SetPoint("TOPLEFT", 330, -47); dl:SetText("Disenchanter")
     rp.de = Edit(ml, 130, function(text) ns.db.disenchanter = ns.Clean(text or ""); return true end)
     rp.de:SetPoint("LEFT", dl, "RIGHT", 8, 0)
     rp.de.restore = function() return ns.db.disenchanter or "" end
