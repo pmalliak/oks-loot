@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.4
+
+- Minimap button: the ring, background and icon stay centred and in proportion when a minimap button bar resizes the button.
+
 ## 0.12.3
 
 - Options tab tidied: the settings sit in two clean columns with nothing overlapping (Disenchanter no longer sits on top of a switch), the loot officers note shows in full on two lines, and the window is a little taller to fit.
