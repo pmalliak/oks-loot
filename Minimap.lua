@@ -63,9 +63,20 @@ function ns.BuildMinimap()
         end
     end
     local ring = button:CreateTexture(nil, "OVERLAY")
-    ring:SetSize(50, 50)
-    ring:SetPoint("TOPLEFT")
     ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    -- A minimap button bar may resize the button: keep ring, background and icon in
+    -- proportion and centred (the ring art is drawn off-centre, hence the offset).
+    local function FitRound(self)
+        local k = (self:GetWidth() or 31) / 31
+        if k <= 0 then k = 1 end
+        ring:SetSize(50 * k, 50 * k)
+        ring:ClearAllPoints()
+        ring:SetPoint("TOPLEFT", self, "CENTER", -15.5 * k, 15.5 * k)
+        bg:SetSize(24 * k, 24 * k)
+        icon:SetSize(18 * k, 18 * k)
+    end
+    FitRound(button)
+    button:SetScript("OnSizeChanged", FitRound)
     button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
     Place()
 
