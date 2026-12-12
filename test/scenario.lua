@@ -939,3 +939,34 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (free roll key)")
+
+-- auto loot: greens and blues go to one player, epics stay
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  ns.session = nil
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" } }; LOOTMETHOD = { "master", 0 }
+  local isML = ns.IsMasterLooter
+  ns.IsMasterLooter = function(n) if n then return isML(n) end return true end
+  local loot0, cands0 = LOOT, CANDS
+  LOOT = { "|cff1eff00|Hitem:1::::|h[Green]|h|r", "|cffa335ee|Hitem:2::::|h[Epic]|h|r", "|cff0070dd|Hitem:3::::|h[Blue]|h|r" }
+  local Q = { 2, 4, 3 }
+  GetLootSlotInfo = function(s) return 1, "x", 1, nil, Q[s], false, false end
+  CANDS = { ns.MyName(), "Maria Stone" }
+  GIVEN = {}
+  FireEvent("LOOT_OPENED")
+  check(#GIVEN == 0, "off by default")
+  ns.db.autoLoot, ns.db.autoLootTo, ns.db.autoLootMax = true, "Maria Stone", 3
+  local n = #ns.db.history
+  FireEvent("LOOT_OPENED")
+  check(#GIVEN == 2 and GIVEN[1][1] == 1 and GIVEN[2][1] == 3 and GIVEN[1][2] == "Maria Stone", "green and blue given, epic kept")
+  check(#ns.db.history == n + 1 and ns.db.history[#ns.db.history].link:find("Auto loot", 1, true), "noted in History")
+  GIVEN = {}; ns.db.autoLootTo = "Nobody Here"
+  FireEvent("LOOT_OPENED")
+  check(#GIVEN == 0, "unknown player gets nothing")
+  ns.db.autoLoot, ns.db.autoLootTo = false, ""
+  ns.IsMasterLooter = isML
+  LOOT, CANDS, GIVEN = loot0, cands0, {}
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (auto loot)")

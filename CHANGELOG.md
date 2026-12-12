@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0
+
+- Auto loot for the master looter (Options, "Auto give loot up to"): when you open the boss loot, every item from green up to the quality you pick (Green, Blue or Epic) goes straight to one player you name, or to you when the name is empty. Better items stay for the roll. Each time it is noted in History.
+- Off by default. Quest items and the item being rolled are never touched. The game's loot threshold decides which items a master looter can hand out at all.
+
 ## 0.12.5
 
 - Roll-out with any key of your own: right click the key button in Options (or Settings), press the key you want, then put the mouse on an item and press it. Escape while picking removes the key. Holding Alt (or your modifier) and clicking still works.
