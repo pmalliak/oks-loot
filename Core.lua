@@ -1151,6 +1151,59 @@ function ns.GiveFromCorpse(link, name, check)
     return false
 end
 
+-- Auto loot: as master looter, items up to a chosen quality go straight to one
+-- player (db.autoLootTo, empty = me) when the boss loot opens. The rest is rolled.
+local QUALITY_TEXT = { [2] = "Green", [3] = "Blue", [4] = "Epic" }
+function ns.AutoLootQualityText() return QUALITY_TEXT[ns.db.autoLootMax or 3] or "Blue" end
+function ns.NextAutoLootQuality()
+    local q = (ns.db.autoLootMax or 3) + 1
+    if q > 4 then q = 2 end
+    ns.db.autoLootMax = q
+end
+
+function ns.AutoLoot()
+    if not ns.db.autoLoot or not GetNumLootItems or not GetLootSlotInfo or not GiveMasterLoot or not GetMasterLootCandidate then return end
+    if not ns.IsMasterLooter() then return end
+    local target = ns.Clean(ns.db.autoLootTo or "")
+    if target == "" then target = ns.MyName() end
+    local key = ns.Key(target)
+    if not key then return end
+    local first = key:match("^(%S+)")
+    local max = ns.db.autoLootMax or 3
+    local given, missed = {}, false
+    for slot = 1, GetNumLootItems() do
+        local link = GetLootSlotLink(slot)
+        local _, _, _, _, quality, _, isQuest = GetLootSlotInfo(slot)
+        local rolling = ns.session and link and ns.session.itemID == tonumber(link:match("|Hitem:(%d+)") or "")
+        if type(link) == "string" and not IsSecret(link) and link:find("|Hitem:", 1, true) and type(quality) == "number"
+            and quality >= 2 and quality <= max and not isQuest and not rolling then
+            local hit
+            for i = 1, 40 do
+                local cand = GetMasterLootCandidate(slot, i)
+                if cand and not IsSecret(cand) then
+                    local ck = ns.Key(cand)
+                    if ck == key or (ck and not ck:find(" ", 1, true) and ck == first) then hit = i; break end
+                end
+            end
+            if hit then
+                GiveMasterLoot(slot, hit)
+                given[#given + 1] = link
+            else
+                missed = true
+            end
+        end
+    end
+    if #given > 0 then
+        local shown = {}
+        for i = 1, math.min(#given, 4) do shown[i] = given[i] end
+        local text = "Auto loot: " .. table.concat(shown, " ") .. (#given > 4 and (" and %d more"):format(#given - 4) or "")
+        Print(("%s to %s"):format(text, target))
+        ns.Log(text, target)
+    elseif missed then
+        Print(("Auto loot: %s cannot receive these items (not in the raid, not in range, or not eligible)."):format(target))
+    end
+end
+
 -- Who passed and who said nothing, as sorted name lists (full names).
 function ns.PassInfo(s)
     s = s or ns.session
@@ -1333,6 +1386,7 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
             if ns.RequestSync and IsInGuild and IsInGuild() then ns.RequestSync(true) end
         end)
     elseif (event == "LOOT_OPENED" or event == "LOOT_CLOSED" or event == "LOOT_SLOT_CLEARED") and ns.db then
+        if event == "LOOT_OPENED" then ns.AutoLoot() end
         if ns.session then Changed() end      -- the Award button shows whether it can hand the item over
     elseif (event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD") and ns.db then
         if event ~= "PLAYER_REGEN_ENABLED" or ns.bindDirty then ns.ApplyRollBind() end

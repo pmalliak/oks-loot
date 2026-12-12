@@ -518,6 +518,7 @@ local function RefreshOptions()
     op.plusDefault:SetChecked(ns.db.addPlusOne)
     if not op.secs:HasFocus() then op.secs:SetText(ns.db.rollSeconds) end
     if not op.de:HasFocus() then op.de:SetText(ns.db.disenchanter or "") end
+    op.auto:Refresh()
     op.minimap:SetChecked(ns.db.minimap)
     op.lock:SetChecked(ns.db.lockWindows)
     op.look:SetText(ns.LookText())
@@ -553,6 +554,7 @@ local function RefreshRaider()
         rp.plusDefault:SetChecked(ns.db.addPlusOne)
         if not rp.secs:HasFocus() then rp.secs:SetText(ns.db.rollSeconds) end
         if not rp.de:HasFocus() then rp.de:SetText(ns.db.disenchanter or "") end
+        rp.auto:Refresh()
     end
     local parts = {}
     for _, o in ipairs(ns.db.options) do
@@ -938,6 +940,33 @@ local function Toggle(parent, label, x, y, onClick)
     return t
 end
 
+-- "Auto give loot up to [Blue] to [name]": for whoever is the master looter.
+local function AutoLootRow(parent, x, y)
+    local row = {}
+    row.on = Toggle(parent, "Auto give loot up to", x, y, function(_, on) ns.db.autoLoot = on end)
+    row.q = S.Button(parent, "Blue", 54, 18, function() ns.NextAutoLootQuality(); RefreshMain() end,
+        "As master looter, every item from green up to this quality goes straight to the player on the right when you open the boss loot, and it is noted in History. Better items stay for the roll. The game's loot threshold must be Uncommon (green) for greens to count.")
+    row.q:SetPoint("TOPLEFT", x + 176, y)
+    local to = S.Text(parent, "GameFontHighlightSmall")
+    to:SetPoint("LEFT", row.q, "RIGHT", 8, 0)
+    to:SetText("to")
+    row.name = Edit(parent, 140, function(text)
+        ns.db.autoLootTo = ns.Clean(text or "")
+        return true
+    end)
+    row.name:SetPoint("LEFT", to, "RIGHT", 8, 0)
+    row.name.restore = function() return ns.db.autoLootTo or "" end
+    local hint = S.Text(parent, "GameFontDisableSmall")
+    hint:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
+    hint:SetText("(empty = you)")
+    function row:Refresh()
+        self.on:SetChecked(ns.db.autoLoot)
+        self.q:SetText(ns.AutoLootQualityText())
+        if not self.name:HasFocus() then self.name:SetText(ns.db.autoLootTo or "") end
+    end
+    return row
+end
+
 -- Pick any key for the roll-out: the next key press is saved (Escape removes it).
 local capture
 local MODS = { LSHIFT = 1, RSHIFT = 1, LCTRL = 1, RCTRL = 1, LALT = 1, RALT = 1, LMETA = 1, RMETA = 1, UNKNOWN = 1 }
@@ -1061,8 +1090,9 @@ local function BuildOptionsPane(op)
     local exp = ExportImport(op)
     exp:SetPoint("LEFT", test, "RIGHT", 6, 0)
     op.de.restore = function() return ns.db.disenchanter or "" end
+    op.auto = AutoLootRow(op, 14, y - 144)
 
-    y = y - 152
+    y = y - 178
     local h3 = S.Text(op, "GameFontNormal")
     h3:SetPoint("TOPLEFT", 10, y)
     h3:SetText("Loot officers")
@@ -1125,7 +1155,7 @@ end
 
 local function BuildMain()
     local width = 20 + NAME_W + ns.MAX_OPTIONS * (COL_W + 2)
-    main = Window("OKSLootMainFrame", "main", width, 582, "Loot", -200, 40)
+    main = Window("OKSLootMainFrame", "main", width, 608, "Loot", -200, 40)
     main.baseWidth = width
     main.tab = "plus"
 
@@ -1183,7 +1213,8 @@ local function BuildMain()
     rp.key:SetPoint("TOPLEFT", 196, -40)
     rp.plusDefault = Toggle(ml, "+1 switched on when awarding", 14, -60, function(_, on) ns.db.addPlusOne = on end)
     local mlExp = ExportImport(ml)
-    mlExp:SetPoint("TOPLEFT", 14, -86)
+    mlExp:SetPoint("TOPLEFT", 14, -112)
+    rp.auto = AutoLootRow(ml, 14, -82)
     local sl = S.Text(ml, "GameFontHighlightSmall"); sl:SetPoint("TOPLEFT", 330, -23); sl:SetText("Roll time (sec)")
     rp.secs = Edit(ml, 40, function(text)
         local n = tonumber(text)
