@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1
+
+- Auto loot: new switch "and all BoE". Every bind on equip item also goes to the chosen player, whatever its quality, so only bind on pickup items above your quality stay for the roll.
+
 ## 0.13.0
 
 - Auto loot for the master looter (Options, "Auto give loot up to"): when you open the boss loot, every item from green up to the quality you pick (Green, Blue or Epic) goes straight to one player you name, or to you when the name is empty. Better items stay for the roll. Each time it is noted in History.

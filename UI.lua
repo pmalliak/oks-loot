@@ -945,7 +945,7 @@ local function AutoLootRow(parent, x, y)
     local row = {}
     row.on = Toggle(parent, "Auto give loot up to", x, y, function(_, on) ns.db.autoLoot = on end)
     row.q = S.Button(parent, "Blue", 54, 18, function() ns.NextAutoLootQuality(); RefreshMain() end,
-        "As master looter, every item from green up to this quality goes straight to the player on the right when you open the boss loot, and it is noted in History. Better items stay for the roll. The game's loot threshold must be Uncommon (green) for greens to count.")
+        "As master looter, every item from green up to this quality goes straight to the player on the right when you open the boss loot, and it is noted in History. Better items stay for the roll. Leave the name empty to take them yourself. \"and all BoE\" also sends every bind on equip item, whatever its quality. The game's loot threshold must be Uncommon (green) for greens to count.")
     row.q:SetPoint("TOPLEFT", x + 176, y)
     local to = S.Text(parent, "GameFontHighlightSmall")
     to:SetPoint("LEFT", row.q, "RIGHT", 8, 0)
@@ -956,11 +956,11 @@ local function AutoLootRow(parent, x, y)
     end)
     row.name:SetPoint("LEFT", to, "RIGHT", 8, 0)
     row.name.restore = function() return ns.db.autoLootTo or "" end
-    local hint = S.Text(parent, "GameFontDisableSmall")
-    hint:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
-    hint:SetText("(empty = you)")
+    row.boe = S.Toggle(parent, "and all BoE", function(_, on) ns.db.autoLootBoE = on end)
+    row.boe:SetPoint("LEFT", row.name, "RIGHT", 12, 0)
     function row:Refresh()
         self.on:SetChecked(ns.db.autoLoot)
+        self.boe:SetChecked(ns.db.autoLootBoE)
         self.q:SetText(ns.AutoLootQualityText())
         if not self.name:HasFocus() then self.name:SetText(ns.db.autoLootTo or "") end
     end

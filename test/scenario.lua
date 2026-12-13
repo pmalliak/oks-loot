@@ -970,3 +970,29 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (auto loot)")
+
+-- auto loot: all bind on equip items too
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  ns.session = nil
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" } }; LOOTMETHOD = { "master", 0 }
+  local isML = ns.IsMasterLooter
+  ns.IsMasterLooter = function(n) if n then return isML(n) end return true end
+  local loot0, cands0, gi = LOOT, CANDS, C_Item.GetItemInfo
+  LOOT = { "|cffa335ee|Hitem:11::::|h[Epic BoE]|h|r", "|cffa335ee|Hitem:12::::|h[Epic BoP]|h|r" }
+  GetLootSlotInfo = function(s) return 1, "x", 1, nil, 4, false, false end
+  C_Item.GetItemInfo = function(l) return "n", l, 4, 1, 1, "", "", 1, "", 1, 1, 1, 1, tostring(l):find("item:11", 1, true) and 2 or 1 end
+  CANDS = { ns.MyName(), "Maria Stone" }
+  GIVEN = {}
+  ns.db.autoLoot, ns.db.autoLootTo, ns.db.autoLootMax, ns.db.autoLootBoE = true, "Maria Stone", 3, false
+  FireEvent("LOOT_OPENED")
+  check(#GIVEN == 0, "epics stay when BoE is off")
+  ns.db.autoLootBoE = true
+  FireEvent("LOOT_OPENED")
+  check(#GIVEN == 1 and GIVEN[1][1] == 1, "the epic BoE is given, the BoP stays")
+  ns.db.autoLoot, ns.db.autoLootTo, ns.db.autoLootBoE = false, "", false
+  ns.IsMasterLooter, C_Item.GetItemInfo = isML, gi
+  LOOT, CANDS, GIVEN = loot0, cands0, {}
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (auto loot BoE)")
