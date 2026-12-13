@@ -1161,6 +1161,26 @@ function ns.NextAutoLootQuality()
     ns.db.autoLootMax = q
 end
 
+-- Bind on equip? From the item data, or else from the loot slot's tooltip text.
+local function IsBoE(slot, link)
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if getInfo then
+        local ok, bind = pcall(function() return (select(14, getInfo(link))) end)
+        if ok and type(bind) == "number" then return bind == 2 end
+    end
+    if C_TooltipInfo and C_TooltipInfo.GetLootItem and ITEM_BIND_ON_EQUIP then
+        local ok, data = pcall(C_TooltipInfo.GetLootItem, slot)
+        if ok and type(data) == "table" and type(data.lines) == "table" then
+            for _, line in ipairs(data.lines) do
+                local t = line.leftText
+                if type(t) == "string" and not IsSecret(t) and t == ITEM_BIND_ON_EQUIP then return true end
+            end
+        end
+    end
+    return false
+end
+ns.IsBoE = IsBoE
+
 function ns.AutoLoot()
     if not ns.db.autoLoot or not GetNumLootItems or not GetLootSlotInfo or not GiveMasterLoot or not GetMasterLootCandidate then return end
     if not ns.IsMasterLooter() then return end
@@ -1175,8 +1195,10 @@ function ns.AutoLoot()
         local link = GetLootSlotLink(slot)
         local _, _, _, _, quality, _, isQuest = GetLootSlotInfo(slot)
         local rolling = ns.session and link and ns.session.itemID == tonumber(link:match("|Hitem:(%d+)") or "")
-        if type(link) == "string" and not IsSecret(link) and link:find("|Hitem:", 1, true) and type(quality) == "number"
-            and quality >= 2 and quality <= max and not isQuest and not rolling then
+        local isItem = type(link) == "string" and not IsSecret(link) and link:find("|Hitem:", 1, true)
+        local want = isItem and not isQuest and not rolling
+            and ((type(quality) == "number" and quality >= 2 and quality <= max) or (ns.db.autoLootBoE and IsBoE(slot, link)))
+        if want then
             local hit
             for i = 1, 40 do
                 local cand = GetMasterLootCandidate(slot, i)
