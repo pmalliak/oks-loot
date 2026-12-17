@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.2
+
+- Fixed: pressing Escape (or anything else that hid the roll window) cancelled the roll and closed the popups for everyone. Escape no longer touches the roll window, and hiding it never cancels the roll.
+- Only the x on the roll window cancels a roll, and it asks first. If the window is ever out of sight, /okl roll brings it back.
+- The roll-out key of your own (F9 or any other key) has its own button now, "Set key", next to the Alt button in Options: click it and press the key. Right click removes it. /okl key does the same. The key now also works when you are alone, so you can try it.
+
 ## 0.13.1
 
 - Auto loot: new switch "and all BoE". Every bind on equip item also goes to the chosen player, whatever its quality, so only bind on pickup items above your quality stay for the roll.

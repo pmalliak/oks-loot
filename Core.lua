@@ -982,7 +982,8 @@ function ns.StartRoll(link)
         return
     end
     if ns.session then
-        Print("Finish the current roll first (award it, No winner, or close the window).")
+        Print("Finish the current roll first (award it, No winner, or close it with the x).")
+        if ns.ShowRollWindow then ns.ShowRollWindow(true) end
         return
     end
     if type(link) ~= "string" or not link:find("|Hitem:", 1, true) then
@@ -1467,8 +1468,8 @@ function ns.MayUseRollKey()
 end
 
 -- A free key (db.rollBind, like "F6" or "SHIFT-G"): hover an item and press it.
--- It is a real key binding, so it is only taken while you are the one who rolls
--- items out in a group, and it cannot be changed in combat.
+-- It is a real key binding, so it is only taken while you may roll items out (not
+-- while someone else is the master looter), and it cannot be changed in combat.
 function ns.RollHovered()
     local link
     if GameTooltip and GameTooltip:IsShown() then
@@ -1498,7 +1499,7 @@ function ns.ApplyRollBind()
     end
     ClearOverrideBindings(bindButton)
     local key = ns.db.rollBind
-    ns.bindActive = (key and key ~= "" and ns.db.altClick and IsInGroup() and ns.MayUseRollKey()) and true or false
+    ns.bindActive = (key and key ~= "" and ns.db.altClick and ns.MayUseRollKey()) and true or false
     if ns.bindActive then SetOverrideBindingClick(bindButton, true, key, "OKSLootRollKeyButton") end
 end
 
@@ -1537,7 +1538,9 @@ SlashCmdList.OKSLOOT = function(input)
     elseif cmd == "history" then
         if ns.ToggleMain then ns.ToggleMain("history") end
     elseif cmd == "roll" then
-        ns.StartRoll(rest)
+        if rest == "" and ns.session and ns.ShowRollWindow then ns.ShowRollWindow(true) else ns.StartRoll(rest) end
+    elseif cmd == "key" then
+        if ns.CaptureRollBind then ns.CaptureRollBind() end
     elseif cmd == "sync" then
         if ns.RequestSync then ns.RequestSync() end
     elseif cmd == "cons" or cmd == "consumables" then
@@ -1593,6 +1596,7 @@ SlashCmdList.OKSLOOT = function(input)
     else
         Print("/okl  open the window (+1s, history, options)")
         Print("/okl roll [item]  roll out an item (or Alt+click it)")
+        Print("/okl key  pick your own roll-out key (F9 or any other): hover an item and press it")
         Print("/okl sync  ask the officers for the latest +1s and history")
         Print("/okl test  show the roll popup with a demo of rolls coming in")
         Print("/okl cons  consumables for your spec and raid length")
