@@ -922,7 +922,6 @@ do
   local bound
   SetOverrideBindingClick = function(owner, pri, key, btn) bound = key .. ">" .. btn end
   ClearOverrideBindings = function() bound = nil end
-  IsInGroup = function() return true end
   ns.SetRollBind("F6")
   check(bound == "F6>OKSLootRollKeyButton" and ns.RollKeyLabel():find("F6", 1, true), "key bound while I run the loot: " .. tostring(bound))
   local shown = GameTooltip.IsShown
@@ -996,3 +995,21 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (auto loot BoE)")
+
+-- Escape or hiding the window never cancels a roll; only the x does, after asking
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  ns.session = nil
+  for _, n in ipairs(UISpecialFrames) do check(n ~= "OKSLootRollFrame", "roll window does not close on Escape") end
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r")
+  check(ns.session and OKSLootRollFrame:IsShown(), "roll running")
+  OKSLootRollFrame:Hide()
+  check(ns.session ~= nil, "hiding the window keeps the roll")
+  SlashCmdList.OKSLOOT("roll")
+  check(OKSLootRollFrame:IsShown() and ns.session, "/okl roll brings it back")
+  OKSLootRollFrame.close:GetScript("OnClick")()
+  check(ns.session == nil, "the x cancels after the question")
+  RunTimers(); if ns.HidePopup then ns.HidePopup() end
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (escape keeps the roll)")

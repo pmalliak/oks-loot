@@ -67,7 +67,9 @@ local function Window(name, key, w, h, title, dx, dy)
     f.title:SetText("|cffffd100OKS|r " .. title)
     f.close = S.IconButton(f, "x", function() f:Hide() end)
     f.close:SetPoint("TOPRIGHT", -6, -6)
-    tinsert(UISpecialFrames, name)
+    -- Escape closes the main window, never the roll window: a running roll must not
+    -- vanish (for everyone) because of a stray key press.
+    if key ~= "roll" then tinsert(UISpecialFrames, name) end
     f:Hide()
     return f
 end
@@ -370,16 +372,21 @@ local function BuildRoll()
         acc = 0
         UpdateTimer()
     end)
-    roll:HookScript("OnHide", function()
-        if ns.session then ns.CancelRoll() end   -- closing the window cancels the roll
+    -- Only the x cancels a running roll, and it asks first. Escape, hiding the
+    -- interface or anything else that hides the window leaves the roll alone.
+    roll.close:SetScript("OnClick", function()
+        if ns.session then StaticPopup_Show("OKSLOOT_CANCELROLL") else roll:Hide() end
     end)
 end
 
-function ns.ShowRollWindow()
+-- again: bring a running roll's window back without touching the selection.
+function ns.ShowRollWindow(again)
     if not roll then BuildRoll() end
-    roll.selectedKey = nil
-    roll.manualSelect = false
-    roll.plusToggle:SetChecked(ns.db.addPlusOne)
+    if not again then
+        roll.selectedKey = nil
+        roll.manualSelect = false
+        roll.plusToggle:SetChecked(ns.db.addPlusOne)
+    end
     roll:Show()
     UpdateTimer()
     RefreshRoll()
@@ -512,7 +519,7 @@ local function RefreshOptions()
     op.add:SetEnabled(#opts < ns.MAX_OPTIONS)
     op.warn:SetChecked(ns.db.raidWarning)
     op.alt:SetChecked(ns.db.altClick)
-    op.key:SetText(ns.RollKeyLabel())
+    op.key:Refresh()
     op.popup:SetChecked(ns.db.popup)
     op.board:SetChecked(ns.db.board)
     op.plusDefault:SetChecked(ns.db.addPlusOne)
@@ -550,7 +557,7 @@ local function RefreshRaider()
     if officer then
         rp.warn:SetChecked(ns.db.raidWarning)
         rp.alt:SetChecked(ns.db.altClick)
-        rp.key:SetText(ns.RollKeyLabel())
+        rp.key:Refresh()
         rp.plusDefault:SetChecked(ns.db.addPlusOne)
         if not rp.secs:HasFocus() then rp.secs:SetText(ns.db.rollSeconds) end
         if not rp.de:HasFocus() then rp.de:SetText(ns.db.disenchanter or "") end
@@ -664,6 +671,12 @@ StaticPopupDialogs.OKSLOOT_DELTABLE = {
         local ok, err = ns.RemoveTable(id)
         if not ok then ns.Print(err) end
     end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
+StaticPopupDialogs.OKSLOOT_CANCELROLL = {
+    text = "Cancel this roll for everyone?\nThe item is not given to anyone and the popups close.",
+    button1 = "Cancel the roll", button2 = "Keep rolling",
+    OnAccept = function() ns.CancelRoll() end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 StaticPopupDialogs.OKSLOOT_RESET = {
@@ -992,15 +1005,36 @@ local function CaptureRollBind()
             end
             local full = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
             ns.SetRollBind(full)
-            ns.Print(("Roll-out key: %s. Put the mouse on an item and press it (in a group, when you run the loot)."):format(full))
+            ns.Print(("Roll-out key: %s. Put the mouse on an item and press it."):format(full))
         end)
     end
     capture:Show()
 end
 
-local function KeyClick(_, mouse)
-    if mouse == "RightButton" then CaptureRollBind() else ns.NextRollKey() end
+ns.CaptureRollBind = CaptureRollBind
+
+local function KeyClick()
+    ns.NextRollKey()
     RefreshMain()
+end
+
+-- The two key buttons: the modifier for clicking, and a key of your own.
+local MOD_TIP = "The key you hold while clicking an item to roll it out. Click to change it: Alt, Ctrl, Shift or two of them."
+local OWN_TIP = "A key of your own, such as F9. Click here, then press the key. After that, put the mouse on an item and press it to roll the item out. Right click removes the key. It works whenever you may roll items out, so not while someone else is the master looter."
+local function KeyButtons(parent, x, y)
+    local mod = S.Button(parent, "Alt", 58, 18, KeyClick, MOD_TIP)
+    mod:SetPoint("TOPLEFT", x, y)
+    local own = S.Button(parent, "Set key", 62, 18, function(_, mouse)
+        if mouse == "RightButton" then ns.SetRollBind(nil) else CaptureRollBind() end
+        RefreshMain()
+    end, OWN_TIP)
+    own:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    own:SetPoint("LEFT", mod, "RIGHT", 4, 0)
+    function mod:Refresh()
+        self:SetText(ns.RollKeyText())
+        own:SetText(ns.db.rollBind or "Set key")
+    end
+    return mod
 end
 
 local function BuildOptionsPane(op)
@@ -1052,11 +1086,8 @@ local function BuildOptionsPane(op)
     h2:SetPoint("TOPLEFT", 10, y)
     h2:SetText("Settings")
     op.warn = Toggle(op, "Announce roll-outs as raid warnings", 14, y - 20, function(_, on) ns.db.raidWarning = on end)
-    op.alt = Toggle(op, "Key+click an item to roll it out", 14, y - 40, function(_, on) ns.db.altClick = on end)
-    op.key = S.Button(op, "Alt", 118, 18, KeyClick,
-        "Left click: change the key you hold while clicking an item (Alt, Ctrl, Shift or two of them). Right click: pick any key of your own; then put the mouse on an item and press it. Escape while picking removes that key. Your own key only works while you are in a group and you are the one who rolls items out, and it takes that key from its usual action during that time.")
-    op.key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    op.key:SetPoint("TOPLEFT", 196, y - 40)
+    op.alt = Toggle(op, "Roll out: key+click, or own key", 14, y - 40, function(_, on) ns.db.altClick = on end)
+    op.key = KeyButtons(op, 196, y - 40)
     op.popup = Toggle(op, "Show the roll popup when someone rolls out", 14, y - 60, function(_, on) ns.db.popup = on end)
     op.board = Toggle(op, "Show everyone's rolls in the popup", 14, y - 80, function(_, on) ns.db.board = on end)
     op.plusDefault = Toggle(op, "+1 switched on when awarding", 14, y - 100, function(_, on) ns.db.addPlusOne = on end)
@@ -1206,11 +1237,8 @@ local function BuildMain()
     rp.ml = ml
     local h3 = S.Text(ml, "GameFontNormal"); h3:SetPoint("TOPLEFT", 10, 0); h3:SetText("When you run the loot")
     rp.warn = Toggle(ml, "Announce roll-outs as raid warnings", 14, -20, function(_, on) ns.db.raidWarning = on end)
-    rp.alt = Toggle(ml, "Key+click an item to roll it out", 14, -40, function(_, on) ns.db.altClick = on end)
-    rp.key = S.Button(ml, "Alt", 118, 18, KeyClick,
-        "Left click: change the key you hold while clicking an item (Alt, Ctrl, Shift or two of them). Right click: pick any key of your own; then put the mouse on an item and press it. Escape while picking removes that key. Your own key only works while you are in a group and you are the one who rolls items out, and it takes that key from its usual action during that time.")
-    rp.key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    rp.key:SetPoint("TOPLEFT", 196, -40)
+    rp.alt = Toggle(ml, "Roll out: key+click, or own key", 14, -40, function(_, on) ns.db.altClick = on end)
+    rp.key = KeyButtons(ml, 196, -40)
     rp.plusDefault = Toggle(ml, "+1 switched on when awarding", 14, -60, function(_, on) ns.db.addPlusOne = on end)
     local mlExp = ExportImport(ml)
     mlExp:SetPoint("TOPLEFT", 14, -112)
