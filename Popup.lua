@@ -90,10 +90,6 @@ local function Build()
     pop.close:SetScript("OnLeave", function(self) self.text:SetTextColor(0.5, 0.5, 0.5) end)
     pop.close:SetScript("OnClick", function() pop:Hide() end)
 
-    pop.passedText = S.Text(pop, "GameFontDisableSmall")
-    pop.passedText:SetPoint("BOTTOMLEFT", 10, 7)
-    pop.passedText:Hide()
-
     pop.rows, pop.free, pop.data, pop.passed = {}, {}, {}, {}
     pop:SetScript("OnHide", function(self)
         self.live, self.ends, self.fadeAt, self.deadline, self.demo = nil, nil, nil, nil, nil
@@ -133,6 +129,7 @@ end
 ---------------------------------------------------------------------------
 local BASE_H, LIST_TOP, ROW_H, ROW_GAP = 96, 94, 22, 2
 local GOLD = { 1, 0.82, 0.2 }
+local GHOST_PASS, GHOST_TIMEOUT = 90, 91      -- sort after every real option
 
 local function NewRow()
     local r = table.remove(pop.free)
@@ -177,7 +174,6 @@ local function ClearBoard()
     end
     pop.data, pop.passed, pop.count = {}, {}, 0
     pop.winner, pop.result = nil, nil
-    pop.passedText:Hide()
 end
 
 -- Same order as the master looter's list: option, fewer +1s, higher roll.
@@ -194,22 +190,17 @@ local function SortBoard()
         d.rank = i
         d.ty = (i - 1) * (ROW_H + ROW_GAP)
         if not d.y then d.y = d.ty end
-        d.row.rank:SetText(i)
+        d.row.rank:SetText(d.ghost and "" or i)
     end
     pop.count = #list
-    local names = {}
-    for key, name in pairs(pop.passed) do
-        if not pop.data[key] then names[#names + 1] = name:match("^(%S+)") or name end
+    pop.targetH = BASE_H + (#list > 0 and (#list * (ROW_H + ROW_GAP) + 4) or 0)
+end
+
+-- The roll closed: whoever gave no answer shows as timed out (it counts as a pass).
+local function MarkTimeouts()
+    for _, m in ipairs(ns.Roster()) do
+        if not pop.data[m.key] then ns.PopupRoll(m.name, GHOST_TIMEOUT) end
     end
-    table.sort(names)
-    if #names > 0 then
-        pop.passedText:SetWidth((pop.w or 300) - 20)
-        pop.passedText:SetText("Passed: " .. table.concat(names, ", "))
-        pop.passedText:Show()
-    else
-        pop.passedText:Hide()
-    end
-    pop.targetH = BASE_H + (#list > 0 and (#list * (ROW_H + ROW_GAP) + 4) or 0) + (#names > 0 and 16 or 0)
 end
 
 local function Status(text)
@@ -224,18 +215,41 @@ function ns.PopupRoll(name, idx, roll, plus)
     local key = ns.Key(name)
     if not key then return end
     local old = pop.data[key]
-    if old and (not idx or idx == 0 or old.idx ~= idx or old.roll ~= roll) then
+    if idx == 0 then idx = GHOST_PASS end
+    if old and (not idx or old.idx ~= idx or old.roll ~= roll) then
         old.row:Hide()
         pop.free[#pop.free + 1] = old.row
         pop.data[key] = nil
         old = nil
     end
-    if idx == 0 then
-        pop.passed[key] = name
-    elseif idx and old then
-        old.plus = plus or 0
+    if idx == 0 or idx == GHOST_PASS or idx == GHOST_TIMEOUT then
+        -- A pass or a timeout: a grey row under the rolls.
+        local timeout = idx == GHOST_TIMEOUT
+        idx = timeout and GHOST_TIMEOUT or GHOST_PASS
+        if old then
+            old.plus = 0
+        else
+            local row = NewRow()
+            local m = ns.FindMember(name)
+            local cc = m and m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
+            local c = timeout and { 1, 0.56, 0.38 } or PASS_COLOR
+            row.bg:SetColorTexture(S.PANEL[1], S.PANEL[2], S.PANEL[3], 0.6)
+            row.strip:SetColorTexture(c[1], c[2], c[3], 0.7)
+            row.pill:SetColorTexture(c[1] * 0.2, c[2] * 0.2, c[3] * 0.2, 1)
+            row.opt:SetText(timeout and "Timed out" or "Passed")
+            row.opt:SetTextColor(c[1], c[2], c[3])
+            row.name:SetText(name)
+            if cc then row.name:SetTextColor(cc.r * 0.7, cc.g * 0.7, cc.b * 0.7) else row.name:SetTextColor(0.6, 0.6, 0.6) end
+            row.plus:SetText("")
+            row.roll:SetText("")
+            row.glow:SetAlpha(0)
+            row:SetAlpha(0)
+            row:SetWidth((pop.w or 300) - 16)
+            row:Show()
+            pop.data[key] = { key = key, name = name, idx = idx, roll = 0, plus = 0, ghost = true,
+                row = row, color = c, born = GetTime(), dim = 1, shown = 0 }
+        end
     elseif idx then
-        pop.passed[key] = nil
         local row = NewRow()
         local c = COLORS[idx] or COLORS[#COLORS]
         local m = ns.FindMember(name)
@@ -295,6 +309,7 @@ function ns.PopupClosed()
     pop.ends = nil
     pop.bar:SetValue(0)
     if not pop.chosen then Status("Roll closed") end
+    MarkTimeouts()
     pop.deadline = GetTime() + 180
 end
 
@@ -317,6 +332,7 @@ function ns.PopupTick(self, elapsed)
             if not self.live then self:Hide(); return end
             self.bar:SetValue(0)
             if not self.chosen then Status("Time is up") end
+            MarkTimeouts()
             self.deadline = now + 180       -- never stays for ever if the end gets lost
         else
             self.bar:SetValue(left / self.total)
@@ -336,8 +352,10 @@ function ns.PopupTick(self, elapsed)
         row:SetPoint("TOPLEFT", 8 + (1 - a) * (1 - a) * 50, -(LIST_TOP + d.y))
         -- the number counts up
         local n = math.floor(d.roll * math.min(1, age / 0.6) + 0.5)
-        if n ~= d.shown then d.shown = n; row.roll:SetText(n) end
-        if d.won then
+        if n ~= d.shown and not d.ghost then d.shown = n; row.roll:SetText(n) end
+        if d.ghost then
+            row.glow:SetAlpha(0)
+        elseif d.won then
             local flash = math.max(0, 1 - (now - d.wonAt) / 0.7)
             row.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
             row.glow:SetAlpha(0.16 + 0.06 * math.sin(now * 5) + flash * 0.5)

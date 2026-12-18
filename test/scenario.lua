@@ -64,7 +64,14 @@ local order = {}
 for i, r in ipairs(ns.SortedRolls()) do order[i] = r.name .. ":" .. r.id .. ":" .. r.plus end
 local got = table.concat(order, " ")
 check(got == "Kostas Dawn:msneed:0 Nikos Vale:msneed:1 Giorgos Ash:msgreed:0 Maria Stone:msgreed:2 Eleni:osgreed:0", got)
-check(OKSLootRollFrame.note._text:find("Passed: Panos") and OKSLootRollFrame.note._text:find("1 roll"), "notes " .. tostring(OKSLootRollFrame.note._text))
+check(OKSLootRollFrame.note._text:find("1 roll"), "notes " .. tostring(OKSLootRollFrame.note._text))
+do
+  local found
+  for _, row in ipairs(OKSLootRollFrame.rows) do
+    if row:IsShown() and not row.r and row.cat._text == "Passed" and row.name._text:find("Panos") then found = true end
+  end
+  check(found, "the pass is a row in the list")
+end
 
 -- option without pool: plus ignored and toggle hidden
 ns.SetOptionPlus("osgreed", false)
@@ -846,7 +853,8 @@ do
   check(d["kostas dawn"].roll == 40, "only the one who rolled out feeds the list")
   -- pass and removed roll
   ns.OnAddonMessage("OKSLoot", "G\tKostas Dawn~x\tKostas Dawn~0~0~-", "PARTY", "Maria-Stone")
-  check(pop.data["kostas dawn"] == nil and pop.passed["kostas dawn"] and pop.passedText:IsShown(), "removed roll, then pass")
+  check(pop.data["kostas dawn"] and pop.data["kostas dawn"].ghost and pop.data["kostas dawn"].row.opt._text == "Passed", "removed roll, then pass: a grey row")
+  check(pop.data["kostas dawn"].rank == 3, "passes sort under the rolls")
   -- time runs out: stays open
   tick(320)
   check(pop:IsShown(), "stays open after the timer")
@@ -910,6 +918,7 @@ do
   ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100\t7910", "PARTY", "Maria-Stone")
   ns.OnAddonMessage("OKSLoot", "C", "PARTY", "Maria-Stone")
   check(pop:IsShown() and pop.ends == nil and pop.status:IsShown(), "popup stops its timer")
+  check(pop.data["kostas dawn"] and pop.data["kostas dawn"].row.opt._text == "Timed out", "no answer shows as timed out")
   ns.HidePopup()
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
