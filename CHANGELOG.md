@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0
+
+- Simple roll, for BoE and quest items: a second key of your own (Options, "Simple roll ... Key: Set key"). Put the mouse on an item and press it: everyone gets a popup with only Roll and Pass, /roll 100, the highest roll wins, and no +1 is counted. /okl simple and a shift+clicked item does the same.
+- The simple roll uses the same windows as a normal roll and is saved in History as "Roll".
+
 ## 0.13.3
 
 - Passes and timeouts are now rows in the rolls list, not a line of text at the bottom. In the master looter's roll window and in everyone's popup, a player who passed shows as a grey "Passed" row and, once the roll is closed, a player who gave no answer shows as an orange "Timed out" row.
