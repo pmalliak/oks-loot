@@ -1022,3 +1022,45 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (escape keeps the roll)")
+
+-- a simple Roll / Pass roll with its own key
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  ns.session = nil
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" }, { "Kostas", "Dawn", "MAGE" } }; LOOTMETHOD = { "group" }
+  local bound = {}
+  SetOverrideBindingClick = function(owner, pri, key, btn) bound[btn] = key end
+  ClearOverrideBindings = function(owner) for b in pairs(bound) do if _G[b] == owner then bound[b] = nil end end end
+  ns.SetRollBind("F9")
+  ns.SetRollBind("F10", true)
+  check(bound.OKSLootRollKeyButton == "F9" and bound.OKSLootSimpleKeyButton == "F10", "two keys bound")
+  ns.SetRollBind("F9", true)
+  check(ns.db.rollBind == nil and ns.db.simpleBind == "F9", "one key cannot do both")
+  local shown = GameTooltip.IsShown
+  GameTooltip.IsShown = function() return true end
+  GameTooltip.GetItem = function() return "Thunderfury", "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r" end
+  TooltipUtil = nil
+  ADDONMSG = {}
+  OKSLootSimpleKeyButton:GetScript("OnClick")()
+  check(ns.session and ns.session.simple, "simple roll started")
+  RunTimers()
+  local start
+  for _, a in ipairs(ADDONMSG) do if a.m:sub(1, 2) == "S\t" then start = a.m end end
+  check(start and start:find("\tRoll~100\t", 1, true), "popup gets only Roll: " .. tostring(start))
+  ns.OnSystemMessage("Kostas Dawn rolls 55 (1-99)")
+  check(next(ns.session.rolls) == nil, "other ranges ignored")
+  ns.OnSystemMessage("Kostas Dawn rolls 55 (1-100)")
+  ns.OnSystemMessage("Maria Stone rolls 80 (1-100)")
+  local list = ns.SortedRolls()
+  check(#list == 2 and list[1].name == "Maria Stone" and list[1].id == "roll", "highest roll first")
+  local before = ns.GetPlus("Maria Stone", "roll")
+  ns.Award("Maria Stone", "roll", true, 80)
+  local e = ns.db.history[#ns.db.history]
+  check(ns.session == nil and e.label == "Roll" and e.plus == 0 and ns.GetPlus("Maria Stone", "roll") == before, "awarded without a +1")
+  ns.SetRollBind(nil); ns.SetRollBind(nil, true)
+  GameTooltip.IsShown = shown
+  RunTimers(); if ns.HidePopup then ns.HidePopup() end
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (simple roll)")

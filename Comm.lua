@@ -82,6 +82,7 @@ local function ItemHint(link)
 end
 ---------------------------------------------------------------------------
 local function EncodeOptions()
+    if ns.session and ns.session.simple then return ns.SIMPLE.label .. "~" .. ns.SIMPLE.max end
     local parts = {}
     for _, o in ipairs(ns.db.options) do parts[#parts + 1] = o.label .. "~" .. o.max end
     return table.concat(parts, ",")

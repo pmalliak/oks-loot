@@ -544,6 +544,7 @@ local function RefreshOptions()
     if not op.secs:HasFocus() then op.secs:SetText(ns.db.rollSeconds) end
     if not op.de:HasFocus() then op.de:SetText(ns.db.disenchanter or "") end
     op.auto:Refresh()
+    op.simple:Refresh()
     op.minimap:SetChecked(ns.db.minimap)
     op.lock:SetChecked(ns.db.lockWindows)
     op.look:SetText(ns.LookText())
@@ -580,6 +581,7 @@ local function RefreshRaider()
         if not rp.secs:HasFocus() then rp.secs:SetText(ns.db.rollSeconds) end
         if not rp.de:HasFocus() then rp.de:SetText(ns.db.disenchanter or "") end
         rp.auto:Refresh()
+        rp.simple:Refresh()
     end
     local parts = {}
     for _, o in ipairs(ns.db.options) do
@@ -1001,7 +1003,7 @@ end
 -- Pick any key for the roll-out: the next key press is saved (Escape removes it).
 local capture
 local MODS = { LSHIFT = 1, RSHIFT = 1, LCTRL = 1, RCTRL = 1, LALT = 1, RALT = 1, LMETA = 1, RMETA = 1, UNKNOWN = 1 }
-local function CaptureRollBind()
+local function CaptureRollBind(simple)
     if InCombatLockdown and InCombatLockdown() then ns.Print("Not in combat.") return end
     if not capture then
         capture = CreateFrame("Frame", nil, UIParent, S.TEMPLATE)
@@ -1011,22 +1013,40 @@ local function CaptureRollBind()
         S.Flat(capture); S.Fill(capture, S.BG); S.Edge(capture, S.GOLD)
         local t = S.Text(capture, "GameFontHighlight", "CENTER")
         t:SetPoint("CENTER")
-        t:SetText("Press the key for rolling out items.\nEscape: no key.")
+        capture.text = t
         capture:EnableKeyboard(true)
         capture:SetScript("OnKeyDown", function(self, key)
             if MODS[key] then return end
             self:Hide()
             if key == "ESCAPE" then
-                ns.SetRollBind(nil)
-                ns.Print("Roll-out key removed.")
+                ns.SetRollBind(nil, self.simple)
+                ns.Print(self.simple and "Simple roll key removed." or "Roll-out key removed.")
                 return
             end
             local full = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
-            ns.SetRollBind(full)
-            ns.Print(("Roll-out key: %s. Put the mouse on an item and press it."):format(full))
+            ns.SetRollBind(full, self.simple)
+            ns.Print(((self.simple and "Simple roll key" or "Roll-out key") .. ": %s. Put the mouse on an item and press it."):format(full))
         end)
     end
+    capture.simple = simple
+    capture.text:SetText(simple and "Press the key for a simple Roll / Pass roll.\nEscape: no key."
+        or "Press the key for rolling out items.\nEscape: no key.")
     capture:Show()
+end
+
+-- "Simple roll (Roll / Pass): [key]": a second key, for BoE and quest items.
+local function SimpleRow(parent, x, y)
+    local label = S.Text(parent, "GameFontHighlightSmall")
+    label:SetPoint("TOPLEFT", x + 2, y - 3)
+    label:SetText("Simple roll, only Roll / Pass, no +1s. Key:")
+    local b = S.Button(parent, "Set key", 62, 18, function(_, mouse)
+        if mouse == "RightButton" then ns.SetRollBind(nil, true) else CaptureRollBind(true) end
+        RefreshMain()
+    end, "For items that need no loot options, such as BoE and quest items. Click here and press a key. Then put the mouse on an item and press that key: everyone gets a popup with just Roll and Pass, the highest roll wins, and no +1 is counted. Right click removes the key. /okl simple and a shift+clicked item does the same.")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetPoint("LEFT", label, "RIGHT", 8, 0)
+    function b:Refresh() self:SetText(ns.db.simpleBind or "Set key") end
+    return b
 end
 
 ns.CaptureRollBind = CaptureRollBind
@@ -1139,9 +1159,10 @@ local function BuildOptionsPane(op)
     local exp = ExportImport(op)
     exp:SetPoint("LEFT", test, "RIGHT", 6, 0)
     op.de.restore = function() return ns.db.disenchanter or "" end
-    op.auto = AutoLootRow(op, 14, y - 144)
+    op.simple = SimpleRow(op, 14, y - 144)
+    op.auto = AutoLootRow(op, 14, y - 168)
 
-    y = y - 178
+    y = y - 202
     local h3 = S.Text(op, "GameFontNormal")
     h3:SetPoint("TOPLEFT", 10, y)
     h3:SetText("Loot officers")
@@ -1204,7 +1225,7 @@ end
 
 local function BuildMain()
     local width = 20 + NAME_W + ns.MAX_OPTIONS * (COL_W + 2)
-    main = Window("OKSLootMainFrame", "main", width, 608, "Loot", -200, 40)
+    main = Window("OKSLootMainFrame", "main", width, 632, "Loot", -200, 40)
     main.baseWidth = width
     main.tab = "plus"
 
@@ -1259,8 +1280,9 @@ local function BuildMain()
     rp.key = KeyButtons(ml, 196, -40)
     rp.plusDefault = Toggle(ml, "+1 switched on when awarding", 14, -60, function(_, on) ns.db.addPlusOne = on end)
     local mlExp = ExportImport(ml)
-    mlExp:SetPoint("TOPLEFT", 14, -112)
-    rp.auto = AutoLootRow(ml, 14, -82)
+    mlExp:SetPoint("TOPLEFT", 14, -136)
+    rp.simple = SimpleRow(ml, 14, -82)
+    rp.auto = AutoLootRow(ml, 14, -106)
     local sl = S.Text(ml, "GameFontHighlightSmall"); sl:SetPoint("TOPLEFT", 330, -23); sl:SetText("Roll time (sec)")
     rp.secs = Edit(ml, 40, function(text)
         local n = tonumber(text)

@@ -214,7 +214,11 @@ end
 ---------------------------------------------------------------------------
 -- Loot options.
 ---------------------------------------------------------------------------
+-- A simple roll (BoE, quest items...): one option, /roll 100, no +1s.
+ns.SIMPLE = { id = "roll", label = "Roll", max = 100, plus = false }
+
 function ns.OptionById(id)
+    if id == "roll" then return ns.SIMPLE, 1 end
     for i, o in ipairs(ns.db.options) do
         if o.id == id then return o, i end
     end
@@ -223,6 +227,10 @@ end
 
 function ns.OptionForRange(low, high)
     if low ~= 1 then return nil end
+    if ns.session and ns.session.simple then
+        if high == 100 then return ns.SIMPLE, 1 end
+        return nil
+    end
     for i, o in ipairs(ns.db.options) do
         if o.max == high then return o, i end
     end
@@ -952,6 +960,7 @@ function ns.RollPattern()
 end
 
 function ns.RollText()
+    if ns.session and ns.session.simple then return "/roll 100" end
     local parts = {}
     for _, o in ipairs(ns.db.options) do parts[#parts + 1] = ("%s /roll %d"):format(o.label, o.max) end
     return table.concat(parts, ", ")
@@ -976,7 +985,8 @@ function ns.RemoveRoll(key)
     Changed()
 end
 
-function ns.StartRoll(link)
+-- simple: a plain Roll / Pass roll instead of the loot options.
+function ns.StartRoll(link, simple)
     if not ns.CanEdit() then
         Print(ns.WhyNoEdit():gsub("change this", "roll out items"))
         return
@@ -994,6 +1004,7 @@ function ns.StartRoll(link)
     ns.session = {
         link = link, itemID = tonumber(link:match("|Hitem:(%d+)")),
         ends = GetTime() + secs, open = true, rolls = {}, ignored = 0, passed = {},
+        simple = simple and true or nil,
     }
     ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
     if ns.SendStart then ns.SendStart(link, secs) end
@@ -1470,7 +1481,7 @@ end
 -- A free key (db.rollBind, like "F6" or "SHIFT-G"): hover an item and press it.
 -- It is a real key binding, so it is only taken while you may roll items out (not
 -- while someone else is the master looter), and it cannot be changed in combat.
-function ns.RollHovered()
+function ns.RollHovered(simple)
     local link
     if GameTooltip and GameTooltip:IsShown() then
         if TooltipUtil and TooltipUtil.GetDisplayedItem then
@@ -1482,13 +1493,13 @@ function ns.RollHovered()
         end
     end
     if type(link) == "string" and not IsSecret(link) and link:find("|Hitem:", 1, true) then
-        ns.StartRoll(link)
+        ns.StartRoll(link, simple)
     else
         Print("Put the mouse on an item first, then press the roll-out key.")
     end
 end
 
-local bindButton
+local bindButton, simpleButton
 function ns.ApplyRollBind()
     if not ns.db or not SetOverrideBindingClick or not ClearOverrideBindings then return end
     if InCombatLockdown and InCombatLockdown() then ns.bindDirty = true; return end
@@ -1496,15 +1507,25 @@ function ns.ApplyRollBind()
     if not bindButton then
         bindButton = CreateFrame("Button", "OKSLootRollKeyButton", UIParent)
         bindButton:SetScript("OnClick", function() ns.RollHovered() end)
+        simpleButton = CreateFrame("Button", "OKSLootSimpleKeyButton", UIParent)
+        simpleButton:SetScript("OnClick", function() ns.RollHovered(true) end)
     end
     ClearOverrideBindings(bindButton)
+    ClearOverrideBindings(simpleButton)
+    local may = ns.MayUseRollKey()
     local key = ns.db.rollBind
-    ns.bindActive = (key and key ~= "" and ns.db.altClick and ns.MayUseRollKey()) and true or false
+    ns.bindActive = (key and key ~= "" and ns.db.altClick and may) and true or false
     if ns.bindActive then SetOverrideBindingClick(bindButton, true, key, "OKSLootRollKeyButton") end
+    local key2 = ns.db.simpleBind
+    if key2 and key2 ~= "" and may then SetOverrideBindingClick(simpleButton, true, key2, "OKSLootSimpleKeyButton") end
 end
 
-function ns.SetRollBind(key)
-    ns.db.rollBind = (key and key ~= "") and key or nil
+-- simple: the key for the plain Roll / Pass roll. One key cannot do both.
+function ns.SetRollBind(key, simple)
+    key = (key and key ~= "") and key or nil
+    local field, other = simple and "simpleBind" or "rollBind", simple and "rollBind" or "simpleBind"
+    ns.db[field] = key
+    if key and ns.db[other] == key then ns.db[other] = nil end
     ns.ApplyRollBind()
     Changed()
 end
@@ -1539,6 +1560,8 @@ SlashCmdList.OKSLOOT = function(input)
         if ns.ToggleMain then ns.ToggleMain("history") end
     elseif cmd == "roll" then
         if rest == "" and ns.session and ns.ShowRollWindow then ns.ShowRollWindow(true) else ns.StartRoll(rest) end
+    elseif cmd == "simple" then
+        ns.StartRoll(rest, true)
     elseif cmd == "key" then
         if ns.CaptureRollBind then ns.CaptureRollBind() end
     elseif cmd == "sync" then
@@ -1596,6 +1619,7 @@ SlashCmdList.OKSLOOT = function(input)
     else
         Print("/okl  open the window (+1s, history, options)")
         Print("/okl roll [item]  roll out an item (or Alt+click it)")
+        Print("/okl simple [item]  a plain Roll / Pass roll, no loot options and no +1s (BoE, quest items)")
         Print("/okl key  pick your own roll-out key (F9 or any other): hover an item and press it")
         Print("/okl sync  ask the officers for the latest +1s and history")
         Print("/okl test  show the roll popup with a demo of rolls coming in")
