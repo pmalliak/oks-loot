@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.3
+
+- Passes and timeouts are now rows in the rolls list, not a line of text at the bottom. In the master looter's roll window and in everyone's popup, a player who passed shows as a grey "Passed" row and, once the roll is closed, a player who gave no answer shows as an orange "Timed out" row.
+
 ## 0.13.2
 
 - Fixed: pressing Escape (or anything else that hid the roll window) cancelled the roll and closed the popups for everyone. Escape no longer touches the roll window, and hiding it never cancels the roll.

@@ -147,8 +147,22 @@ local function RefreshRoll()
     end
 
     local anyTie = false
+    -- Under the rolls: who passed, and once the roll is closed who gave no answer.
+    local ghosts = {}
+    for key, name in pairs(s.passed) do
+        if not s.rolls[key] then ghosts[#ghosts + 1] = { name = name, state = "Passed" } end
+    end
+    if not s.open and not s.only then
+        local _, silent = ns.PassInfo(s)
+        for _, name in ipairs(silent) do ghosts[#ghosts + 1] = { name = name, state = "Timed out" } end
+    end
+    table.sort(ghosts, function(a, b)
+        if a.state ~= b.state then return a.state < b.state end
+        return a.name < b.name
+    end)
     for i = 1, MAX_ROLL_ROWS do
         local row, r = roll.rows[i], list[i]
+        local g = not r and ghosts[i - #list]
         if r then
             row.r = r
             row.name:SetText(r.name)
@@ -164,13 +178,27 @@ local function RefreshRoll()
             S.Fill(row, sel and { 0.2, 0.17, 0.13, 1 } or S.PANEL)
             S.Edge(row, sel and S.ACCENT or S.EDGE)
             row:Show()
+        elseif g then
+            row.r = nil
+            local m = ns.FindMember(g.name)
+            local cr, cg, cb = ClassColor(m and m.class)
+            row.name:SetText(g.name)
+            row.name:SetTextColor(cr * 0.65, cg * 0.65, cb * 0.65)
+            row.cat:SetText(g.state)
+            if g.state == "Passed" then row.cat:SetTextColor(0.6, 0.6, 0.6) else row.cat:SetTextColor(1, 0.56, 0.38) end
+            row.plus:SetText("")
+            row.roll:SetText("")
+            row.flag:SetText("")
+            S.Fill(row, { S.PANEL[1] * 0.7, S.PANEL[2] * 0.7, S.PANEL[3] * 0.7, S.PANEL[4] })
+            S.Edge(row, S.EDGE)
+            row:Show()
         else
             row.r = nil
             row:Hide()
         end
     end
-    local shown = math.min(#list, MAX_ROLL_ROWS)
-    roll.empty:SetShown(#list == 0)
+    local shown = math.min(#list + #ghosts, MAX_ROLL_ROWS)
+    roll.empty:SetShown(shown == 0)
     roll.empty:SetText(s.open and "Waiting for rolls..." or (s.allIn and "Everyone passed." or "Time is up. Nobody rolled."))
     roll:SetHeight(134 + math.max(1, shown) * (ROW_H + 2))
 
@@ -197,27 +225,17 @@ local function RefreshRoll()
     roll.tie:SetPoint("RIGHT", s.open and roll.stop or (hasDE and roll.de or roll.allPass), "LEFT", -6, 0)
 
     local notes = {}
-    local passed = {}
-    for _, name in pairs(s.passed) do passed[#passed + 1] = name:match("^(%S+)") or name end
-    table.sort(passed)
-    local function short(names)
-        if #names > 8 then
-            local n = #names - 8
-            names = { unpack(names, 1, 8) }
-            names[#names + 1] = "+" .. n
-        end
-        return table.concat(names, ", ")
-    end
-    if #passed > 0 then notes[#notes + 1] = "Passed: " .. short(passed) end
-    -- Who gave no answer: still waited for while the roll is open, timed out once it
-    -- closed (counted as a pass, and kept in History as "No answer").
-    if not s.only then
+    -- Still waited for while the roll is open. Passes and timeouts are rows in the list.
+    if s.open and not s.only then
         local _, silent = ns.PassInfo(s)
         local quiet = {}
         for _, name in ipairs(silent) do quiet[#quiet + 1] = name:match("^(%S+)") or name end
-        if #quiet > 0 then
-            notes[#notes + 1] = (s.open and "Waiting for: " or "|cffff9060Timed out (counts as pass): ") .. short(quiet) .. (s.open and "" or "|r")
+        if #quiet > 8 then
+            local n = #quiet - 8
+            quiet = { unpack(quiet, 1, 8) }
+            quiet[#quiet + 1] = "+" .. n
         end
+        if #quiet > 0 then notes[#notes + 1] = "Waiting for: " .. table.concat(quiet, ", ") end
     end
     if s.only then
         local m = ns.FindMember(s.only)
