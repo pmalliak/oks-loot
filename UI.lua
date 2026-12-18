@@ -165,6 +165,7 @@ local function RefreshRoll()
         local g = not r and ghosts[i - #list]
         if r then
             row.r = r
+            row.ghostKey = nil
             row.name:SetText(r.name)
             row.name:SetTextColor(ClassColor(r.class))
             local c = OptionColor(r.id)
@@ -180,6 +181,7 @@ local function RefreshRoll()
             row:Show()
         elseif g then
             row.r = nil
+            row.ghostKey = ns.Key(g.name)
             local m = ns.FindMember(g.name)
             local cr, cg, cb = ClassColor(m and m.class)
             row.name:SetText(g.name)
@@ -323,7 +325,11 @@ local function BuildRoll()
         row.flag = S.Text(row, nil, "RIGHT"); row.flag:SetPoint("RIGHT", -4, 0); row.flag:SetWidth(44)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row:SetScript("OnClick", function(self, button)
-            if not self.r then return end
+            if not self.r then
+                -- A Passed or Timed out row: right click gives that player the popup again.
+                if button == "RightButton" and self.ghostKey then ns.RemoveRoll(self.ghostKey) end
+                return
+            end
             if button == "RightButton" then
                 if roll.selectedKey == self.r.key then roll.selectedKey, roll.manualSelect = nil, nil end
                 ns.RemoveRoll(self.r.key)
@@ -333,7 +339,11 @@ local function BuildRoll()
         end)
         row:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine("Left click: select. Right click: reroll for this player only (whisper + popup).", 1, 1, 1, true)
+            if self.r then
+                GameTooltip:AddLine("Left click: select. Right click: reroll for this player only (whisper + popup).", 1, 1, 1, true)
+            else
+                GameTooltip:AddLine("Right click: show the roll popup to this player again, for them only (whisper + popup).", 1, 1, 1, true)
+            end
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", GameTooltip_Hide)

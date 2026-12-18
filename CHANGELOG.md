@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1
+
+- Roll window: right click a "Passed" or "Timed out" row to show the roll popup to that player again, for them only (they also get a whisper). It already worked on a roll; now it works for someone who passed by mistake or missed the timer.
+
 ## 0.14.0
 
 - Simple roll, for BoE and quest items: a second key of your own (Options, "Simple roll ... Key: Set key"). Put the mouse on an item and press it: everyone gets a popup with only Roll and Pass, /roll 100, the highest roll wins, and no +1 is counted. /okl simple and a shift+clicked item does the same.

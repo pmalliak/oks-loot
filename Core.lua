@@ -970,9 +970,14 @@ end
 -- A closed roll reopens for 15 sec for that player only; other new rolls are ignored.
 function ns.RemoveRoll(key)
     local s = ns.session
-    if not s or not s.rolls[key] then return end
-    local name = s.rolls[key].name
+    if not s then return end
+    -- Also for someone who passed or timed out: they get the popup again.
+    local m = ns.FindMember(key)
+    local name = (s.rolls[key] and s.rolls[key].name) or s.passed[key] or (m and m.name)
+    if not name then return end
     s.rolls[key] = nil
+    s.passed[key] = nil
+    s.allIn = nil
     if ns.BoardRemove then ns.BoardRemove(name) end
     local secs = math.max(1, math.ceil(s.ends - GetTime()))
     if not s.open then
@@ -981,7 +986,7 @@ function ns.RemoveRoll(key)
     end
     SendChat(("Roll again for %s: %s. %d sec."):format(s.link, ns.RollText(), secs), "WHISPER", ns.WhisperName(name))
     if ns.SendStart then ns.SendStart(s.link, secs, name) end
-    Print(("Removed %s's roll. They can roll again (%d sec)."):format(name, secs))
+    Print(("%s can roll again (%d sec)."):format(name, secs))
     Changed()
 end
 

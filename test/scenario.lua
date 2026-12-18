@@ -1064,3 +1064,34 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (simple roll)")
+
+-- right click a Passed or Timed out row: that player gets the popup again
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" }, { "Kostas", "Dawn", "MAGE" } }; LOOTMETHOD = { "group" }
+  ns.session = nil
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r")
+  ns.OnPass("Maria-Stone")
+  ns.StopRoll()
+  local function ghost(name)
+    for _, row in ipairs(OKSLootRollFrame.rows) do
+      if row:IsShown() and not row.r and row.name._text == name then return row end
+    end
+  end
+  check(ghost("Maria Stone") and ghost("Kostas Dawn"), "pass and timeout rows")
+  ADDONMSG = {}
+  ghost("Kostas Dawn"):GetScript("OnClick")(ghost("Kostas Dawn"), "RightButton")
+  RunTimers()
+  local w
+  for _, a in ipairs(ADDONMSG) do if a.m:sub(1, 2) == "S\t" and a.ch == "WHISPER" then w = a.target end end
+  check(w and w:find("Kostas") and ns.session.open and ns.session.only == "kostas dawn", "timed out player gets the popup again: " .. tostring(w))
+  ns.OnSystemMessage("Kostas Dawn rolls 55 (1-100)")
+  check(ns.session.rolls["kostas dawn"] and not ns.session.open, "their roll counts and the roll closes again")
+  ghost("Maria Stone"):GetScript("OnClick")(ghost("Maria Stone"), "RightButton")
+  check(ns.session.passed["maria stone"] == nil and ns.session.only == "maria stone", "a pass can be reopened too")
+  ns.CancelRoll()
+  RunTimers(); if ns.HidePopup then ns.HidePopup() end
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (popup again for one player)")
