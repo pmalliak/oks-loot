@@ -1095,3 +1095,25 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (popup again for one player)")
+
+-- a simple roll while alone shows only Roll and Pass
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  local inRaid, inGroup = IsInRaid, IsInGroup
+  IsInRaid = function() return false end
+  IsInGroup = function() return false end
+  ns.session = nil
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r", true)
+  local pop = OKSLootPopupFrame
+  check(ns.session and ns.session.simple and pop:IsShown(), "solo simple roll shows the popup")
+  check(pop.buttons[1].text._text == "Roll" and pop.buttons[2].text._text == "Pass" and not (pop.buttons[3] and pop.buttons[3]:IsShown()),
+    "only Roll and Pass: " .. tostring(pop.buttons[1].text._text))
+  ROLLS_DONE = {}
+  pop.buttons[1]:Click()
+  check(ROLLS_DONE[1] == "1-100", "it rolls 1-100: " .. tostring(ROLLS_DONE[1]))
+  ns.CancelRoll()
+  IsInRaid, IsInGroup = inRaid, inGroup
+  RunTimers(); if ns.HidePopup then ns.HidePopup() end
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (solo simple roll)")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.2
+
+- Fixed: a simple roll started while you were alone showed the normal loot option buttons, so your roll had the wrong range and was ignored. It now shows only Roll and Pass. In a group it was already right.
+
 ## 0.14.1
 
 - Roll window: right click a "Passed" or "Timed out" row to show the roll popup to that player again, for them only (they also get a whisper). It already worked on a roll; now it works for someone who passed by mistake or missed the timer.

@@ -103,7 +103,9 @@ function ns.SendStart(link, secs, target)
         local hint = ItemHint(link)
         if hint then Send(hint, ch) end
     elseif ns.ShowPopup then
-        ns.ShowPopup(ns.MyName(), link, secs, ns.db.options)   -- solo: show it to yourself
+        -- solo: show it to yourself, with the same buttons a group would get
+        local simple = ns.session and ns.session.simple
+        ns.ShowPopup(ns.MyName(), link, secs, simple and { ns.SIMPLE } or ns.db.options)
     end
 end
 
