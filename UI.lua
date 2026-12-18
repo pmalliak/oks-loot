@@ -5,6 +5,7 @@ local S = ns.Style
 
 local ROW_H = 18
 local MAX_ROLL_ROWS = 25
+local AskReroll
 local COLORS = {
     { 0.35, 0.85, 0.35 }, { 0.95, 0.8, 0.3 }, { 0.45, 0.7, 1 },
     { 0.8, 0.55, 0.95 }, { 0.95, 0.5, 0.5 }, { 0.6, 0.9, 0.9 },
@@ -327,12 +328,12 @@ local function BuildRoll()
         row:SetScript("OnClick", function(self, button)
             if not self.r then
                 -- A Passed or Timed out row: right click gives that player the popup again.
-                if button == "RightButton" and self.ghostKey then ns.RemoveRoll(self.ghostKey) end
+                if button == "RightButton" and self.ghostKey then AskReroll(self.ghostKey, self.name:GetText(), false) end
                 return
             end
             if button == "RightButton" then
                 if roll.selectedKey == self.r.key then roll.selectedKey, roll.manualSelect = nil, nil end
-                ns.RemoveRoll(self.r.key)
+                AskReroll(self.r.key, self.r.name, true)
                 return
             end
             roll.selectedKey = self.r.key; roll.manualSelect = true; RefreshRoll()
@@ -703,6 +704,25 @@ StaticPopupDialogs.OKSLOOT_DELTABLE = {
     end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
+-- Right click on a player in the roll window: ask before their roll is thrown away.
+local rerollKey
+StaticPopupDialogs.OKSLOOT_REROLL = {
+    text = "%s",
+    button1 = YES or "Yes", button2 = NO or "No",
+    OnAccept = function()
+        if rerollKey then ns.RemoveRoll(rerollKey) end
+        rerollKey = nil
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
+function AskReroll(key, name, hasRoll)
+    rerollKey = key
+    name = name or key
+    StaticPopup_Show("OKSLOOT_REROLL", hasRoll
+        and ("Remove %s's roll and let them roll again?"):format(name)
+        or ("Show the roll popup to %s again?"):format(name))
+end
+
 StaticPopupDialogs.OKSLOOT_CANCELROLL = {
     text = "Cancel this roll for everyone?\nThe item is not given to anyone and the popups close.",
     button1 = "Cancel the roll", button2 = "Keep rolling",
