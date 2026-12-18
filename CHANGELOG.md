@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.3
+
+- Roll window: right click on a player now asks first ("Remove X's roll and let them roll again?" or "Show the roll popup to X again?"), so a stray right click cannot throw a roll away.
+
 ## 0.14.2
 
 - Fixed: a simple roll started while you were alone showed the normal loot option buttons, so your roll had the wrong range and was ignored. It now shows only Roll and Pass. In a group it was already right.
