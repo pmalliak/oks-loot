@@ -1117,3 +1117,17 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (solo simple roll)")
+
+-- mage scrolls in the consumables list
+do
+  local C = ns.Cons
+  local function has(spec, key)
+    for _, r in ipairs(C.SPECS[spec].rows) do if r.key == key then return r.on end end
+    return nil
+  end
+  check(has("MAGE:fire", "sc_fire") == true and has("MAGE:fire", "sc_cat") == true, "fire mage: greater flame imbue and cat familiar, ticked")
+  check(has("MAGE:frost", "sc_frost") == true and has("MAGE:arcane", "sc_arc") == true, "frost and arcane imbues")
+  check(C.ROW.sc_fire.items[1] == 277500 and C.ROW.sc_frost.items[1] == 277501 and C.ROW.sc_cat.items[1] == 277493, "scroll item ids")
+  check(has("WARLOCK:destro", "sc_fire") == nil, "only mages get them")
+end
+print("ALL OK (mage scrolls)")
