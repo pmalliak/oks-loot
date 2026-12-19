@@ -13,7 +13,7 @@ ns.Cons = C
 
 C.KIND_LABEL = {
     flask = "Flask (one, stays through death)", elixir = "Elixirs and juju (one per row, lost on death)",
-    food = "Food and drink (lost on death)", weapon = "Weapon", world = "Blasted Lands buff (one)",
+    food = "Food and drink (lost on death)", weapon = "Weapon and mage scrolls", world = "Blasted Lands buff (one)",
     potion = "Potions (one per pull)", protect = "Potions (one per pull)",
 }
 -- Minutes a buff lasts when the tooltip does not say.
@@ -25,7 +25,7 @@ C.MIN_PULLS = 2
 -- them. Items are best first, then the alternatives. Taken from the consumable
 -- tables of Wowhead's class guides for WoW: Forever (patch 1.60.1) and its
 -- "Consumables for Raiding Overview" guide; labels are our own words.
--- No explosives, scrolls or things a class makes for itself.
+-- No explosives or things a class makes for itself, except the mage scrolls Panos asked for.
 local function R(kind, label, items, one) return { kind = kind, label = label, items = items, one = one } end
 C.ROW = {
     -- Flask: one at a time, 2 hours, stays through death.
@@ -76,6 +76,12 @@ C.ROW = {
     w_ret = R("weapon", "Oil or stone", { 3824, 3829, 20749, 12404 }),
     w_wiz = R("weapon", "Oil", { 20750, 20746, 20744 }),
     w_mana = R("weapon", "Oil", { 20747, 20750, 20746 }),
+    -- Mage scrolls (Forever): a staff imbue goes on top of the oil, one at a time, 1 hour.
+    -- The cat familiar is its own buff, 1 hour.
+    sc_fire = R("weapon", "Staff imbue scroll", { 277500, 277502, 277497, 277494 }),
+    sc_frost = R("weapon", "Staff imbue scroll", { 277501, 277502, 277496, 277494 }),
+    sc_arc = R("weapon", "Staff imbue scroll", { 277502, 277500, 277501, 277494 }),
+    sc_cat = R("weapon", "Familiar scroll", { 277493 }),
     -- Blasted Lands: one buff, and only one of each fits in your bags.
     bl_tank = R("world", "Buff", { 8411, 8412, 8410 }, true),
     bl_str = R("world", "Buff", { 8410, 8412 }, true),
@@ -134,9 +140,9 @@ local SPEC = {
         { "surv", "Survival", HUNTER:format("str w_stone") },
     },
     MAGE = {
-        { "arcane", "Arcane", CASTER:format("fire") },
-        { "fire", "Fire", CASTER:format("fire+") },
-        { "frost", "Frost", CASTER:format("frost+") },
+        { "arcane", "Arcane", (CASTER:format("fire"):gsub("w_wiz%+", "w_wiz+ sc_arc+ sc_cat+")) },
+        { "fire", "Fire", (CASTER:format("fire+"):gsub("w_wiz%+", "w_wiz+ sc_fire+ sc_cat+")) },
+        { "frost", "Frost", (CASTER:format("frost+"):gsub("w_wiz%+", "w_wiz+ sc_frost+ sc_cat+")) },
     },
     ROGUE = {
         { "assa", "Assassination", ROGUE }, { "combat", "Combat", ROGUE }, { "sub", "Subtlety", ROGUE },

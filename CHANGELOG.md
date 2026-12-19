@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+
+- Consumables, mages: the mage scrolls are in the list. A "Staff imbue scroll" row (Greater Flame for fire, Greater Frost for frost, Precision for arcane, with the other imbues as alternatives to click) and a "Familiar scroll" row (Scroll of Cat Familiar). Both are ticked from the start and counted at one per hour of raid.
+
 ## 0.14.3
 
 - Roll window: right click on a player now asks first ("Remove X's roll and let them roll again?" or "Show the roll popup to X again?"), so a stray right click cannot throw a roll away.
