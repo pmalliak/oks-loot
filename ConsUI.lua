@@ -4,7 +4,7 @@ local S = ns.Style
 local M = ns.Market
 local C = ns.Cons
 
-local ROW_H, VISIBLE, ALTS = 20, 15, 5
+local ROW_H, VISIBLE, ALTS = 20, 21, 5   -- 21 rows fill the window down to the "To buy" line
 local pane
 
 local function TimeText(minutes)
@@ -309,8 +309,9 @@ function ns.RefreshCons()
         if sp then
             local mine = sp.key == my.spec
             b:SetText(sp.label)
-            S.Edge(b, mine and S.ACCENT or S.EDGE)
-            b.text:SetTextColor(mine and 1 or 0.7, mine and 1 or 0.7, mine and 1 or 0.7)
+            S.Select(b, mine)
+            if S.look == "wow" then b.text:SetTextColor(1, mine and 1 or 0.82, mine and 1 or 0)
+            else b.text:SetTextColor(mine and 1 or 0.7, mine and 1 or 0.7, mine and 1 or 0.7) end
         end
     end
     if not p.hours:HasFocus() then p.hours:SetText(my.hours) end

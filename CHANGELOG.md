@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0
+
+- Look "WoW": rebuilt from the game's own parts, on every window and popup and not only in Options. Windows, the roll popup and the buy list get the game's dialog border, buttons and tabs are the game's red buttons, text boxes are the game's input boxes, the x is the game's red close button, and list rows are faint bands without lines. In the roll popup each option keeps its colour as a bar under the label. The Flat look is unchanged.
+- History: the button is now "Post" and posts the loot of the table you are looking at, everything awarded since that table was last reset.
+- Consumables: the list shows 21 rows instead of 15 and fills the window down to the "To buy" line.
+
 ## 0.17.0
 
 - History: one list per +1 table. A "Table" button on top opens a list of the tables (and "All tables"); it follows the table in use until you pick another. The paging by raid day is gone: the list is continuous, newest first, with the date on each line. "Post last raid" posts the newest raid day of the list.

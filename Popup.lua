@@ -80,15 +80,20 @@ local function Build()
     pop.status:SetPoint("TOP", 0, -68)
     pop.status:Hide()
 
-    pop.close = CreateFrame("Button", nil, pop)
-    pop.close:SetSize(16, 16)
-    pop.close:SetPoint("TOPRIGHT", -4, -4)
-    pop.close.text = S.Text(pop.close, "GameFontDisable", "CENTER")
-    pop.close.text:SetPoint("CENTER")
-    pop.close.text:SetText("x")
-    pop.close:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
-    pop.close:SetScript("OnLeave", function(self) self.text:SetTextColor(0.5, 0.5, 0.5) end)
-    pop.close:SetScript("OnClick", function() pop:Hide() end)
+    if S.look == "wow" then
+        pop.close = S.CloseButton(pop, function() pop:Hide() end)
+        pop.close:SetPoint("TOPRIGHT", -1, -1)
+    else
+        pop.close = CreateFrame("Button", nil, pop)
+        pop.close:SetSize(16, 16)
+        pop.close:SetPoint("TOPRIGHT", -4, -4)
+        pop.close.text = S.Text(pop.close, "GameFontDisable", "CENTER")
+        pop.close.text:SetPoint("CENTER")
+        pop.close.text:SetText("x")
+        pop.close:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+        pop.close:SetScript("OnLeave", function(self) self.text:SetTextColor(0.5, 0.5, 0.5) end)
+        pop.close:SetScript("OnClick", function() pop:Hide() end)
+    end
 
     pop.rows, pop.free, pop.data, pop.passed = {}, {}, {}, {}
     pop:SetScript("OnHide", function(self)
@@ -106,6 +111,19 @@ local PASS_COLOR = { 0.6, 0.6, 0.6 }
 
 local function Paint(b, hover)
     local c = b.tint or PASS_COLOR
+    if S.look == "wow" then
+        -- the game's red button keeps its own face: the option's colour is a bar under
+        -- the label, and the label turns white under the mouse
+        if not b.bar then
+            b.bar = b:CreateTexture(nil, "OVERLAY")
+            b.bar:SetPoint("BOTTOMLEFT", 6, 3)
+            b.bar:SetPoint("BOTTOMRIGHT", -6, 3)
+            b.bar:SetHeight(2)
+        end
+        b.bar:SetColorTexture(c[1], c[2], c[3], 1)
+        if hover then b.text:SetTextColor(1, 1, 1) else b.text:SetTextColor(1, 0.82, 0) end
+        return
+    end
     local k = hover and 0.38 or 0.2
     S.Fill(b, { c[1] * k, c[2] * k, c[3] * k, 1 })
     S.Edge(b, { c[1], c[2], c[3], hover and 1 or 0.85 })

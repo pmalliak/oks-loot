@@ -66,8 +66,8 @@ local function Window(name, key, w, h, title, dx, dy)
     f.title = S.Text(f, "GameFontNormal")
     f.title:SetPoint("TOPLEFT", 10, -8)
     f.title:SetText("|cffffd100OKS|r " .. title)
-    f.close = S.IconButton(f, "x", function() f:Hide() end)
-    f.close:SetPoint("TOPRIGHT", -6, -6)
+    f.close = S.CloseButton(f, function() f:Hide() end)
+    f.close:SetPoint("TOPRIGHT", S.look == "wow" and -2 or -6, S.look == "wow" and -2 or -6)
     -- Escape closes the main window, never the roll window: a running roll must not
     -- vanish (for everyone) because of a stray key press.
     if key ~= "roll" then tinsert(UISpecialFrames, name) end
@@ -77,14 +77,18 @@ end
 
 -- A flat one-line edit box. onCommit(text) returns ok, err; on error the old text comes back.
 local function Edit(parent, width, onCommit, numeric)
-    local e = CreateFrame("EditBox", nil, parent, S.TEMPLATE)
+    -- wow look: the game's own input box
+    local wow = S.look == "wow"
+    local e = CreateFrame("EditBox", nil, parent, wow and "InputBoxTemplate" or S.TEMPLATE)
     e:SetSize(width, 18)
     e:SetAutoFocus(false)
     e:SetFontObject(GameFontHighlightSmall)
     e:SetTextInsets(4, 4, 0, 0)
     if numeric then e:SetNumeric(true) end
-    S.Flat(e)
-    S.Fill(e, { 0.03, 0.035, 0.04, 1 })
+    if not wow then
+        S.Flat(e)
+        S.Fill(e, { 0.03, 0.035, 0.04, 1 })
+    end
     local function commit(self)
         if self.committing then return end
         self.committing = true
@@ -101,8 +105,10 @@ local function Edit(parent, width, onCommit, numeric)
         self:ClearFocus()
     end)
     e:SetScript("OnEditFocusLost", commit)
-    e:SetScript("OnEditFocusGained", function(self) S.Edge(self, S.ACCENT) end)
-    e:HookScript("OnEditFocusLost", function(self) S.Edge(self, S.EDGE) end)
+    if not wow then
+        e:SetScript("OnEditFocusGained", function(self) S.Edge(self, S.ACCENT) end)
+        e:HookScript("OnEditFocusLost", function(self) S.Edge(self, S.EDGE) end)
+    end
     return e
 end
 
@@ -215,7 +221,7 @@ local function RefreshRoll()
     if sel then
         local c = direct and S.BTN_TEXT or { 0.6, 0.6, 0.6 }
         roll.award.text:SetTextColor(c[1], c[2], c[3])
-        S.Edge(roll.award, direct and S.GOLD or S.EDGE)
+        S.Select(roll.award, direct, S.GOLD)
     end
     local o = sel and ns.OptionById(sel.id)
     roll.plusToggle:SetShown(o and o.plus or false)
@@ -1013,18 +1019,10 @@ local function BuildHistoryPane(hp)
     hp:EnableMouseWheel(true)
     hp:SetScript("OnMouseWheel", function(_, d) hp.offset = math.max(0, (hp.offset or 0) - d * 3); RefreshMain() end)
 
-    local post = S.Button(hp, "Post last raid", 110, 20, function()
-        -- the newest raid day of the table shown
-        local items = ns.HistoryOf(hp.shownTable)
-        local first = items[1]
-        if not first then return end
-        local day = date("%Y-%m-%d", first.t)
-        local list = {}
-        for _, e in ipairs(items) do
-            if date("%Y-%m-%d", e.t) ~= day then break end
-            if e.id ~= "log" and e.id ~= "undo" then list[#list + 1] = e end
-        end
-        ns.Say(("Loot %s %s:"):format(day, first.zone or ""))
+    local post = S.Button(hp, "Post", 60, 20, function()
+        local list, title = ns.HistoryToPost(hp.shownTable)
+        if #list == 0 then return ns.Print("Nothing to post: no loot in this list yet.") end
+        ns.Say(title)
         for i = #list, 1, -1 do
             local e = list[i]
             if (e.name or "") == "" then
@@ -1033,7 +1031,7 @@ local function BuildHistoryPane(hp)
                 ns.Say(("%s - %s (%s)"):format(e.link or "?", e.name, e.label or "?"))
             end
         end
-    end, "Post the loot of the newest raid day in this list in raid or party chat.")
+    end, "Post the loot of the table you are looking at in raid or party chat: everything awarded since that table was last reset. With All tables: the newest raid day.")
     post:SetPoint("BOTTOMLEFT", 10, 10)
     hp.editButtons = { post }
 end

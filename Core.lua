@@ -955,6 +955,29 @@ function ns.HistoryOf(tableId)
     return out
 end
 
+-- What the Post button of History sends: the awards (no log lines) of one table
+-- since it was last reset, newest first; for "all", the newest raid day.
+function ns.HistoryToPost(tableId)
+    local items, list = ns.HistoryOf(tableId), {}
+    if not tableId or tableId == "all" then
+        local day
+        for _, e in ipairs(items) do
+            if e.id ~= "log" and e.id ~= "undo" then
+                day = day or date("%Y-%m-%d", e.t)
+                if date("%Y-%m-%d", e.t) ~= day then break end
+                list[#list + 1] = e
+            end
+        end
+        return list, ("Loot %s:"):format(day or "")
+    end
+    for _, e in ipairs(items) do
+        -- a reset leaves a log line that holds what everyone had ("name=...")
+        if e.id == "log" and e.had and e.had:find("=", 1, true) then break end
+        if e.id ~= "log" and e.id ~= "undo" then list[#list + 1] = e end
+    end
+    return list, ("Loot, %s:"):format(ns.TableName(tableId))
+end
+
 ---------------------------------------------------------------------------
 -- Chat out. Only call these from a click: Forever may block chat that an
 -- addon sends from a timer or an event.
