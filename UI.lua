@@ -472,6 +472,7 @@ local function RefreshPlus()
     pp.table:SetText("Table: " .. ns.TableName())
     local list = PlusRows()
     pp.offset = math.max(0, math.min(pp.offset or 0, #list - VISIBLE))
+    pp.bar:Update(pp.offset, VISIBLE, #list)
     for i = 1, VISIBLE do
         local row, e = pp.rows[i], list[i + pp.offset]
         if e then
@@ -509,6 +510,7 @@ local function RefreshHistory()
     hp.pick:SetText("Table: " .. (tb == "all" and "All tables" or ns.TableName(tb)))
     hp.raidLabel:SetText(#items == 0 and "Nothing here yet." or ("%d lines"):format(#items))
     hp.offset = math.max(0, math.min(hp.offset or 0, #items - VISIBLE))
+    hp.bar:Update(hp.offset, VISIBLE, #items)
     for i = 1, VISIBLE do
         local row, e = hp.rows[i], items[i + hp.offset]
         if e then
@@ -859,6 +861,8 @@ local function BuildPlusPane(pp)
     end
     pp:EnableMouseWheel(true)
     pp:SetScript("OnMouseWheel", function(_, d) pp.offset = math.max(0, (pp.offset or 0) - d * 3); RefreshMain() end)
+    pp.bar = S.ScrollBar(pp, VISIBLE * (ROW_H + 2) - 2, function(o) pp.offset = o; RefreshMain() end)
+    pp.bar:SetPoint("TOPRIGHT", -1, top - 14)
     pp.empty = S.Text(pp, "GameFontDisableSmall", "CENTER")
     pp.empty:SetPoint("TOP", 0, top - 30)
     pp.empty:SetText("No players yet. Join a group or award an item.")
@@ -1018,6 +1022,8 @@ local function BuildHistoryPane(hp)
     end
     hp:EnableMouseWheel(true)
     hp:SetScript("OnMouseWheel", function(_, d) hp.offset = math.max(0, (hp.offset or 0) - d * 3); RefreshMain() end)
+    hp.bar = S.ScrollBar(hp, VISIBLE * (ROW_H + 2) - 2, function(o) hp.offset = o; RefreshMain() end)
+    hp.bar:SetPoint("TOPRIGHT", -1, top)
 
     local post = S.Button(hp, "Post", 60, 20, function()
         local list, title = ns.HistoryToPost(hp.shownTable)
