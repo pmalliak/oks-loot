@@ -320,10 +320,26 @@ function ns.IsOfficer(name)
 end
 
 -- Not in a guild = your own copy, full access. In a guild: rank or name decides.
-function ns.AmOfficer()
+-- ns.viewAsMember (this session only, the "Member view" button): an officer looks
+-- at the addon the way a raider has it. The Real functions ignore it, so the
+-- data exchange with the other officers goes on as usual.
+function ns.AmOfficerReal()
     if not (IsInGuild and IsInGuild()) then return true end
     if ns.IsMasterLooter() then return true end
-    return ns.AmGuildOfficer()
+    return ns.AmGuildOfficerReal()
+end
+
+function ns.AmOfficer()
+    if ns.viewAsMember then return false end
+    return ns.AmOfficerReal()
+end
+
+function ns.SetMemberView(on)
+    on = on and ns.AmOfficerReal() and true or false
+    if (ns.viewAsMember or false) == on then return end
+    ns.viewAsMember = on or nil
+    if ns.ApplyRollBind then ns.ApplyRollBind() end
+    if ns.OnDataChanged then ns.OnDataChanged() end
 end
 
 -- The Guild Master and the guild's officer ranks: only they choose who the loot officers are.
@@ -346,9 +362,14 @@ end
 
 -- The Guild Master, the officers and the loot officers named in Options (not a
 -- master looter who is none of these): they own the Options.
-function ns.AmGuildOfficer()
+function ns.AmGuildOfficerReal()
     if ns.AmRankOfficer() then return true end
     return ns.ListHas(ns.db.officers, ns.MyName() or "")
+end
+
+function ns.AmGuildOfficer()
+    if ns.viewAsMember then return false end
+    return ns.AmGuildOfficerReal()
 end
 
 function ns.CanManageOfficers()

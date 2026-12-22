@@ -620,7 +620,10 @@ RefreshMain = function()
     main.plusPane.readOnly:SetText(officer and ns.WhyNoEdit() or "Read only. The loot officers keep these numbers.")
     for _, b in ipairs(main.histPane.editButtons) do b:SetShown(edit) end
     main.tabs.options.text:SetText(master and "Options" or "Settings")
-    main.ver:SetText((ns.IsMasterLooter() and "Master looter" or officer and "Loot officer" or "Raider, read only") .. "  v" .. ns.version)
+    local real = ns.AmOfficerReal()
+    main.memberView:SetShown(real)
+    main.memberView.text:SetText(ns.viewAsMember and "Back to officer view" or "Member view")
+    main.ver:SetText((ns.viewAsMember and "|cffffd100Member view|r" or ns.IsMasterLooter() and "Master looter" or officer and "Loot officer" or "Raider, read only") .. "  v" .. ns.version)
     if main.tab == "plus" then RefreshPlus()
     elseif main.tab == "history" then RefreshHistory()
     elseif main.tab == "cons" then if ns.RefreshCons then ns.RefreshCons() end
@@ -1276,6 +1279,11 @@ local function BuildMain()
         pane:SetPoint("BOTTOMRIGHT", 0, 0)
         main.panes[key] = pane
     end
+    -- Officers: look at the addon the way a raider has it. Closing the window ends it.
+    main.memberView = S.Button(main, "Back to officer view", 130, 20, function() ns.SetMemberView(not ns.viewAsMember) end,
+        "See the addon the way a member of the guild has it: read only lists, the Settings page in place of Options, no roll-out keys. Click again to go back. It also ends when you close this window.")
+    main.memberView:SetPoint("TOPRIGHT", -10, -28)
+    main:HookScript("OnHide", function() ns.SetMemberView(false) end)
     main.plusPane, main.histPane, main.optPane = main.panes.plus, main.panes.history, main.panes.options
     BuildPlusPane(main.plusPane)
     BuildHistoryPane(main.histPane)

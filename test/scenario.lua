@@ -1131,3 +1131,23 @@ do
   check(has("WARLOCK:destro", "sc_fire") == nil, "only mages get them")
 end
 print("ALL OK (mage scrolls)")
+
+-- member view: an officer looks at the addon as a raider
+do
+  check(ns.AmOfficerReal() and ns.CanEdit() and ns.CanOptions(), "starts as an officer")
+  ns.ToggleMain("plus")
+  local main = OKSLootMainFrame
+  check(main.memberView:IsShown(), "officers have the Member view button")
+  main.memberView:Click()
+  check(ns.viewAsMember == true and not ns.CanEdit() and not ns.CanOptions() and not ns.MayUseRollKey(), "member view: read only")
+  check(ns.AmOfficerReal(), "still an officer for the data exchange")
+  check(main.memberView.text._text == "Back to officer view" and main.memberView:IsShown(), "button reads back: " .. tostring(main.memberView.text._text))
+  ns.ToggleMain("options")
+  check(main.raiderPane:IsShown() and not main.panes.options:IsShown(), "Settings page of a raider")
+  main.memberView:Click()
+  check(not ns.viewAsMember and ns.CanOptions() and main.panes.options:IsShown(), "back to officer")
+  main.memberView:Click()
+  main:Hide()
+  check(not ns.viewAsMember and ns.CanEdit(), "closing the window ends member view")
+end
+print("ALL OK (member view)")
