@@ -369,6 +369,8 @@ function C.Rows()
             local bank = math.max(0, have - bags)   -- still in the bank: take it out before the raid
             local buy = math.max(0, need - have)
             local mats, matsCost, matsUnknown = C.MatsFor(item.id, buy)
+            -- Ask for the material names now, so the cost tooltip has them when it opens.
+            for _, m in ipairs(mats or {}) do M.ItemName(m.id) end
             local quest = C.MADE and C.MADE[item.id] and C.MADE[item.id].quest or false
             rows[#rows + 1] = {
                 key = e.key, kind = g.kind, label = g.label, items = items, item = item, on = on and true or false,

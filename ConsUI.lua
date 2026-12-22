@@ -202,6 +202,7 @@ local function Build(p)
             local r = row.r
             if not r then return end
             pane.hover = self
+            local missing = false
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(r.item.name, 1, 1, 1)
             if r.buy <= 0 then
@@ -213,6 +214,7 @@ local function Build(p)
                 GameTooltip:AddDoubleLine(r.quest and "Hand in at the quest" or "Buy the materials",
                     (r.matsCost and r.matsCost > 0) and (M.Money(r.matsCost) .. (r.matsUnknown and " +?" or "")) or "no price", 0.4, 0.73, 1, 1, 1, 1)
                 for _, m in ipairs(r.mats) do
+                    if not M.ItemName(m.id) then missing = true end
                     GameTooltip:AddLine(("  %d x %s%s"):format(m.need, M.ItemName(m.id, "(loading name...)"),
                         m.vendor and " |cff888888(vendor)|r" or ""), 0.8, 0.8, 0.8)
                 end
@@ -224,8 +226,20 @@ local function Build(p)
                 end
             end
             GameTooltip:Show()
+            -- A name was still loading: draw the tooltip again by itself while the
+            -- mouse stays here (up to 20 tries, 6 seconds), no need to hover again.
+            if missing and not self.waiting and (self.tries or 0) < 20 then
+                self.waiting = true
+                self.tries = (self.tries or 0) + 1
+                C_Timer.After(0.3, function()
+                    self.waiting = nil
+                    if pane.hover == self and self:IsVisible() then self:GetScript("OnEnter")(self) end
+                end)
+            elseif not missing then
+                self.tries = nil
+            end
         end)
-        row.cost:SetScript("OnLeave", function(self) if pane.hover == self then pane.hover = nil end; GameTooltip:Hide() end)
+        row.cost:SetScript("OnLeave", function(self) if pane.hover == self then pane.hover = nil end; self.tries = nil; GameTooltip:Hide() end)
         row:Hide()
         p.rows[i] = row
     end
@@ -270,6 +284,7 @@ local function Build(p)
     p.src:SetText("Prices: own check, Auctionator, TSM, Naowh")
 
     p:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    pcall(p.RegisterEvent, p, "ITEM_DATA_LOAD_RESULT")   -- the answer to RequestLoadItemDataByID
     p:RegisterEvent("BAG_UPDATE_DELAYED")
     local queued
     p:SetScript("OnEvent", function()

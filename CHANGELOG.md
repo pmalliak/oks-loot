@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.1
+
+- Consumables: the cost tooltip no longer stays on "(loading name...)". The material names are asked for when the list is drawn, and a tooltip that still misses one redraws by itself while the mouse stays on it.
+
 ## 0.16.0
 
 - Officers: a "Member view" button at the top right of the window shows the addon the way a raider has it: read only +1s and History, the Settings page in place of Options, no roll-out keys. Click "Back to officer view" to return. It also ends when you close the window or reload.
