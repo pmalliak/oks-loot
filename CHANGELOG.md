@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.2
+
+- Look "WoW": the rows of the roll popup were white. Rows are dark bands again.
+
 ## 0.18.1
 
 - Look "WoW": the window background is nearly solid, so the text is easy to read over the game world.
