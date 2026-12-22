@@ -17,9 +17,107 @@ local function TimeText(minutes)
     return ("%d m"):format(minutes)
 end
 
+-- The small window for a row of your own, or one more item on a row.
+local dlg
+local function ShowDialog(mode, r)
+    local p = pane
+    if not dlg then
+        dlg = CreateFrame("Frame", nil, p, S.TEMPLATE)
+        dlg:SetSize(330, 196)
+        dlg:SetPoint("CENTER", 0, 20)
+        dlg:SetFrameStrata("DIALOG")
+        dlg:EnableMouse(true)
+        S.Flat(dlg); S.Fill(dlg, S.BG); S.Shadow(dlg)
+        dlg.title = S.Text(dlg, "GameFontNormal"); dlg.title:SetPoint("TOPLEFT", 12, -10); dlg.title:SetWidth(300)
+        local function Label(text, y)
+            local t = S.Text(dlg, "GameFontHighlightSmall"); t:SetPoint("TOPLEFT", 12, y); t:SetText(text)
+            return t
+        end
+        local function keep() return true end
+        dlg.catLabel = Label("Category", -38)
+        dlg.cat = S.Button(dlg, "", 206, 20, function(self)
+            local function set(kind, cat, text) dlg.kind, dlg.catName = kind, cat; self:SetText(text); dlg.newCat:SetText("") end
+            if MenuUtil and MenuUtil.CreateContextMenu then
+                MenuUtil.CreateContextMenu(self, function(_, root)
+                    root:CreateTitle("Category")
+                    for _, k in ipairs(C.USER_KINDS) do root:CreateButton(k[2], function() set(k[1], nil, k[2]) end) end
+                    local own = C.Categories()
+                    if #own > 0 then root:CreateDivider(); root:CreateTitle("Your own") end
+                    for _, name in ipairs(own) do root:CreateButton(name, function() set(nil, name, name) end) end
+                end)
+            else
+                -- No menu API: each click steps to the next kind.
+                local at = 0
+                for i, k in ipairs(C.USER_KINDS) do if k[1] == dlg.kind then at = i end end
+                local k = C.USER_KINDS[at % #C.USER_KINDS + 1]
+                set(k[1], nil, k[2])
+            end
+        end, "Where the row goes: one of the list's categories, or one of your own.")
+        dlg.cat:SetPoint("TOPLEFT", 108, -34)
+        dlg.newLabel = Label("or a new one", -62)
+        dlg.newCat = ns.EditBox(dlg, 200, keep); dlg.newCat:SetPoint("TOPLEFT", 112, -60)
+        dlg.forLabel = Label("For (short name)", -86)
+        dlg.label = ns.EditBox(dlg, 200, keep); dlg.label:SetPoint("TOPLEFT", 112, -84)
+        Label("Item", -110)
+        dlg.item = ns.EditBox(dlg, 200, keep); dlg.item:SetPoint("TOPLEFT", 112, -108)
+        -- Drop an item from your bags on the box.
+        local function Drop(self)
+            if not GetCursorInfo then return end
+            local kind, id, link = GetCursorInfo()
+            if kind == "item" then
+                self:SetText(link or tostring(id))
+                if ClearCursor then ClearCursor() end
+            end
+        end
+        dlg.item:SetScript("OnReceiveDrag", Drop)
+        dlg.item:HookScript("OnMouseDown", Drop)
+        local hint = S.Text(dlg, "GameFontDisableSmall"); hint:SetPoint("TOPLEFT", 12, -132); hint:SetWidth(306)
+        if hint.SetWordWrap then hint:SetWordWrap(true) end
+        hint:SetText("Click the Item box, then shift-click an item in your bags, or drag it onto the box. An item ID works too.")
+        local ok = S.Button(dlg, "Add", 80, 20, function()
+            local item = C.ItemFromText(dlg.item:GetText())
+            local done, err
+            if dlg.mode == "alt" then
+                done, err = C.AddAlt(dlg.key, item)
+            else
+                local new = ns.Clean(dlg.newCat:GetText() or "")
+                local kind, cat = dlg.kind, dlg.catName
+                if new ~= "" then kind, cat = nil, new end
+                done, err = C.AddRow(dlg.label:GetText(), kind, cat, item)
+            end
+            if not done then return ns.Print(err or "That did not work.") end
+            dlg:Hide()
+            ns.RefreshCons()
+        end, nil, true)
+        ok:SetPoint("BOTTOMRIGHT", -12, 10)
+        local cancel = S.Button(dlg, "Cancel", 70, 20, function() dlg:Hide() end)
+        cancel:SetPoint("RIGHT", ok, "LEFT", -6, 0)
+        -- A shift-click on an item goes into the Item box while it has the cursor.
+        local function Insert(link)
+            if dlg:IsShown() and dlg.item:HasFocus() and type(link) == "string" then dlg.item:SetText(link) end
+        end
+        if hooksecurefunc then
+            if ChatFrameUtil and ChatFrameUtil.InsertLink then pcall(hooksecurefunc, ChatFrameUtil, "InsertLink", Insert) end
+            if ChatEdit_InsertLink then pcall(hooksecurefunc, "ChatEdit_InsertLink", Insert) end
+        end
+    end
+    dlg.mode, dlg.key = mode, r and r.key
+    local row = mode ~= "alt"
+    for _, w in ipairs({ dlg.catLabel, dlg.cat, dlg.newLabel, dlg.newCat, dlg.forLabel, dlg.label }) do w:SetShown(row) end
+    dlg.title:SetText(row and "Add a row of your own" or ("One more item for: " .. (r and r.label or "")))
+    if row and not dlg.kind and not dlg.catName then
+        dlg.kind = C.USER_KINDS[2][1]
+        dlg.cat:SetText(C.USER_KINDS[2][2])
+    end
+    dlg.newCat:SetText(""); dlg.label:SetText(""); dlg.item:SetText("")
+    dlg:Show()
+    if dlg.Raise then dlg:Raise() end
+end
+ns.ConsDialog = ShowDialog
+
 local function PickMenu(row)
     local r = row.r
-    if not r or #r.items < 2 then return end
+    if not r then return end
     local my = C.My()
     local function choose(info)
         my.pick[r.key] = info.id
@@ -28,15 +126,29 @@ local function PickMenu(row)
     end
     if MenuUtil and MenuUtil.CreateContextMenu then
         MenuUtil.CreateContextMenu(row.pick, function(_, root)
-            root:CreateTitle(r.label .. " (bring one)")
+            root:CreateTitle(r.label .. (#r.items > 1 and " (bring one)" or ""))
             for i, info in ipairs(r.items) do
                 local price = M.Price(info.id)
                 local text = ("%s  |cff888888%s%s|r"):format(info.name,
                     i == 1 and "best" or "", price and ((i == 1 and ", " or "") .. M.ShortMoney(price)) or "")
                 root:CreateButton(text, function() choose(info) end)
             end
+            -- Your own changes to this row.
+            root:CreateDivider()
+            root:CreateButton("Add another item to this row...", function() ShowDialog("alt", r) end)
+            local mine = r.custom and r.custom.items or r.extra or {}
+            for _, id in ipairs(mine) do
+                if not (r.custom and #mine == 1) then
+                    root:CreateButton("Remove: " .. (M.ItemName(id) or ("item " .. id)), function()
+                        C.RemoveAlt(r.key, id); ns.RefreshCons()
+                    end)
+                end
+            end
+            if r.custom then
+                root:CreateButton("|cffff6060Remove this row|r", function() C.RemoveRow(r.custom.id); ns.RefreshCons() end)
+            end
         end)
-    else
+    elseif #r.items > 1 then
         -- No menu API: each click steps to the next lower rank.
         local at = 1
         for i, info in ipairs(r.items) do if info.id == r.item.id then at = i end end
@@ -135,6 +247,7 @@ local function Build(p)
             if #r.items > 1 then
                 GameTooltip:AddLine("The icons to the right do not stack with this one. Click one to bring it instead.", 0.5, 0.8, 1, true)
             end
+            GameTooltip:AddLine(r.custom and "Click: add another item to this row, or remove the row." or "Click: pick another one, or add an item of your own to this row.", 0.5, 0.8, 1, true)
             if r.minutes then GameTooltip:AddLine("Lasts " .. TimeText(r.minutes), 0.8, 0.8, 0.8) end
             if r.have > r.haveItem then
                 GameTooltip:AddLine(("You own %d of this one and %d of the others in this row. All of them count."):format(r.haveItem, r.have - r.haveItem), 0.8, 0.8, 0.8, true)
@@ -284,9 +397,12 @@ local function Build(p)
         M.CheckPrices(only)
     end, "At the auction house: look up today's price of everything ticked and of its materials.")
     p.check:SetPoint("LEFT", p.list, "RIGHT", 6, 0)
+    p.addRow = S.Button(p, "Add row", 70, 20, function() ShowDialog("row") end,
+        "Add a row of your own: an item the list does not have, in one of its categories or in a category you name. To add one more item to a row that is there, click the row's item.")
+    p.addRow:SetPoint("LEFT", p.check, "RIGHT", 6, 0)
     p.src = S.Text(p, "GameFontDisableSmall", "RIGHT")
     p.src:SetPoint("BOTTOMRIGHT", -12, 14)
-    p.src:SetText("Prices: own check, Auctionator, TSM, Naowh")
+    p.src:SetText("Prices: own, Auctionator, TSM, Naowh")
 
     p:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     pcall(p.RegisterEvent, p, "ITEM_DATA_LOAD_RESULT")   -- the answer to RequestLoadItemDataByID
@@ -325,7 +441,7 @@ function ns.RefreshCons()
     -- What the list shows: a header line before each kind, then its rows.
     local lines, last = {}, nil
     for _, r in ipairs(rows) do
-        local head = C.KIND_LABEL[r.kind]
+        local head = r.cat or C.KIND_LABEL[r.kind]
         if head ~= last then lines[#lines + 1] = { head = head }; last = head end
         lines[#lines + 1] = r
     end

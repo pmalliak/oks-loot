@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0
+
+- Consumables can be changed to your own needs (kept per character):
+  - "Add row" at the bottom adds a row of your own: pick one of the list's categories or type the name of a new category, give it a short name, and drop or shift-click the item into the Item box (an item ID works too). A new category gets its own heading at the end of the list.
+  - Click the item of any row to add another item to that row (an alternative that does the same job), to remove an item you added, or to remove a row of your own.
+
 ## 0.18.4
 
 - Lists that scroll (+1s, History, Consumables) have a scroll bar on the right when there is more than fits. Drag it, click it, or use the mouse wheel. Consumables also says under the list how many lines are below.

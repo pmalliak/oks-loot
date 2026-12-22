@@ -1169,3 +1169,39 @@ do
   ns.db.history = keep
 end
 print("ALL OK (history post, wow look)")
+
+-- consumables: own rows, own categories, extra alternatives
+do
+  local C = ns.Cons
+  local my = C.My()
+  local keepSpec = my.spec
+  my.spec = "WARRIOR:arms"
+  ITEMS[900001] = { "Test Tonic", 10, "Increases Stamina by 5 for 1 hour." }
+  ITEMS[900002] = { "Test Brew", 10, "Use: A drink." }
+  ITEMS[900003] = { "Test Root", 10, "Increases Agility by 1 for 1 hour." }
+  local function find(key) for i, r in ipairs(C.Rows()) do if r.key == key then return r, i end end end
+  check(C.ItemFromText("|cffffffff|Hitem:900001::::|h[Test Tonic]|h|r") == 900001 and C.ItemFromText(" 900002 ") == 900002 and C.ItemFromText("") == nil, "item from link, id, empty")
+  local a = C.AddRow("Stamina", "elixir", nil, 900001)
+  local ra, ia = find("u" .. a.id)
+  check(ra and ra.kind == "elixir" and ra.on and ra.item.id == 900001 and not ra.cat, "own row joins Elixirs")
+  local rows = C.Rows()
+  check(rows[ia - 1].kind == "elixir" and (not rows[ia + 1] or rows[ia + 1].kind ~= "elixir"), "after the last elixir row")
+  local b = C.AddRow("Drink", nil, "My extras", 900002)
+  local rb = find("u" .. b.id)
+  check(rb and rb.cat == "My extras" and rb.need == 1 and C.Categories()[1] == "My extras", "own category, one by default")
+  check(select(2, C.AddRow("x", nil, "", 900002)) ~= nil and select(2, C.AddRow("x", "elixir", nil, nil)) ~= nil, "needs a category and an item")
+  check(C.AddAlt("agi", 900003) and not C.AddAlt("agi", 900003) and not C.AddAlt("agi", 13452), "extra alternative once, no doubles")
+  local agi = find("agi")
+  check(agi.items[#agi.items].id == 900003 and agi.extra[1] == 900003, "alternative shows on the built-in row")
+  check(C.AddAlt("u" .. b.id, 900003) and #find("u" .. b.id).items == 2, "alternative on an own row")
+  check(C.RemoveAlt("agi", 900003) and not find("agi").extra, "alternative removed")
+  check(C.RemoveAlt("u" .. b.id, 900002) and C.RemoveAlt("u" .. b.id, 900003) and not find("u" .. b.id), "own row goes with its last item")
+  check(C.RemoveRow(a.id) and not find("u" .. a.id) and #my.rows == 0, "own row removed")
+  -- the window: Add row button and dialog
+  ns.ToggleMain("cons")
+  local p = OKSLootMainFrame.panes.cons
+  check(p.addRow and p.addRow:IsShown(), "Add row button")
+  p.addRow:Click()
+  my.spec = keepSpec
+end
+print("ALL OK (own consumables)")
