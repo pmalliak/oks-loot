@@ -329,6 +329,51 @@ function S.Toggle(parent, label, onClick)
     return c
 end
 
+-- A thin scroll bar for a list that scrolls by rows. It shows only when the list
+-- is longer than what fits. Drag the thumb or click the track; onScroll(offset).
+-- Call bar:Update(offset, visible, total) whenever the list is drawn.
+function S.ScrollBar(parent, height, onScroll)
+    local bar = CreateFrame("Button", nil, parent)
+    bar:SetSize(8, height)
+    bar.h = height
+    bar.track = bar:CreateTexture(nil, "BACKGROUND")
+    bar.track:SetAllPoints()
+    bar.track:SetColorTexture(1, 1, 1, 0.1)
+    bar.thumb = bar:CreateTexture(nil, "ARTWORK")
+    bar.thumb:SetWidth(8)
+    bar.thumb:SetColorTexture(S.ACCENT[1], S.ACCENT[2], S.ACCENT[3], 0.9)
+    bar.offset, bar.visible, bar.total = 0, 1, 1
+    function bar:Update(offset, visible, total)
+        self.offset, self.visible, self.total = offset, visible, total
+        if total <= visible then self:Hide(); return end
+        self:Show()
+        local th = math.max(18, self.h * visible / total)
+        self.thumb:ClearAllPoints()
+        self.thumb:SetPoint("TOP", 0, -(self.h - th) * (offset / (total - visible)))
+        self.thumb:SetHeight(th)
+    end
+    local function FromCursor(self)
+        local _, y = GetCursorPosition()
+        local scale, top = self:GetEffectiveScale(), self:GetTop()
+        if not (y and scale and top) then return end
+        local frac = math.max(0, math.min(1, (top - y / scale) / self.h))
+        local off = math.floor(frac * (self.total - self.visible) + 0.5)
+        if off ~= self.offset then onScroll(off) end
+    end
+    bar:SetScript("OnMouseDown", function(self) FromCursor(self); self:SetScript("OnUpdate", FromCursor) end)
+    bar:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
+    bar:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+    bar:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("The list is longer", 1, 1, 1)
+        GameTooltip:AddLine("Drag this, or use the mouse wheel over the list.", nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function() GameTooltip_Hide() end)
+    bar:Hide()
+    return bar
+end
+
 -- A small grey icon with no border, white under the mouse: the buttons in
 -- EllesmereUI's damage meter header. `glyph` is a texture path, or text.
 function S.IconButton(parent, glyph, onClick, tip, title)

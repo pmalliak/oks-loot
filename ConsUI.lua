@@ -245,6 +245,11 @@ local function Build(p)
     end
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, d) p.offset = math.max(0, (p.offset or 0) - d * 3); ns.RefreshCons() end)
+    p.bar = S.ScrollBar(p, VISIBLE * (ROW_H + 2) - 2, function(o) p.offset = o; ns.RefreshCons() end)
+    p.bar:SetPoint("TOPRIGHT", -1, top - 14)
+    -- said in words too, right under the list
+    p.more = S.Text(p, "GameFontNormalSmall", "RIGHT")
+    p.more:SetPoint("BOTTOMRIGHT", -14, 40)
 
     p.empty = S.Text(p, "GameFontDisableSmall", "CENTER")
     p.empty:SetPoint("TOP", 0, top - 60)
@@ -325,6 +330,11 @@ function ns.RefreshCons()
         lines[#lines + 1] = r
     end
     p.offset = math.max(0, math.min(p.offset or 0, #lines - VISIBLE))
+    p.bar:Update(p.offset, VISIBLE, #lines)
+    local below, above = #lines - VISIBLE - p.offset, p.offset
+    if below > 0 then p.more:SetText(("%d more below, scroll down"):format(below))
+    elseif above > 0 then p.more:SetText("End of the list, scroll up for the rest")
+    else p.more:SetText("") end
     for i = 1, VISIBLE do
         local row, r = p.rows[i], lines[i + p.offset]
         local isHead = r and r.head

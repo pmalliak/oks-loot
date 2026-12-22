@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.4
+
+- Lists that scroll (+1s, History, Consumables) have a scroll bar on the right when there is more than fits. Drag it, click it, or use the mouse wheel. Consumables also says under the list how many lines are below.
+
 ## 0.18.3
 
 - Settings page of members: the loot options list showed only its first line. Every option is on its own line again.
