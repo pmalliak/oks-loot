@@ -251,7 +251,7 @@ end
 
 local pushQueued = false
 function ns.QueueOfficerPush()
-    if pushQueued or not ns.AmOfficer() or not (IsInGuild and IsInGuild()) then return end
+    if pushQueued or not ns.AmOfficerReal() or not (IsInGuild and IsInGuild()) then return end
     pushQueued = true
     C_Timer.After(3, function()
         pushQueued = false
@@ -463,7 +463,7 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         -- Any guild member may ask; officers answer when their data differs (the +1s merge,
         -- and an asker who is ahead sends back what we lack).
         -- One answer is enough: an officer who sees another answer first stays quiet.
-        if ns.Key(sender) == me or not ns.AmOfficer() then return end
+        if ns.Key(sender) == me or not ns.AmOfficerReal() then return end
         local theirs = tonumber(msg:match("^R\t(%d+)") or "0") or 0
         if (ns.db.updated or 0) == theirs then return end
         if #ns.db.history == 0 and next(ns.db.plusOnes) == nil then return end

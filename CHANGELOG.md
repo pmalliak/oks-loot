@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0
+
+- Officers: a "Member view" button at the top right of the window shows the addon the way a raider has it: read only +1s and History, the Settings page in place of Options, no roll-out keys. Click "Back to officer view" to return. It also ends when you close the window or reload.
+
 ## 0.15.1
 
 - +1s and History: the list shows 25 rows instead of 16, so a 20 man raid fits without scrolling. The window keeps its size, the rows use the empty space that was under the list.
