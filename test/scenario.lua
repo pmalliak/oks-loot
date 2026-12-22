@@ -191,9 +191,8 @@ check(#raids >= 2, "raids grouped: " .. #raids)
 SlashCmdList.OKSLOOT("history")
 check(OKSLootMainFrame:IsShown() and OKSLootMainFrame.panes.history:IsShown(), "history tab")
 local hp = OKSLootMainFrame.histPane
-check(hp.raidLabel._text:find("Barrow Deeps"), "newest raid first " .. hp.raidLabel._text)
-hp.prev:Click()
-check(hp.raidLabel._text:find("Hyjal Summit"), "older raid")
+check(hp.pick.text._text == "Table: " .. ns.TableName() and hp.rows[1].e == ns.db.history[#ns.db.history], "history of the table in use, newest first: " .. tostring(hp.pick.text._text))
+check(#ns.HistoryOf("all") == #ns.db.history and #ns.HistoryOf("nosuch") == 0, "history per table")
 -- undo via right click
 local before = ns.GetPlus("Kostas Dawn", "msneed")
 local row1 = hp.rows[1]

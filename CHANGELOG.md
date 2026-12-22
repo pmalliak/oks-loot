@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0
+
+- History: one list per +1 table. A "Table" button on top opens a list of the tables (and "All tables"); it follows the table in use until you pick another. The paging by raid day is gone: the list is continuous, newest first, with the date on each line. "Post last raid" posts the newest raid day of the list.
+- Options and Settings: Look opens a list to pick from (Auto, WoW, Flat) instead of changing on every click.
+
 ## 0.16.1
 
 - Consumables: the cost tooltip no longer stays on "(loading name...)". The material names are asked for when the list is drawn, and a tooltip that still misses one redraws by itself while the mouse stays on it.

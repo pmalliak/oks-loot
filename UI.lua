@@ -494,23 +494,20 @@ end
 
 local function RefreshHistory()
     local hp = main.histPane
-    local raids = ns.Raids()
-    hp.raidIndex = math.max(1, math.min(hp.raidIndex or 1, #raids))
-    local r = raids[hp.raidIndex]
-    hp.prev:SetEnabled(hp.raidIndex < #raids)
-    hp.next:SetEnabled(hp.raidIndex > 1)
-    if r then
-        hp.raidLabel:SetText(("%s  %s  (%d items)"):format(r.day, r.zone, #r.items))
-    else
-        hp.raidLabel:SetText("Nothing awarded yet.")
-    end
-    local items = r and r.items or {}
+    -- One list per +1 table, newest first. The table shown follows the table in use
+    -- until you pick another one here.
+    local tb = hp.tableId
+    if tb ~= "all" and not ns.TableById(tb) then tb = ns.db.activeTable end
+    local items = ns.HistoryOf(tb)
+    hp.shownTable = tb
+    hp.pick:SetText("Table: " .. (tb == "all" and "All tables" or ns.TableName(tb)))
+    hp.raidLabel:SetText(#items == 0 and "Nothing here yet." or ("%d lines"):format(#items))
     hp.offset = math.max(0, math.min(hp.offset or 0, #items - VISIBLE))
     for i = 1, VISIBLE do
         local row, e = hp.rows[i], items[i + hp.offset]
         if e then
             row.e = e
-            row.when:SetText(date("%H:%M", e.t))
+            row.when:SetText(date("%d/%m %H:%M", e.t))
             row.item:SetText(e.link)
             row.who:SetText(e.name ~= "" and e.name or "|cff888888-|r")
             local c = ns.OptionById(e.id) and OptionColor(e.id) or S.TEXT
@@ -670,13 +667,31 @@ end
 -- The look changes when the windows are built again, so offer a reload.
 local LOOK_NAMES = { auto = "Auto", wow = "WoW", flat = "Flat" }
 function ns.LookText() return "Look: " .. (LOOK_NAMES[ns.db.look] or "Auto") end
-local function NextLook()
-    local order = { auto = "wow", wow = "flat", flat = "auto" }
-    ns.db.look = order[ns.db.look] or "wow"
+local function SetLook(look)
+    ns.db.look = look
     RefreshMain()
     if ns.Style.Resolve(ns.db.look) ~= ns.Style.look then StaticPopup_Show("OKSLOOT_LOOK") end
 end
-local LOOK_TIP = "WoW: the game's own look. Flat: the EllesmereUI look. Auto: Flat when EllesmereUI is loaded, else WoW. Needs a reload."
+-- A list to pick from (a dropdown). Without the menu API a click steps to the next look.
+local function NextLook(self)
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        MenuUtil.CreateContextMenu(self, function(_, root)
+            root:CreateTitle("Look")
+            for _, k in ipairs({ "auto", "wow", "flat" }) do
+                local text = k == "auto" and "Auto (Flat with EllesmereUI, else WoW)" or k == "wow" and "WoW (the game's own look)" or "Flat (the EllesmereUI look)"
+                if root.CreateRadio then
+                    root:CreateRadio(text, function() return (ns.db.look or "auto") == k end, function() SetLook(k) end)
+                else
+                    root:CreateButton(((ns.db.look or "auto") == k and "|cff40ff40" or "") .. text, function() SetLook(k) end)
+                end
+            end
+        end)
+        return
+    end
+    local order = { auto = "wow", wow = "flat", flat = "auto" }
+    SetLook(order[ns.db.look] or "wow")
+end
+local LOOK_TIP = "Click to pick the look from a list. WoW: the game's own look. Flat: the EllesmereUI look. Auto: Flat when EllesmereUI is loaded, else WoW. Needs a reload."
 StaticPopupDialogs.OKSLOOT_LOOK = {
     text = "Reload the interface now to change the look?",
     button1 = YES or "Yes", button2 = "Later",
@@ -901,12 +916,28 @@ local function BuildPlusPane(pp)
 end
 
 local function BuildHistoryPane(hp)
-    hp.prev = S.Button(hp, "<", 24, 20, function() hp.raidIndex = (hp.raidIndex or 1) + 1; hp.offset = 0; RefreshMain() end, "Older raid")
-    hp.prev:SetPoint("TOPLEFT", 10, 2)
-    hp.next = S.Button(hp, ">", 24, 20, function() hp.raidIndex = (hp.raidIndex or 1) - 1; hp.offset = 0; RefreshMain() end, "Newer raid")
-    hp.next:SetPoint("LEFT", hp.prev, "RIGHT", 4, 0)
-    hp.raidLabel = S.Text(hp, "GameFontHighlight")
-    hp.raidLabel:SetPoint("LEFT", hp.next, "RIGHT", 10, 0)
+    -- Which +1 table's history: a list to pick from, the table in use by default.
+    hp.pick = S.Button(hp, "Table: Main", 190, 20, function(self)
+        local function set(id) hp.tableId = id; hp.offset = 0; RefreshMain() end
+        if MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(self, function(_, root)
+                root:CreateTitle("History of")
+                for _, t in ipairs(ns.db.tables) do
+                    root:CreateButton((t.id == hp.shownTable and "|cff40ff40" or "") .. t.name, function() set(t.id) end)
+                end
+                root:CreateDivider()
+                root:CreateButton((hp.shownTable == "all" and "|cff40ff40" or "") .. "All tables", function() set("all") end)
+            end)
+        else
+            -- No menu API: each click steps to the next table, then All tables.
+            local _, i = ns.TableById(hp.shownTable)
+            local nxt = i and ns.db.tables[i + 1]
+            set(nxt and nxt.id or (i and "all") or ns.db.tables[1].id)
+        end
+    end, "Show the history of one +1 table: what was awarded and every change by hand. It follows the table in use until you pick another one.")
+    hp.pick:SetPoint("TOPLEFT", 10, 2)
+    hp.raidLabel = S.Text(hp, "GameFontDisableSmall")
+    hp.raidLabel:SetPoint("LEFT", hp.pick, "RIGHT", 10, 0)
 
     local top = -28
     hp.rows = {}
@@ -916,10 +947,10 @@ local function BuildHistoryPane(hp)
         row:SetPoint("TOPLEFT", 10, top - (i - 1) * (ROW_H + 2))
         S.Flat(row)
         row:RegisterForClicks("RightButtonUp")
-        row.when = S.Text(row, "GameFontDisableSmall"); row.when:SetPoint("LEFT", 4, 0); row.when:SetWidth(36)
-        row.item = S.Text(row); row.item:SetPoint("LEFT", 42, 0); row.item:SetWidth(180)
-        row.who = S.Text(row); row.who:SetPoint("LEFT", 226, 0); row.who:SetWidth(120)
-        row.cat = S.Text(row); row.cat:SetPoint("LEFT", 350, 0); row.cat:SetWidth(90)
+        row.when = S.Text(row, "GameFontDisableSmall"); row.when:SetPoint("LEFT", 4, 0); row.when:SetWidth(70)
+        row.item = S.Text(row); row.item:SetPoint("LEFT", 78, 0); row.item:SetWidth(180)
+        row.who = S.Text(row); row.who:SetPoint("LEFT", 262, 0); row.who:SetWidth(120)
+        row.cat = S.Text(row); row.cat:SetPoint("LEFT", 386, 0); row.cat:SetWidth(90)
         row.roll = S.Text(row, nil, "RIGHT"); row.roll:SetPoint("RIGHT", -6, 0); row.roll:SetWidth(30)
         row:SetScript("OnClick", function(self)
             if self.e and ns.CanEdit() and self.e.id == "log" and self.e.had then
@@ -982,20 +1013,27 @@ local function BuildHistoryPane(hp)
     hp:EnableMouseWheel(true)
     hp:SetScript("OnMouseWheel", function(_, d) hp.offset = math.max(0, (hp.offset or 0) - d * 3); RefreshMain() end)
 
-    local post = S.Button(hp, "Post raid to chat", 110, 20, function()
-        local raids = ns.Raids()
-        local r = raids[hp.raidIndex or 1]
-        if not r then return end
-        ns.Say(("Loot %s %s:"):format(r.day, r.zone))
-        for i = #r.items, 1, -1 do
-            local e = r.items[i]
+    local post = S.Button(hp, "Post last raid", 110, 20, function()
+        -- the newest raid day of the table shown
+        local items = ns.HistoryOf(hp.shownTable)
+        local first = items[1]
+        if not first then return end
+        local day = date("%Y-%m-%d", first.t)
+        local list = {}
+        for _, e in ipairs(items) do
+            if date("%Y-%m-%d", e.t) ~= day then break end
+            if e.id ~= "log" and e.id ~= "undo" then list[#list + 1] = e end
+        end
+        ns.Say(("Loot %s %s:"):format(day, first.zone or ""))
+        for i = #list, 1, -1 do
+            local e = list[i]
             if (e.name or "") == "" then
                 ns.Say(("%s - %s"):format(e.link or "?", e.label or "?"))
             else
                 ns.Say(("%s - %s (%s)"):format(e.link or "?", e.name, e.label or "?"))
             end
         end
-    end, "Post this raid's loot in raid or party chat.")
+    end, "Post the loot of the newest raid day in this list in raid or party chat.")
     post:SetPoint("BOTTOMLEFT", 10, 10)
     hp.editButtons = { post }
 end
