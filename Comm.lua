@@ -27,23 +27,44 @@ local function RawSend(msg, channel, target)
 end
 
 -- Queue messages; send a few per second; retry for a while when blocked.
+-- Roll messages (raid, party, whisper) go before the guild data exchange, which can be
+-- hundreds of chunks: a roll-out must never wait behind it. Each class keeps its order.
+local function Now() return (GetTime and GetTime()) or 0 end
 local function Pump()
     if #outbox == 0 then sending = false; return end
     sending = true
-    local m = outbox[1]
+    local now = Now()
+    local index
+    for i, m in ipairs(outbox) do            -- the first roll message
+        if not m.bulk then
+            if (m.next or 0) <= now then index = i end
+            break
+        end
+    end
+    if not index then
+        for i, m in ipairs(outbox) do        -- else the first guild chunk
+            if m.bulk then
+                if (m.next or 0) <= now then index = i end
+                break
+            end
+        end
+    end
+    if not index then C_Timer.After(1, Pump); return end      -- everything waits for a retry
+    local m = outbox[index]
     if RawSend(m.msg, m.channel, m.target) then
-        table.remove(outbox, 1)
+        table.remove(outbox, index)
         C_Timer.After(0.15, Pump)
     else
         m.tries = (m.tries or 0) + 1
-        if m.tries > 40 then table.remove(outbox, 1) end   -- about 7 minutes
-        C_Timer.After(10, Pump)
+        if m.tries > 40 then table.remove(outbox, index) end
+        m.next = now + (m.bulk and 10 or 3)   -- blocked (a boss fight, the game's limit): try again later
+        C_Timer.After(0.5, Pump)
     end
 end
 
 local function Send(msg, channel, target)
     if #msg > 255 then return end
-    outbox[#outbox + 1] = { msg = msg, channel = channel, target = target }
+    outbox[#outbox + 1] = { msg = msg, channel = channel, target = target, bulk = channel == "GUILD" }
     if not sending then Pump() end
 end
 ns.CommSend = Send
@@ -102,6 +123,13 @@ function ns.SendStart(link, secs, target)
         Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), ch)
         local hint = ItemHint(link)
         if hint then Send(hint, ch) end
+        -- Your own popup opens at once. It does not wait for the message to come back
+        -- from the server (the copy that does come back is skipped in OnAddonMessage).
+        if ns.ShowPopup and (ns.db.popup or not ns.CanOptions()) then
+            local simple = ns.session and ns.session.simple
+            ns.ownStart = { t = Now(), item = tostring(itemID) }
+            ns.ShowPopup(ns.MyName(), link, secs, simple and { ns.SIMPLE } or ns.db.options)
+        end
     elseif ns.ShowPopup then
         -- solo: show it to yourself, with the same buttons a group would get
         local simple = ns.session and ns.session.simple
@@ -401,6 +429,12 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         local secs, opts, itemID = msg:match("^S\t(%d+)\t(.-)\t(%d+)$")
         if not secs or not MayRollOut(sender) then return end
         if not ns.db.popup and ns.CanOptions() then return end     -- only the GM and officers may turn it off
+        -- my own roll-out to the group: the popup is already open
+        if channel ~= "WHISPER" and ns.Key(sender) == me and ns.ownStart then
+            local own = ns.ownStart
+            ns.ownStart = nil
+            if own.item == itemID and Now() - own.t < 60 then return end
+        end
         local list = {}
         for label, max in opts:gmatch("([^,~]+)~(%d+)") do list[#list + 1] = { label = label, max = tonumber(max) } end
         if #list > 0 and ns.ShowPopup then

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.2
+
+- Roll-out: your own roll popup opens the moment you start the roll. It no longer waits for the message to come back from the server.
+- Roll messages (start, rolls, winner, end) now go out before the guild data exchange, and a blocked data message no longer holds them for 10 seconds. This was the likely cause of popups showing up seconds late for everyone.
+
 ## 0.19.1
 
 - The pick lists (tables, History table, Look, consumable items and categories) are bigger: larger text and wider.
