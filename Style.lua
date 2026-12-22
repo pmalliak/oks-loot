@@ -1,5 +1,6 @@
--- Style.lua: two looks. "wow" is the game's own look (rounded tooltip border, red
--- buttons with gold text, check boxes) and is the default. "flat" matches
+-- Style.lua: two looks. "wow" is the game's own look, built from the game's own
+-- parts (dialog border, red panel buttons, input boxes, check boxes, the red close
+-- button) on every window and popup, and is the default. "flat" matches
 -- EllesmereUI: charcoal panels, 1 pixel grey borders, peach accent, pill switches.
 -- S.Apply(look) picks one at load, before any frame is built.
 local ADDON, ns = ...
@@ -31,7 +32,7 @@ local LOOKS = {
         GOLD = { 0.85, 0.62, 0.25, 1 }, TEXT = { 0.86, 0.86, 0.86 }, BTN_TEXT = { 0.86, 0.86, 0.86 },
     },
     wow = {
-        BG = { 0.04, 0.04, 0.07, 0.94 }, PANEL = { 0.1, 0.1, 0.14, 0.9 },
+        BG = { 0, 0, 0, 0.55 }, PANEL = { 1, 1, 1, 0.06 },
         BTN = { 0.38, 0.05, 0.04, 1 }, BTN_HOVER = { 0.6, 0.09, 0.07, 1 },
         EDGE = { 0.45, 0.42, 0.36, 1 }, ACCENT = { 1, 0.82, 0, 1 },
         GOLD = { 1, 0.82, 0, 1 }, TEXT = { 1, 1, 1 }, BTN_TEXT = { 1, 0.82, 0 },
@@ -58,13 +59,21 @@ end
 
 local FLAT = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
 -- The game's own window: tooltip background with the rounded grey border.
-local WOW_WINDOW = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
+local WOW_WINDOW = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+    tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 } }
+local WOW_PLAIN = { bgFile = WHITE }      -- rows and fills: a faint band, no line around it
+local WOW_BUTTON = "UIPanelButtonTemplate"
 
 local function Fill(f, c, a)
     if f.SetBackdropColor then f:SetBackdropColor(c[1], c[2], c[3], a or c[4]) end
 end
 local function Edge(f, c)
+    if f.wowBorder then
+        -- the game's dialog border around a window: tint it, plain when asked for the usual grey
+        if c == S.EDGE then f.wowBorder:SetBackdropBorderColor(1, 1, 1, 1)
+        else f.wowBorder:SetBackdropBorderColor(c[1], c[2], c[3], c[4] or 1) end
+        return
+    end
     if f.SetBackdropBorderColor then f:SetBackdropBorderColor(c[1], c[2], c[3], c[4] or 1) end
 end
 S.Fill, S.Edge = Fill, Edge
@@ -99,7 +108,7 @@ end
 -- Flat panel. With r, g, b, a it uses that fill; otherwise the row colour.
 function S.Flat(f, r, g, b, a)
     if f.SetBackdrop then
-        f:SetBackdrop(FLAT)
+        f:SetBackdrop(S.look == "wow" and WOW_PLAIN or FLAT)
         if r then f:SetBackdropColor(r, g, b, a or 1) else Fill(f, S.PANEL) end
         Edge(f, S.EDGE)
     else
@@ -118,7 +127,62 @@ function S.Text(parent, font, justify)
 end
 
 -- A flat button. `primary` gives it the gold border, like EllesmereUI's Close.
+-- The game's own red button. b.text is its label, as on the flat one.
+local function WowLabel(b, label)
+    if b.SetNormalFontObject and GameFontNormalSmall then
+        b:SetNormalFontObject(GameFontNormalSmall)
+        if GameFontHighlightSmall then b:SetHighlightFontObject(GameFontHighlightSmall) end
+        if GameFontDisableSmall then b:SetDisabledFontObject(GameFontDisableSmall) end
+    end
+    if b.SetText then b:SetText(label or "") end
+    local fs = b.GetFontString and b:GetFontString() or b.Text
+    if type(fs) ~= "table" or not fs.SetText then
+        fs = S.Text(b, "GameFontNormalSmall", "CENTER")
+        fs:SetPoint("CENTER", 0, 0)
+        fs:SetText(label or "")
+    end
+    b.text = fs
+    b.SetText = function(self, t) self.text:SetText(t) end
+    b.GetText = function(self) return self.text:GetText() end
+end
+
+local function WowButton(parent, label, width, height, onClick, tip)
+    local b = CreateFrame("Button", nil, parent, WOW_BUTTON)
+    b:SetSize(width, height or 20)
+    WowLabel(b, label)
+    b:SetScript("OnClick", onClick)
+    b:SetScript("OnEnter", function(self)
+        if tip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(label, 1, 1, 1)
+            GameTooltip:AddLine(tip, nil, nil, nil, true)
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function() GameTooltip_Hide() end)
+    return b
+end
+
+-- Mark a button as the chosen one of a group (a spec, a direct award).
+function S.Select(b, on, color)
+    if S.look == "wow" then
+        if on and b.LockHighlight then b:LockHighlight() elseif b.UnlockHighlight then b:UnlockHighlight() end
+        return
+    end
+    Edge(b, on and (color or S.ACCENT) or S.EDGE)
+end
+
+-- The x that closes a window: the game's red close button in the wow look.
+function S.CloseButton(parent, onClick)
+    if S.look ~= "wow" then return S.IconButton(parent, "x", onClick) end
+    local b = CreateFrame("Button", nil, parent, "UIPanelCloseButton")
+    b:SetSize(22, 22)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
 function S.Button(parent, label, width, height, onClick, tip, primary)
+    if S.look == "wow" then return WowButton(parent, label, width, height, onClick, tip) end
     local b = CreateFrame("Button", nil, parent, S.TEMPLATE)
     b:SetSize(width, height or 20)
     S.Flat(b)
@@ -156,6 +220,25 @@ end
 
 -- A tab: text with a peach line under it when selected.
 function S.Tab(parent, label, onClick)
+    if S.look == "wow" then
+        -- a row of the game's buttons; the open tab stays lit, with white text
+        local t = CreateFrame("Button", nil, parent, WOW_BUTTON)
+        WowLabel(t, label)
+        t:SetSize((t.text:GetStringWidth() or 60) + 28, 22)
+        t.SetSelected = function(self, on)
+            self.on = on and true or false
+            if on then
+                if self.LockHighlight then self:LockHighlight() end
+                self.text:SetTextColor(1, 1, 1)
+            else
+                if self.UnlockHighlight then self:UnlockHighlight() end
+                self.text:SetTextColor(1, 0.82, 0)
+            end
+        end
+        t:SetScript("OnClick", onClick)
+        t:SetSelected(false)
+        return t
+    end
     local t = CreateFrame("Button", nil, parent)
     t.text = S.Text(t, "GameFontHighlight", "CENTER")
     t.text:SetPoint("CENTER", 0, 1)
@@ -303,13 +386,24 @@ function S.Shadow(f, size, alpha)
     size, alpha = size or 6, alpha or 0.7
     if f.shadow then return end
     if S.look == "wow" then
-        -- The game's look: no soft shadow, the window gets the rounded border.
-        f.shadow = true
-        if f.SetBackdrop then
-            f:SetBackdrop(WOW_WINDOW)
-            Fill(f, S.BG)
-            f:SetBackdropBorderColor(0.8, 0.8, 0.8, 1)
+        -- The game's look: the dialog border (the one of the game's own popups) around
+        -- the window. It sits on a frame a little larger than the window, so nothing
+        -- inside has to move. The window keeps a plain dark fill for readable text.
+        local border = CreateFrame("Frame", nil, f, S.TEMPLATE)
+        border:SetPoint("TOPLEFT", -9, 9)
+        border:SetPoint("BOTTOMRIGHT", 9, -9)
+        border:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1))
+        if border.SetBackdrop then
+            border:SetBackdrop(WOW_WINDOW)
+            border:SetBackdropColor(1, 1, 1, 1)
+            border:SetBackdropBorderColor(1, 1, 1, 1)
         end
+        if f.SetBackdrop then
+            f:SetBackdrop(WOW_PLAIN)
+            Fill(f, S.BG)
+        end
+        f.wowBorder = border.SetBackdropBorderColor and border or nil
+        f.shadow = border
         return
     end
     local holder = CreateFrame("Frame", nil, f)

@@ -1150,3 +1150,22 @@ do
   check(not ns.viewAsMember and ns.CanEdit(), "closing the window ends member view")
 end
 print("ALL OK (member view)")
+
+-- History: Post sends the loot of the table shown, since its last reset
+do
+  local keep = ns.db.history
+  local tb = ns.db.activeTable
+  ns.db.history = {
+    { t = 1000, zone = "A", link = "old", name = "X", id = "msneed", label = "MS", tb = tb },
+    { t = 2000, zone = "A", link = "Reset", name = "", id = "log", had = "X=1", tb = tb },
+    { t = 3000, zone = "A", link = "new1", name = "X", id = "msneed", label = "MS", tb = tb },
+    { t = 3500, zone = "A", link = "note", name = "", id = "log", tb = tb },
+    { t = 4000, zone = "A", link = "new2", name = "Y", id = "msneed", label = "MS", tb = tb },
+  }
+  local list, title = ns.HistoryToPost(tb)
+  check(#list == 2 and list[1].link == "new2" and list[2].link == "new1", "post: awards since the reset, no log lines: " .. #list)
+  check(title:find(ns.TableName(tb), 1, true), "post title names the table")
+  check(ns.Style.look == "wow" and OKSLootMainFrame.shadow and OKSLootMainFrame.tabs.plus.text, "wow look builds windows, tabs")
+  ns.db.history = keep
+end
+print("ALL OK (history post, wow look)")
