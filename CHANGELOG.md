@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.1
+
+- Look "WoW": the window background is nearly solid, so the text is easy to read over the game world.
+
 ## 0.18.0
 
 - Look "WoW": rebuilt from the game's own parts, on every window and popup and not only in Options. Windows, the roll popup and the buy list get the game's dialog border, buttons and tabs are the game's red buttons, text boxes are the game's input boxes, the x is the game's red close button, and list rows are faint bands without lines. In the roll popup each option keeps its colour as a bar under the label. The Flat look is unchanged.
