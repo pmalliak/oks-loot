@@ -129,8 +129,19 @@ BLOCK_ADDON = true
 ns.CommSend("X", "GUILD")
 check(#ADDONMSG == 0, "blocked")
 BLOCK_ADDON = false
+NOW = NOW + 20      -- the retry waits for its time
 RunTimers()
 check(#ADDONMSG == 1, "retried after block")
+-- a roll message goes out before waiting guild chunks, and a blocked chunk does not hold it
+ADDONMSG = {}
+BLOCK_ADDON = true
+ns.CommSend("D1", "GUILD"); ns.CommSend("D2", "GUILD")
+BLOCK_ADDON = false
+ns.CommSend("S1", "RAID")
+RunTimers()
+check(#ADDONMSG >= 1 and ADDONMSG[1].m == "S1", "roll message first: " .. tostring(ADDONMSG[1] and ADDONMSG[1].m))
+NOW = NOW + 20; RunTimers()
+check(#ADDONMSG == 3 and ADDONMSG[2].m == "D1" and ADDONMSG[3].m == "D2", "guild chunks follow in order")
 ns.db = saveDB; OKSLootDB = saveDB; RAID = saveRaid
 
 -- tie + reroll
@@ -657,6 +668,7 @@ do
   RAID = { RAID[1], { "Panos", "Malliak", "MAGE" } }
   ns.ShowPopup = function() shown = shown + 1 end
   GUILD, GUILD_RANK, ns.db.officerRank, ns.db.popup = true, 5, 0, false
+  ns.ownStart = nil
   ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100\t19019", "RAID", "Panos-Malliak")
   check(shown == 1, "raider gets the popup even when the old setting is off " .. shown)
   GUILD_RANK = 0
@@ -1205,3 +1217,21 @@ do
   my.spec = keepSpec
 end
 print("ALL OK (own consumables)")
+
+-- the starter's own popup opens at once, without waiting for the message to come back
+do
+  local raid1, lm1, sess = RAID, LOOTMETHOD, ns.session
+  ns.session = nil
+  if ns.HidePopup then ns.HidePopup() end
+  local inRaid = IsInRaid
+  IsInRaid = function() return true end
+  BLOCK_ADDON = true          -- nothing reaches the server
+  ns.SendStart("|cffa335ee|Hitem:19019::::|h[Thunderfury]|h|r", 30)
+  check(OKSLootPopupFrame and OKSLootPopupFrame:IsShown(), "own popup shown at once")
+  BLOCK_ADDON = false
+  NOW = NOW + 20; RunTimers()
+  IsInRaid = inRaid
+  if ns.HidePopup then ns.HidePopup() end
+  RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
+end
+print("ALL OK (own popup at once)")
