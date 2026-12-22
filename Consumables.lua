@@ -312,6 +312,8 @@ function C.My()
     my.on = my.on or {}              -- [row key] = true/false (nil = default)
     my.need = my.need or {}          -- [row key] = amount typed by hand
     my.mats = my.mats or {}          -- [row key] = true: buy the materials, not the item
+    my.rows = my.rows or {}          -- your own rows: { id, label, kind or nil, cat or nil, items = { itemID, ... } }
+    my.extra = my.extra or {}        -- [row key] = { itemID, ... }: alternatives you added to a row
     return my
 end
 
@@ -326,6 +328,8 @@ end
 function C.NeedFor(g, info, my)
     if g.one then return 1 end
     local minutes = Minutes(g.kind, info)
+    -- A row in a category of your own: by how long it lasts when the tooltip says so, else one.
+    if g.kind == "custom" and not minutes then return 1 end
     -- Potions work at once and share a cooldown: count one per pull. Pulls per hour
     -- follow the wipes per hour, and never fewer than 2.
     if not minutes then return math.max(1, math.ceil(my.hours * math.max(my.wph or 0, C.MIN_PULLS) - 0.001)) end
@@ -344,12 +348,28 @@ function C.Rows()
     local level = UnitLevel("player") or 60
     C.pending = false
     local rows = {}
+    -- The spec's rows, then your own. Each: the row's ids plus the alternatives you added.
+    local entries = {}
     for _, e in ipairs(C.SPECS[my.spec].rows) do
-        local g = C.ROW[e.key]
-        local items = {}
-        for _, id in ipairs(g.items) do
+        entries[#entries + 1] = { key = e.key, on = e.on, g = C.ROW[e.key] }
+    end
+    for _, c in ipairs(my.rows) do
+        entries[#entries + 1] = { key = "u" .. c.id, on = true, custom = c, cat = (not c.kind) and c.cat or nil,
+            g = { kind = c.kind or "custom", label = c.label, items = c.items } }
+    end
+    for _, e in ipairs(entries) do
+        local g = e.g
+        local items, seen = {}, {}
+        local function take(id)
+            if seen[id] then return end
+            seen[id] = true
             local info = C.Info(id)
-            if info and (info.level or 0) <= level then items[#items + 1] = info end
+            -- your own picks are not hidden by level
+            if info and ((info.level or 0) <= level or e.custom) then items[#items + 1] = info end
+        end
+        for _, id in ipairs(g.items) do take(id) end
+        if not e.custom then
+            for _, id in ipairs(my.extra[e.key] or {}) do take(id) end
         end
         if #items > 0 then
             local item = items[1]
@@ -378,10 +398,138 @@ function C.Rows()
                 minutes = Minutes(g.kind, item), price = M.Price(item.id), cost = M.CostFor(item.id, buy),
                 mats = mats, matsCost = matsCost, matsUnknown = matsUnknown, quest = quest,
                 useMats = mats ~= nil and (quest or my.mats[e.key] == true),
+                cat = e.cat, custom = e.custom, extra = (not e.custom) and my.extra[e.key] or nil,
             }
         end
     end
-    return rows
+    -- Your own rows of a built-in kind sit with that kind, after its last row.
+    local out, own = {}, {}
+    for _, r in ipairs(rows) do
+        if r.custom and not r.cat then own[#own + 1] = r else out[#out + 1] = r end
+    end
+    for _, r in ipairs(own) do
+        local at = #out + 1
+        for i = #out, 1, -1 do
+            if not out[i].cat and C.KIND_LABEL[out[i].kind] == C.KIND_LABEL[r.kind] then at = i + 1; break end
+        end
+        table.insert(out, at, r)
+    end
+    -- Rows of one own category stay together, in the order the categories were first used.
+    local plain, cats, byCat = {}, {}, {}
+    for _, r in ipairs(out) do
+        if r.cat then
+            if not byCat[r.cat] then byCat[r.cat] = {}; cats[#cats + 1] = r.cat end
+            table.insert(byCat[r.cat], r)
+        else
+            plain[#plain + 1] = r
+        end
+    end
+    for _, cat in ipairs(cats) do
+        for _, r in ipairs(byCat[cat]) do plain[#plain + 1] = r end
+    end
+    return plain
+end
+
+-- Your own rows and alternatives -----------------------------------------------------
+-- The kinds a row of your own can join, with a short name for the list to pick from.
+C.USER_KINDS = {
+    { "flask", "Flask" }, { "elixir", "Elixirs and juju" }, { "food", "Food and drink" },
+    { "weapon", "Weapon and mage scrolls" }, { "world", "Blasted Lands buff" }, { "potion", "Potions" },
+}
+
+-- An item from what was typed or dropped: a link, an item ID, or the name of an item the game knows.
+function C.ItemFromText(text)
+    text = tostring(text or ""):match("^%s*(.-)%s*$")
+    if text == "" then return nil end
+    local id = tonumber(text:match("item:(%d+)")) or tonumber(text)
+    if not id and C_Item and C_Item.GetItemInfoInstant then
+        local ok, found = pcall(C_Item.GetItemInfoInstant, text)
+        if ok then id = found end
+    end
+    if not id or id <= 0 then return nil end
+    -- an ID the game has no item for
+    if C_Item and C_Item.GetItemInfoInstant then
+        local ok, found = pcall(C_Item.GetItemInfoInstant, id)
+        if ok and not found then return nil end
+    end
+    return math.floor(id)
+end
+
+-- The names of your own categories, in the order they were made.
+function C.Categories()
+    local list, seen = {}, {}
+    for _, c in ipairs(C.My().rows) do
+        if not c.kind and c.cat and not seen[c.cat] then seen[c.cat] = true; list[#list + 1] = c.cat end
+    end
+    return list
+end
+
+-- A row of your own. kind = one of USER_KINDS, or nil with cat = the name of your own category.
+function C.AddRow(label, kind, cat, item)
+    local my = C.My()
+    if not item then return nil, "Drop an item in the box, shift-click one, or type its item ID." end
+    label = ns.Clean and ns.Clean(label or "") or (label or "")
+    cat = ns.Clean and ns.Clean(cat or "") or (cat or "")
+    if not kind and cat == "" then return nil, "Pick a category or type a name for a new one." end
+    my.nextRow = (my.nextRow or 0) + 1
+    local c = { id = my.nextRow, label = label ~= "" and label or "Own", kind = kind, cat = (not kind) and cat or nil, items = { item } }
+    my.rows[#my.rows + 1] = c
+    return c
+end
+
+function C.RemoveRow(id)
+    local my = C.My()
+    for i, c in ipairs(my.rows) do
+        if c.id == id then
+            table.remove(my.rows, i)
+            local key = "u" .. id
+            my.pick[key], my.on[key], my.need[key], my.mats[key] = nil, nil, nil, nil
+            return true
+        end
+    end
+    return false
+end
+
+local function CustomByKey(my, key)
+    local id = tonumber(tostring(key):match("^u(%d+)$"))
+    if not id then return nil end
+    for _, c in ipairs(my.rows) do if c.id == id then return c end end
+end
+
+-- One more item on a row (yours or a built-in one): something else that does the same job.
+function C.AddAlt(key, item)
+    local my = C.My()
+    if not item then return false, "Drop an item in the box, shift-click one, or type its item ID." end
+    local c = CustomByKey(my, key)
+    local list
+    if c then list = c.items
+    else
+        if not C.ROW[key] then return false, "That row is gone." end
+        for _, id in ipairs(C.ROW[key].items) do if id == item then return false, "That item is already on this row." end end
+        my.extra[key] = my.extra[key] or {}
+        list = my.extra[key]
+    end
+    for _, id in ipairs(list) do if id == item then return false, "That item is already on this row." end end
+    list[#list + 1] = item
+    return true
+end
+
+-- Take away an item you added. A row of your own goes when its last item goes.
+function C.RemoveAlt(key, item)
+    local my = C.My()
+    local c = CustomByKey(my, key)
+    local list = c and c.items or my.extra[key]
+    if not list then return false end
+    for i, id in ipairs(list) do
+        if id == item then
+            table.remove(list, i)
+            if my.pick[key] == item then my.pick[key] = nil end
+            if c and #list == 0 then C.RemoveRow(c.id) end
+            if not c and #list == 0 then my.extra[key] = nil end
+            return true
+        end
+    end
+    return false
 end
 
 -- What it takes to make qty of an item: { { id, need, vendor = price or nil }, ... },
