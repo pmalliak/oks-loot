@@ -38,7 +38,7 @@ local function ShowDialog(mode, r)
         dlg.cat = S.Button(dlg, "", 206, 20, function(self)
             local function set(kind, cat, text) dlg.kind, dlg.catName = kind, cat; self:SetText(text); dlg.newCat:SetText("") end
             if MenuUtil and MenuUtil.CreateContextMenu then
-                MenuUtil.CreateContextMenu(self, function(_, root)
+                S.Menu(self, function(_, root)
                     root:CreateTitle("Category")
                     for _, k in ipairs(C.USER_KINDS) do root:CreateButton(k[2], function() set(k[1], nil, k[2]) end) end
                     local own = C.Categories()
@@ -125,7 +125,7 @@ local function PickMenu(row)
         ns.RefreshCons()
     end
     if MenuUtil and MenuUtil.CreateContextMenu then
-        MenuUtil.CreateContextMenu(row.pick, function(_, root)
+        S.Menu(row.pick, function(_, root)
             root:CreateTitle(r.label .. (#r.items > 1 and " (bring one)" or ""))
             for i, info in ipairs(r.items) do
                 local price = M.Price(info.id)

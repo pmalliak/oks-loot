@@ -329,6 +329,38 @@ function S.Toggle(parent, label, onClick)
     return c
 end
 
+-- The game's pick list (context menu), a little bigger than the game makes it:
+-- larger text on every line and a minimum width. build(owner, root) is the usual
+-- builder; root has CreateTitle, CreateButton, CreateRadio, CreateCheckbox, CreateDivider.
+S.MENU_GROW = 3        -- points added to the menu's font
+S.MENU_WIDTH = 200
+local function Bigger(desc)
+    if not (desc and desc.AddInitializer) then return desc end
+    pcall(desc.AddInitializer, desc, function(button)
+        local fs = button and button.fontString
+        if not (fs and fs.GetFont and fs.SetFont) then return end
+        local file, size, flags = fs:GetFont()
+        if not (file and size) then return end
+        if not fs.oksBase then fs.oksBase = size end
+        fs:SetFont(file, fs.oksBase + S.MENU_GROW, flags)
+        if fs.SetTextToFit and fs.GetText then fs:SetTextToFit(fs:GetText()) end
+    end)
+    return desc
+end
+
+function S.Menu(owner, build)
+    return MenuUtil.CreateContextMenu(owner, function(o, root)
+        if root.SetMinimumWidth then pcall(root.SetMinimumWidth, root, S.MENU_WIDTH) end
+        local big = {}
+        function big:CreateTitle(...) return Bigger(root:CreateTitle(...)) end
+        function big:CreateButton(...) return Bigger(root:CreateButton(...)) end
+        function big:CreateDivider(...) return root:CreateDivider(...) end
+        if root.CreateRadio then function big:CreateRadio(...) return Bigger(root:CreateRadio(...)) end end
+        if root.CreateCheckbox then function big:CreateCheckbox(...) return Bigger(root:CreateCheckbox(...)) end end
+        build(o, big)
+    end)
+end
+
 -- A thin scroll bar for a list that scrolls by rows. It shows only when the list
 -- is longer than what fits. Drag the thumb or click the track; onScroll(offset).
 -- Call bar:Update(offset, visible, total) whenever the list is drawn.
