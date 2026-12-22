@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.3
+
+- Settings page of members: the loot options list showed only its first line. Every option is on its own line again.
+
 ## 0.18.2
 
 - Look "WoW": the rows of the roll popup were white. Rows are dark bands again.

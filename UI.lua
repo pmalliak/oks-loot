@@ -1342,6 +1342,10 @@ local function BuildMain()
     rp.look:SetPoint("LEFT", test, "RIGHT", 8, 0)
     local h2 = S.Text(rp, "GameFontNormal"); h2:SetPoint("TOPLEFT", 10, -104); h2:SetText("Loot options (set by the loot officers)")
     rp.opts = S.Text(rp, "GameFontHighlightSmall"); rp.opts:SetPoint("TOPLEFT", 14, -122); rp.opts:SetWidth(400)
+    -- one option per line: let the text run over several lines
+    if rp.opts.SetWordWrap then rp.opts:SetWordWrap(true) end
+    if rp.opts.SetMaxLines then rp.opts:SetMaxLines(0) end
+    if rp.opts.SetJustifyV then rp.opts:SetJustifyV("TOP") end
 
     -- Loot officers who run the loot: their own roll-out settings (not the shared loot options).
     local ml = CreateFrame("Frame", nil, rp)
