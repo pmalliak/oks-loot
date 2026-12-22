@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1
+
+- +1s and History: the list shows 25 rows instead of 16, so a 20 man raid fits without scrolling. The window keeps its size, the rows use the empty space that was under the list.
+
 ## 0.15.0
 
 - Consumables, mages: the mage scrolls are in the list. A "Staff imbue scroll" row (Greater Flame for fire, Greater Frost for frost, Precision for arcane, with the other imbues as alternatives to click) and a "Familiar scroll" row (Scroll of Cat Familiar). Both are ticked from the start and counted at one per hour of raid.

@@ -425,7 +425,7 @@ end
 -- Main window
 ---------------------------------------------------------------------------
 local main
-local VISIBLE = 16
+local VISIBLE = 25     -- rows on the +1s and History tabs: a 20 man raid fits without scrolling
 local NAME_W, COL_W = 216, 62     -- wide enough for the Consumables tab: one width on every tab
 
 local function PoolOptions()
