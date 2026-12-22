@@ -943,6 +943,18 @@ function ns.Raids()
     return list
 end
 
+-- History of one +1 table (nil or "all" = every table), newest first. Entries
+-- from before tables existed, or of a table that was removed, count as Main.
+function ns.HistoryOf(tableId)
+    local out = {}
+    for i = #ns.db.history, 1, -1 do
+        local e = ns.db.history[i]
+        local tb = ns.TableById(e.tb) and e.tb or "main"
+        if not tableId or tableId == "all" or tb == tableId then out[#out + 1] = e end
+    end
+    return out
+end
+
 ---------------------------------------------------------------------------
 -- Chat out. Only call these from a click: Forever may block chat that an
 -- addon sends from a timer or an event.
