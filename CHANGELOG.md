@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1
+
+- The pick lists (tables, History table, Look, consumable items and categories) are bigger: larger text and wider.
+
 ## 0.19.0
 
 - Consumables can be changed to your own needs (kept per character):

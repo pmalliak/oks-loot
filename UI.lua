@@ -683,7 +683,7 @@ end
 -- A list to pick from (a dropdown). Without the menu API a click steps to the next look.
 local function NextLook(self)
     if MenuUtil and MenuUtil.CreateContextMenu then
-        MenuUtil.CreateContextMenu(self, function(_, root)
+        S.Menu(self, function(_, root)
             root:CreateTitle("Look")
             for _, k in ipairs({ "auto", "wow", "flat" }) do
                 local text = k == "auto" and "Auto (Flat with EllesmereUI, else WoW)" or k == "wow" and "WoW (the game's own look)" or "Flat (the EllesmereUI look)"
@@ -888,7 +888,7 @@ local function BuildPlusPane(pp)
             end)
         end
         if MenuUtil and MenuUtil.CreateContextMenu then
-            MenuUtil.CreateContextMenu(self, function(_, root)
+            S.Menu(self, function(_, root)
                 root:CreateTitle("+1 tables")
                 for _, t in ipairs(ns.db.tables) do
                     root:CreateButton((t.id == ns.db.activeTable and "|cff40ff40" or "") .. t.name, function() ns.SetActiveTable(t.id) end)
@@ -930,7 +930,7 @@ local function BuildHistoryPane(hp)
     hp.pick = S.Button(hp, "Table: Main", 190, 20, function(self)
         local function set(id) hp.tableId = id; hp.offset = 0; RefreshMain() end
         if MenuUtil and MenuUtil.CreateContextMenu then
-            MenuUtil.CreateContextMenu(self, function(_, root)
+            S.Menu(self, function(_, root)
                 root:CreateTitle("History of")
                 for _, t in ipairs(ns.db.tables) do
                     root:CreateButton((t.id == hp.shownTable and "|cff40ff40" or "") .. t.name, function() set(t.id) end)
