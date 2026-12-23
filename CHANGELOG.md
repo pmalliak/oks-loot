@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.2
+
+- The roll popup no longer shakes at its border while it grows for new rolls:
+  it is held by its top edge and grows downward in whole pixels.
+
 ## 0.22.1
 
 - +1 table names can be 32 letters long instead of 20, so a name with a full

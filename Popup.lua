@@ -4,6 +4,17 @@ local S = ns.Style
 
 local pop
 
+-- Hold the popup by its top left corner. The game re-anchors a dragged frame to
+-- the nearest screen region (often its centre or bottom), and then a growing
+-- popup moves at both ends by half pixels, which makes the border shake. Held at
+-- the top it only grows downward.
+function ns.PinPopupTop(f)
+    local left, top = f.GetLeft and f:GetLeft(), f.GetTop and f:GetTop()
+    if not left or not top then return end
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", math.floor(left + 0.5), math.floor(top + 0.5))
+end
+
 local function Build()
     pop = CreateFrame("Frame", "OKSLootPopupFrame", UIParent, S.TEMPLATE)
     pop:SetSize(300, 96)
@@ -22,9 +33,11 @@ local function Build()
         if not self.moving then return end
         self.moving = nil
         self:StopMovingOrSizing()
+        ns.PinPopupTop(self)
         local p, _, rp, x, y = self:GetPoint(1)
         if p then ns.db.pos.popup = { p, rp, x, y } end
     end)
+    pop:HookScript("OnShow", function(self) ns.PinPopupTop(self) end)
     local pos = ns.db.pos.popup
     if pos then pop:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else pop:SetPoint("TOP", 0, -160) end
     S.Flat(pop); S.Fill(pop, S.BG); S.Shadow(pop)
@@ -390,7 +403,12 @@ function ns.PopupTick(self, elapsed)
     if self.targetH then
         self.h = (self.h or BASE_H) + (self.targetH - (self.h or BASE_H)) * k
         if math.abs(self.targetH - self.h) < 0.5 then self.h = self.targetH end
-        self:SetHeight(self.h)
+        -- Whole pixels only: a border drawn at half a pixel shakes while it grows.
+        local h = math.floor(self.h + 0.5)
+        if h ~= self.shownH then
+            self.shownH = h
+            if PixelUtil and PixelUtil.SetHeight then PixelUtil.SetHeight(self, h) else self:SetHeight(h) end
+        end
     end
     if self.fadeAt and now >= self.fadeAt then
         local f = 1 - (now - self.fadeAt) / 0.6
@@ -439,6 +457,7 @@ function ns.ShowPopup(from, link, secs, options, keep)
         ClearBoard()
         pop.h, pop.targetH = BASE_H, BASE_H
         pop:SetHeight(BASE_H)
+        pop.shownH = nil
     end
     pop.live, pop.demo, pop.options, pop.chosen = board, ns.popupDemo, options, nil
     pop.fadeAt, pop.deadline = nil, nil
