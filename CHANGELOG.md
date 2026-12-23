@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0
+
+- The officer Options page is tidied into blocks with a heading and a line each:
+  Loot options, Rolling out, Roll popup, Window, Awarding, and Loot officers and
+  data. Nothing was removed, things only moved next to what they belong with.
+- The roll-out keys read as plain lines now: the key you hold while clicking, a
+  key of your own, and the simple roll key, each with its button in one column.
+- The key to hold and the auto loot quality are picked from a list instead of
+  clicking through the choices.
+- Ask for data, Export and Import sit together.
+
 ## 0.20.0
 
 - The addon is now called OKS Raid (it was OKS Loot): it does loot, +1 tables and consumables. Only the name you see changed: the title in the addon list, the windows, the chat lines and the minimap button. The folder is still OKSLoot and all saved +1s, history and settings stay, and it keeps working with guild members who are on an older version. /okl still works; /okr and /oksraid are new.

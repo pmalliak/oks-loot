@@ -1048,13 +1048,57 @@ local function Toggle(parent, label, x, y, onClick)
     return t
 end
 
+-- A block heading with a thin line under it, so a page reads in blocks.
+local function Section(parent, title, x, y, width)
+    local h = S.Text(parent, "GameFontNormal")
+    h:SetPoint("TOPLEFT", x, y)
+    h:SetText(title)
+    local line = parent:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(1, 0.82, 0, 0.3)
+    line:SetPoint("TOPLEFT", x, y - 15)
+    line:SetSize(width, 1)
+    return h
+end
+
+local function Label(parent, text, x, y)
+    local t = S.Text(parent, "GameFontHighlightSmall")
+    t:SetPoint("TOPLEFT", x, y)
+    t:SetText(text)
+    return t
+end
+
+-- Pick one of a few choices from a list ({ key, text } each). Without the
+-- game's menu it falls back to stepping to the next choice.
+local function ChoiceMenu(owner, title, choices, current, set, cycle)
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        S.Menu(owner, function(_, root)
+            root:CreateTitle(title)
+            for _, c in ipairs(choices) do
+                local key, text = c[1], c[2]
+                if root.CreateRadio then
+                    root:CreateRadio(text, function() return current() == key end, function() set(key); RefreshMain() end)
+                else
+                    root:CreateButton((current() == key and "|cff40ff40" or "") .. text, function() set(key); RefreshMain() end)
+                end
+            end
+        end)
+        return
+    end
+    cycle()
+    RefreshMain()
+end
+
 -- "Auto give loot up to [Blue] to [name]": for whoever is the master looter.
 local function AutoLootRow(parent, x, y)
     local row = {}
     row.on = Toggle(parent, "Auto give loot up to", x, y, function(_, on) ns.db.autoLoot = on end)
-    row.q = S.Button(parent, "Blue", 54, 18, function() ns.NextAutoLootQuality(); RefreshMain() end,
+    row.q = S.Button(parent, "Blue", 60, 18, function(self)
+        ChoiceMenu(self, "Auto give loot up to", { { 2, "Green" }, { 3, "Blue" }, { 4, "Epic" } },
+            function() return ns.db.autoLootMax or 3 end,
+            function(q) ns.db.autoLootMax = q end, ns.NextAutoLootQuality)
+    end,
         "As master looter, every item from green up to this quality goes straight to the player on the right when you open the boss loot, and it is noted in History. Better items stay for the roll. Leave the name empty to take them yourself. \"and all BoE\" also sends every bind on equip item, whatever its quality. The game's loot threshold must be Uncommon (green) for greens to count.")
-    row.q:SetPoint("TOPLEFT", x + 176, y)
+    row.q:SetPoint("TOPLEFT", x + 172, y)
     local to = S.Text(parent, "GameFontHighlightSmall")
     to:SetPoint("LEFT", row.q, "RIGHT", 8, 0)
     to:SetText("to")
@@ -1110,39 +1154,44 @@ local function CaptureRollBind(simple)
 end
 
 -- "Simple roll (Roll / Pass): [key]": a second key, for BoE and quest items.
-local function SimpleRow(parent, x, y)
+local function SimpleRow(parent, x, y, text, bx)
     local label = S.Text(parent, "GameFontHighlightSmall")
     label:SetPoint("TOPLEFT", x + 2, y - 3)
-    label:SetText("Simple roll, only Roll / Pass, no +1s. Key:")
+    label:SetText(text or "Simple roll, only Roll / Pass, no +1s. Key:")
     local b = S.Button(parent, "Set key", 62, 18, function(_, mouse)
         if mouse == "RightButton" then ns.SetRollBind(nil, true) else CaptureRollBind(true) end
         RefreshMain()
     end, "For items that need no loot options, such as BoE and quest items. Click here and press a key. Then put the mouse on an item and press that key: everyone gets a popup with just Roll and Pass, the highest roll wins, and no +1 is counted. Right click removes the key. /okl simple and a shift+clicked item does the same.")
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:SetPoint("LEFT", label, "RIGHT", 8, 0)
+    if bx then b:SetPoint("TOPLEFT", bx, y) else b:SetPoint("LEFT", label, "RIGHT", 8, 0) end
     function b:Refresh() self:SetText(ns.db.simpleBind or "Set key") end
     return b
 end
 
 ns.CaptureRollBind = CaptureRollBind
 
-local function KeyClick()
-    ns.NextRollKey()
-    RefreshMain()
+local function KeyClick(self)
+    local keys = {}
+    for _, k in ipairs(ns.ROLL_KEYS) do
+        keys[#keys + 1] = { k, (k:lower():gsub("%a+", function(w) return w:sub(1, 1):upper() .. w:sub(2) end)) }
+    end
+    ChoiceMenu(self, "Hold this and click an item", keys,
+        function() return ns.db.rollKey or "ALT" end,
+        function(k) ns.db.rollKey = k end, ns.NextRollKey)
 end
 
 -- The two key buttons: the modifier for clicking, and a key of your own.
-local MOD_TIP = "The key you hold while clicking an item to roll it out. Click to change it: Alt, Ctrl, Shift or two of them."
+local MOD_TIP = "The key you hold while clicking an item to roll it out. Click to pick it from a list: Alt, Ctrl, Shift or two of them."
 local OWN_TIP = "A key of your own, such as F9. Click here, then press the key. After that, put the mouse on an item and press it to roll the item out. Right click removes the key. It works whenever you may roll items out, so not while someone else is the master looter."
-local function KeyButtons(parent, x, y)
-    local mod = S.Button(parent, "Alt", 58, 18, KeyClick, MOD_TIP)
+local function KeyButtons(parent, x, y, ownX, ownY)
+    local mod = S.Button(parent, "Alt", 74, 18, KeyClick, MOD_TIP)
     mod:SetPoint("TOPLEFT", x, y)
     local own = S.Button(parent, "Set key", 62, 18, function(_, mouse)
         if mouse == "RightButton" then ns.SetRollBind(nil) else CaptureRollBind() end
         RefreshMain()
     end, OWN_TIP)
     own:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    own:SetPoint("LEFT", mod, "RIGHT", 4, 0)
+    if ownX then own:SetPoint("TOPLEFT", ownX, ownY) else own:SetPoint("LEFT", mod, "RIGHT", 4, 0) end
     function mod:Refresh()
         self:SetText(ns.RollKeyText())
         own:SetText(ns.db.rollBind or "Set key")
@@ -1151,11 +1200,12 @@ local function KeyButtons(parent, x, y)
 end
 
 local function BuildOptionsPane(op)
-    local h1 = S.Text(op, "GameFontNormal")
-    h1:SetPoint("TOPLEFT", 10, 0)
-    h1:SetText("Loot options (top wins first). Pass is always there.")
+    local h1 = Section(op, "Loot options", 10, 0, 600)
+    local hint = S.Text(op, "GameFontDisableSmall")
+    hint:SetPoint("LEFT", h1, "RIGHT", 12, 0)
+    hint:SetText("The top one wins first. Pass is always there.")
     local hdr = S.Text(op, "GameFontDisableSmall")
-    hdr:SetPoint("TOPLEFT", 34, -18)
+    hdr:SetPoint("TOPLEFT", 34, -19)
     hdr:SetText("Name                                      /roll           +1 pool")
 
     op.rows = {}
@@ -1194,53 +1244,53 @@ local function BuildOptionsPane(op)
         "MS Need 100, MS Greed 99, OS Need 98, OS Greed 97, all with +1s.")
     def:SetPoint("LEFT", op.add, "RIGHT", 6, 0)
 
-    y = y - 34
-    local h2 = S.Text(op, "GameFontNormal")
-    h2:SetPoint("TOPLEFT", 10, y)
-    h2:SetText("Settings")
-    op.warn = Toggle(op, "Announce roll-outs as raid warnings", 14, y - 20, function(_, on) ns.db.raidWarning = on end)
-    op.alt = Toggle(op, "Roll out: key+click, or own key", 14, y - 40, function(_, on) ns.db.altClick = on end)
-    op.key = KeyButtons(op, 196, y - 40)
-    op.popup = Toggle(op, "Show the roll popup when someone rolls out", 14, y - 60, function(_, on) ns.db.popup = on end)
-    op.board = Toggle(op, "Show everyone's rolls in the popup", 14, y - 80, function(_, on) ns.db.board = on end)
-    op.plusDefault = Toggle(op, "+1 switched on when awarding", 14, y - 100, function(_, on) ns.db.addPlusOne = on end)
-    op.minimap = Toggle(op, "Minimap button", 14, y - 120, function(_, on) ns.SetMinimap(on) end)
-    -- Right column, each thing on its own line.
+    -- Everything below sits in blocks with a heading and a line: two columns
+    -- (left 14, right RX), then two blocks across the whole page.
     local RX = 320
-    local secsLabel = S.Text(op, "GameFontHighlightSmall")
-    secsLabel:SetPoint("TOPLEFT", RX, y - 23)
-    secsLabel:SetText("Roll time (sec)")
+    y = y - 30
+    Section(op, "Rolling out", 10, y, 290)
+    op.warn = Toggle(op, "Announce roll-outs as raid warnings", 14, y - 22, function(_, on) ns.db.raidWarning = on end)
+    op.alt = Toggle(op, "Roll out items with a key", 14, y - 42, function(_, on) ns.db.altClick = on end)
+    Label(op, "Hold this and click the item:", 36, y - 67)
+    Label(op, "Or press a key of your own:", 36, y - 89)
+    op.key = KeyButtons(op, 206, y - 64, 206, y - 86)
+    op.simple = SimpleRow(op, 14, y - 108, "Simple roll (Roll / Pass) key:", 206)
+    local secsLabel = Label(op, "Roll time (seconds):", 16, y - 133)
     op.secs = Edit(op, 40, function(text)
         local n = tonumber(text)
         if not n or n < 5 or n > 300 then return false, "Roll time: 5 to 300 seconds." end
         ns.db.rollSeconds = math.floor(n)
         return true
     end, true)
-    op.secs:SetPoint("LEFT", secsLabel, "RIGHT", 8, 0)
+    op.secs:SetPoint("TOPLEFT", 208, y - 130)
     op.secs.restore = function() return ns.db.rollSeconds end
-    local deLabel = S.Text(op, "GameFontHighlightSmall")
-    deLabel:SetPoint("TOPLEFT", RX, y - 47)
-    deLabel:SetText("Disenchanter")
+
+    Section(op, "Roll popup", RX, y, 290)
+    op.popup = Toggle(op, "Show the roll popup when someone rolls out", RX + 4, y - 22, function(_, on) ns.db.popup = on end)
+    op.board = Toggle(op, "Show everyone's rolls in the popup", RX + 4, y - 42, function(_, on) ns.db.board = on end)
+    local test = S.Button(op, "Test popup", 80, 20, function() ns.TestPopup() end, "Show the raider roll popup.")
+    test:SetPoint("TOPLEFT", RX + 4, y - 64)
+
+    Section(op, "Window", RX, y - 90, 290)
+    op.minimap = Toggle(op, "Minimap button", RX + 4, y - 112, function(_, on) ns.SetMinimap(on) end)
+    op.lock = Toggle(op, "Lock the windows", RX + 140, y - 112, function(_, on) ns.db.lockWindows = on end)
+    op.look = S.Button(op, "Look: Auto", 110, 20, NextLook, LOOK_TIP)
+    op.look:SetPoint("TOPLEFT", RX + 4, y - 132)
+
+    y = y - 160
+    Section(op, "Awarding", 10, y, 600)
+    op.plusDefault = Toggle(op, "+1 switched on when awarding", 14, y - 22, function(_, on) ns.db.addPlusOne = on end)
+    local deLabel = Label(op, "Disenchanter:", RX + 4, y - 25)
     op.de = Edit(op, 130, function(text)
         ns.db.disenchanter = ns.Clean(text or "")
         return true
     end)
     op.de:SetPoint("LEFT", deLabel, "RIGHT", 8, 0)
-    op.lock = Toggle(op, "Lock the windows in place", RX, y - 68, function(_, on) ns.db.lockWindows = on end)
-    op.look = S.Button(op, "Look: Auto", 90, 20, NextLook, LOOK_TIP)
-    op.look:SetPoint("TOPLEFT", RX, y - 94)
-    local test = S.Button(op, "Test popup", 80, 20, function() ns.TestPopup() end, "Show the raider roll popup.")
-    test:SetPoint("TOPLEFT", RX, y - 120)
-    local exp = ExportImport(op)
-    exp:SetPoint("LEFT", test, "RIGHT", 6, 0)
     op.de.restore = function() return ns.db.disenchanter or "" end
-    op.simple = SimpleRow(op, 14, y - 144)
-    op.auto = AutoLootRow(op, 14, y - 168)
+    op.auto = AutoLootRow(op, 14, y - 46)
 
-    y = y - 202
-    local h3 = S.Text(op, "GameFontNormal")
-    h3:SetPoint("TOPLEFT", 10, y)
-    h3:SetText("Loot officers")
+    y = y - 74
+    local h3 = Section(op, "Loot officers and data", 10, y, 600)
     local rankLabel = S.Text(op, "GameFontHighlightSmall")
     rankLabel:SetPoint("LEFT", h3, "RIGHT", 16, 0)
     rankLabel:SetText("Guild ranks 0 to")
@@ -1249,20 +1299,16 @@ local function BuildOptionsPane(op)
     op.rank.restore = function() return ns.db.officerRank or 0 end
     op.rankNames = S.Text(op, "GameFontDisableSmall")
     op.rankNames:SetPoint("LEFT", op.rank, "RIGHT", 8, 0)
-    op.rankNames:SetWidth(260)
+    op.rankNames:SetWidth(270)
     local note = S.Text(op, "GameFontDisableSmall")
-    note:SetPoint("TOPLEFT", 10, y - 16)
-    note:SetWidth(590)
-    note:SetWordWrap(true)
-    note:SetJustifyV("TOP")
-    note:SetHeight(24)
-    note:SetText("Guild Master, officers and the names below see Options. Only the Guild Master and guild officers change this list. Extra loot officers by name:")
-    op.offName = Edit(op, 150, function() return true end)
-    op.offName:SetPoint("TOPLEFT", 14, y - 46)
+    note:SetPoint("TOPLEFT", 14, y - 21)
+    note:SetText("These ranks and the names below see Options.")
+    op.offName = Edit(op, 140, function() return true end)
+    op.offName:SetPoint("TOPLEFT", 14, y - 38)
     local add = S.Button(op, "Add", 44, 20, function()
         local ok, err = ns.AddOfficer(op.offName:GetText() or "")
         if not ok then ns.Print(err) else op.offName:SetText("") end
-    end)
+    end, "Add this name as a loot officer. Only the Guild Master and guild officers change the names.")
     add:SetPoint("LEFT", op.offName, "RIGHT", 6, 0)
     local target = S.Button(op, "Add target", 70, 20, function()
         local name = UnitIsPlayer("target") and ns.FullName("target")
@@ -1272,11 +1318,16 @@ local function BuildOptionsPane(op)
         end
     end, "Add the player you have targeted.")
     target:SetPoint("LEFT", add, "RIGHT", 6, 0)
+    -- The data buttons share this line, on the right.
     local ask = S.Button(op, "Ask for data", 84, 20, function() ns.RequestSync() end,
         "Ask the officers for their latest +1s and history.")
-    ask:SetPoint("LEFT", target, "RIGHT", 6, 0)
+    ask:SetPoint("TOPLEFT", RX + 4, y - 38)
+    local exp = ExportImport(op)
+    exp:SetPoint("LEFT", ask, "RIGHT", 6, 0)
     op.syncNote = S.Text(op, "GameFontDisableSmall")
-    op.syncNote:SetPoint("LEFT", ask, "RIGHT", 8, 0)
+    op.syncNote:SetPoint("TOPLEFT", RX + 4, y - 21)
+
+    y = y + 10
 
     op.offRows = {}
     for i = 1, 8 do
