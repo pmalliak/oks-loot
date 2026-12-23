@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.23.2
+
+- Enchants: leatherworking armor kits are in, under their own heading and apart
+  from the Enchanting enchants: Rugged, Forceful Rugged (attack power), Mystic
+  Rugged (spell power), Wild Leather, Core and the lower ones.
+  - Legs is a slot now. Only kits go on legs, so its suggestion is a kit.
+  - For chest, gloves and boots the Change list shows the enchants first, then a
+    line, then the kits.
+  - A kit is an item you buy and use yourself: its price is the kit's own
+    auction price, and the buy list gets the kit (one per slot that uses it).
+    The tooltip also lists what a leatherworker makes it from.
+  - All enchants has a new group "Armor kits (Leatherworking)" at the end, and
+    the slot filter has it too.
+- Enchants, suggested view: only the Change button opens the pick list now, a
+  click on the enchant's name does nothing.
+
 ## 0.23.1
 
 - Enchants, suggested view:
