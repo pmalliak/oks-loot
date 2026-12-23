@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.23.1
+
+- Enchants, suggested view:
+  - The ticks start on the slots where the item you wear has no enchant yet,
+    and follow your gear until you change a tick yourself. "Tick what I miss"
+    brings that back. A slot that has an enchant says "done".
+  - Every line has a Change button, so it is plain that the enchant can be
+    swapped. The list it opens shows the cost next to each enchant and a
+    tooltip with what the enchant gives, its materials and who knows it.
+- Enchants, all view: click a slot's line to fold or unfold its list, or use
+  Fold all.
+- Materials that bind when picked up are marked in red (+BoP) on the line and in
+  the tooltip. They cannot be bought, so they stay off the buy list and out of
+  the cost.
+
 ## 0.23.0
 
 - New tab: Enchants.

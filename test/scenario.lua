@@ -1303,7 +1303,26 @@ do
   for i = sent0 + 1, #ADDONMSG do if tostring(ADDONMSG[i].m):find("K\t", 1, true) and ADDONMSG[i].ch == "GUILD" then found = true end end
   check(found, "own recipes sent to the guild")
   IsPlayerSpell = ips
+  -- gear: only slots without an enchant get a tick by default
+  local gil, gii = GetInventoryItemLink, C_Item.GetItemInfoInstant
+  local WORN = { [2] = "|Hitem:100:0:::|h[Neck]|h", [15] = "|Hitem:101:1888:::|h[Cloak]|h", [16] = "|Hitem:102::::|h[Staff]|h" }
+  GetInventoryItemLink = function(_, inv) return WORN[inv] end
+  C_Item.GetItemInfoInstant = function(link) return 1, "", "", link:find("Staff", 1, true) and "INVTYPE_2HWEAPON" or "INVTYPE_CLOAK" end
+  check(E.GearState("Necklace") == "missing" and E.GearState("Cloak") == "has" and E.GearState("Chest") == "none", "gear state")
+  check(E.GearState("2H Weapon") == "missing" and E.GearState("Weapon") == "none" and E.GearState("Shield") == "none", "weapon kinds")
+  wipe(my.want)
+  E.AutoTick("MAGE:fire")
+  check(my.want[1249057] and my.want[1219580] and not my.want[25084] and not my.want[22749] and not my.want[20025], "ticks only what has no enchant")
+  wipe(my.want)
+  -- bind on pickup materials are said and never bought
+  local holy = E.BY_ID[1213622]   -- Gloves - Holy Power: Stratholme Holy Water, Frayed Abomination Stitching
+  check(#E.BopMats(holy) == 2 and #E.BopMats(E.BY_ID[20034]) == 0, "bind on pickup materials")
+  my.want[1213622] = true
+  local w2 = E.Shopping()
+  check(w2[20725] == 2 and not w2[13180] and not w2[12735], "bind on pickup materials stay off the buy list")
+  wipe(my.want)
   -- the tab draws in both views
+  my.touched = true
   ns.ToggleMain("ench")
   local p = OKSLootMainFrame.panes.ench
   my.view = "sug"; ns.RefreshEnch()
@@ -1314,7 +1333,16 @@ do
   check(my.want[20023], "click ticks in the all view")
   p.rows[2].pick:GetScript("OnEnter")(p.rows[2].pick)
   p.rows[2].pick:GetScript("OnLeave")(p.rows[2].pick)
-  my.view = "sug"; p.slotFilter = nil; wipe(my.want); ns.RefreshEnch()
+  -- fold a slot: its enchants go, the line stays
+  p.rows[1].fold:GetScript("OnClick")(p.rows[1].fold)
+  check(my.fold.Boots and not p.rows[2]:IsShown() and p.rows[1].head:GetText():find("+ Boots", 1, true), "slot folds")
+  p.rows[1].fold:GetScript("OnClick")(p.rows[1].fold)
+  check(not my.fold.Boots and p.rows[2]:IsShown(), "slot unfolds")
+  -- untouched, the suggested view ticks by gear
+  my.view = "sug"; p.slotFilter = nil; wipe(my.want); my.touched = nil; C.My().spec = "MAGE:fire"; ns.RefreshEnch()
+  check(my.want[1249057] and not my.want[25084] and p.rows[1].change:IsShown(), "suggested view ticks by gear, Change button shows")
+  GetInventoryItemLink, C_Item.GetItemInfoInstant = gil, gii
+  C.My().spec = nil; my.touched = nil; wipe(my.want); ns.RefreshEnch()
   ns.db.ench.known = {}
   ns.Ench.cache = nil
   PRICES, BAGS, GUILD, GUILD_ROSTER = p0, b0, g0, roster0
