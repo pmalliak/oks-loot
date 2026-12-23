@@ -970,18 +970,49 @@ local LIB_SP, LIB_HASTE, LIB_DODGE = -18330, -18329, -18331
 -- is nothing to price or to put on the buy list: they are listed so the slot is
 -- not forgotten.
 E.MANTLES = {
-    { 18182, "Chromatic Mantle of the Dawn: 5 to all resistances" },
-    { 18169, "Flame Mantle of the Dawn: 5 fire resistance" },
-    { 18170, "Frost Mantle of the Dawn: 5 frost resistance" },
-    { 18172, "Nature Mantle of the Dawn: 5 nature resistance" },
-    { 18173, "Shadow Mantle of the Dawn: 5 shadow resistance" },
-    { 18171, "Arcane Mantle of the Dawn: 5 arcane resistance" },
+    { 18182, "Chromatic Mantle of the Dawn: 5 to all resistances", 8, 25 },
+    { 18169, "Flame Mantle of the Dawn: 5 fire resistance", 7, 10 },
+    { 18170, "Frost Mantle of the Dawn: 5 frost resistance", 7, 10 },
+    { 18172, "Nature Mantle of the Dawn: 5 nature resistance", 7, 10 },
+    { 18173, "Shadow Mantle of the Dawn: 5 shadow resistance", 7, 10 },
+    { 18171, "Arcane Mantle of the Dawn: 5 arcane resistance", 7, 10 },
 }
+-- Standing and token count come from the Forever quest data (Mantles of the Dawn:
+-- Revered and 10 Argent Dawn Valor Tokens, Chromatic: Exalted and 25).
+E.STANDING = { [4] = "Neutral", [5] = "Friendly", [6] = "Honored", [7] = "Revered", [8] = "Exalted" }
+E.ARGENT_DAWN = 529
 for i, k in ipairs(E.MANTLES) do
     local row = { id = -k[1], item = k[1], rep = true, slot = "Shoulder", name = k[2],
-        where = "Argent Dawn quartermaster", mats = {} }
+        where = "Argent Dawn quartermaster", mats = {},
+        faction = E.ARGENT_DAWN, factionName = "Argent Dawn", standing = k[3], tokens = k[4] }
     E.MANTLES[i] = row
     E.BY_ID[row.id] = row
+end
+
+-- Does this character have the standing a reputation reward asks for?
+-- true / false, or nil when the game does not say.
+function E.RepMet(e)
+    if not (e and e.faction and e.standing) then return nil end
+    local reaction
+    if C_Reputation and C_Reputation.GetFactionDataByID then
+        local ok, d = pcall(C_Reputation.GetFactionDataByID, e.faction)
+        if ok and type(d) == "table" then reaction = d.reaction end
+    end
+    if not reaction and GetFactionInfoByID then
+        local ok, _, _, standing = pcall(GetFactionInfoByID, e.faction)
+        if ok then reaction = standing end
+    end
+    if type(reaction) ~= "number" then return nil end
+    return reaction >= e.standing
+end
+
+-- "Revered" in green when you have it, red when you do not, white when unknown.
+function E.RepText(e, long)
+    local met = E.RepMet(e)
+    local col = met == true and "|cff40ff40" or met == false and "|cffff6060" or "|cffffffff"
+    local text = col .. (E.STANDING[e.standing] or "?") .. "|r"
+    if long then text = e.factionName .. " " .. text .. "|cff999999, " .. e.tokens .. " tokens|r" end
+    return text
 end
 E.BY_SLOT.Shoulder = E.MANTLES
 local MANTLE = -18182
