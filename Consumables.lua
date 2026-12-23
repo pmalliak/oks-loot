@@ -721,7 +721,7 @@ C.CHARGES = { [20744] = 5, [20746] = 5, [20747] = 5, [20749] = 5, [20750] = 5 }
 -- this recipe", so only ever ADD lines at the end, never move or remove one.
 local E = {}
 ns.Ench = E
-E.SLOTS = { "Weapon", "2H Weapon", "Off-Hand", "Shield", "Necklace", "Cloak", "Chest", "Legs", "Bracer", "Gloves", "Boots" }
+E.SLOTS = { "Weapon", "2H Weapon", "Off-Hand", "Shield", "Head", "Shoulder", "Necklace", "Cloak", "Chest", "Legs", "Bracer", "Gloves", "Boots" }
 E.LIST = {
     { 1231164, "Weapon", "Grand Sorcerer", 14344, 6, 12811, 3, 20725, 2, 12938, 1 },
     { 23804, "Weapon", "Mighty Intellect", 14344, 15, 16203, 12, 16204, 20 },
@@ -939,18 +939,65 @@ for i, k in ipairs(E.KITS) do
 end
 local KIT_AP, KIT_SP, KIT_TANK = -252488, -252487, -279258
 
+-- Librams: head and leg enchants from a quest. You hand in a libram (it drops, and
+-- can be bought) with some materials, get an arcanum that binds to you, and use
+-- it yourself on a head or legs item. What the quests ask for is read from the
+-- Forever quest texts. Several materials bind when picked up, so those are farmed.
+--   { arcanum itemID, name (what it gives, in our words), where, gold fee in copper,
+--     libram and materials as item, count pairs }
+E.LIB_SLOTS = { Head = true, Legs = true }
+local DM, BS = "Lorekeeper Lydros, Dire Maul", "Mathredis Firestar, Burning Steppes"
+E.LIBS = {
+    { 18330, "Arcanum of Focus: 8 spell damage and healing", DM, 0, 18333, 1, 18335, 1, 14344, 4, 12753, 2 },
+    { 18329, "Arcanum of Rapidity: 1% haste", DM, 0, 18332, 1, 18335, 1, 14344, 2, 12938, 2 },
+    { 18331, "Arcanum of Protection: 1% dodge", DM, 0, 18334, 1, 18335, 1, 14344, 2, 12735, 1 },
+    { 11642, "Lesser Arcanum of Constitution: 150 health", BS, 300000, 11733, 1, 11754, 1, 8411, 1, 11952, 4 },
+    { 11643, "Lesser Arcanum of Tenacity: 125 armor", BS, 300000, 11734, 1, 11754, 1, 11564, 4, 11753, 1 },
+    { 11645, "Lesser Arcanum of Voracity: 8 to one stat you choose", BS, 300000, 11737, 1, 11754, 1, 11951, 4, 11563, 4 },
+    { 11622, "Lesser Arcanum of Rumination: 150 mana", BS, 300000, 11732, 1, 11754, 1, 11752, 1, 8424, 1 },
+    { 11644, "Lesser Arcanum of Resilience: 20 fire resistance", BS, 300000, 11736, 1, 11754, 1, 11567, 4, 11751, 1 },
+}
+for i, k in ipairs(E.LIBS) do
+    local row = { id = -k[1], item = k[1], quest = true, slot = "Libram", name = k[2], where = k[3], gold = k[4], mats = {} }
+    for n = 5, #k, 2 do row.mats[#row.mats + 1] = { id = k[n], n = k[n + 1] } end
+    E.LIBS[i] = row
+    E.BY_ID[row.id] = row
+end
+local LIB_SP, LIB_HASTE, LIB_DODGE = -18330, -18329, -18331
+
+-- Shoulders: the resistance mantles of the Argent Dawn. They are bought from the
+-- Argent Dawn quartermaster for reputation and tokens and bind to you, so there
+-- is nothing to price or to put on the buy list: they are listed so the slot is
+-- not forgotten.
+E.MANTLES = {
+    { 18182, "Chromatic Mantle of the Dawn: 5 to all resistances" },
+    { 18169, "Flame Mantle of the Dawn: 5 fire resistance" },
+    { 18170, "Frost Mantle of the Dawn: 5 frost resistance" },
+    { 18172, "Nature Mantle of the Dawn: 5 nature resistance" },
+    { 18173, "Shadow Mantle of the Dawn: 5 shadow resistance" },
+    { 18171, "Arcane Mantle of the Dawn: 5 arcane resistance" },
+}
+for i, k in ipairs(E.MANTLES) do
+    local row = { id = -k[1], item = k[1], rep = true, slot = "Shoulder", name = k[2],
+        where = "Argent Dawn quartermaster", mats = {} }
+    E.MANTLES[i] = row
+    E.BY_ID[row.id] = row
+end
+E.BY_SLOT.Shoulder = E.MANTLES
+local MANTLE = -18182
+
 -- Suggestions: one enchant per slot for a kind of character. Our own picks for
 -- level 60 raiding, a starting point only: every row can be changed in the tab.
 local STR = { Weapon = 20034, ["2H Weapon"] = 1248668, Necklace = 1249019, Cloak = 1219587, Chest = 20025,
-    Bracer = 20010, Gloves = 1248640, Boots = 1328948, Legs = KIT_AP }
+    Bracer = 20010, Gloves = 1248640, Boots = 1328948, Legs = LIB_HASTE, Head = LIB_HASTE, Shoulder = MANTLE }
 local AGI = { Weapon = 23800, ["2H Weapon"] = 27837, Necklace = 1249059, Cloak = 1219587, Chest = 20025,
-    Bracer = 1248599, Gloves = 25080, Boots = 1328948, Legs = KIT_AP }
+    Bracer = 1248599, Gloves = 25080, Boots = 1328948, Legs = LIB_HASTE, Head = LIB_HASTE, Shoulder = MANTLE }
 local TANK = { Weapon = 20034, Shield = 1219581, Necklace = 1249060, Cloak = 25086, Chest = 20025,
-    Bracer = 20011, Gloves = 25072, Boots = 1328948, Legs = KIT_TANK }
+    Bracer = 20011, Gloves = 25072, Boots = 1328948, Legs = KIT_TANK, Head = LIB_DODGE, Shoulder = MANTLE }
 local CAST = { Weapon = 22749, ["2H Weapon"] = 1219580, ["Off-Hand"] = 1219577, Necklace = 1249057, Cloak = 25084,
-    Chest = 20025, Bracer = 1220624, Gloves = 25073, Boots = 1328948, Legs = KIT_SP }
+    Chest = 20025, Bracer = 1220624, Gloves = 25073, Boots = 1328948, Legs = LIB_SP, Head = LIB_SP, Shoulder = MANTLE }
 local HEAL = { Weapon = 22750, ["2H Weapon"] = 1248636, ["Off-Hand"] = 1219579, Necklace = 1249058, Cloak = 25084,
-    Chest = 20025, Bracer = 23802, Gloves = 25079, Boots = 1328948, Legs = KIT_SP }
+    Chest = 20025, Bracer = 23802, Gloves = 25079, Boots = 1328948, Legs = LIB_SP, Head = LIB_SP, Shoulder = MANTLE }
 -- base table, then what differs: a spell for a slot, or false for a slot the spec has no use for
 local function Mix(base, diff)
     local t = {}
@@ -967,7 +1014,7 @@ E.SUGGEST = {
     ["PRIEST:disc"] = HEAL, ["PRIEST:holy"] = HEAL, ["PRIEST:shadow"] = CAST,
     ["DRUID:balance"] = Mix(CAST, { Gloves = 1248645 }),
     ["DRUID:cat"] = AGI,
-    ["DRUID:bear"] = Mix(AGI, { Cloak = 25086, Bracer = 20011, Gloves = 25072, Legs = KIT_TANK }),
+    ["DRUID:bear"] = Mix(AGI, { Cloak = 25086, Bracer = 20011, Gloves = 25072, Legs = KIT_TANK, Head = LIB_DODGE, Shoulder = MANTLE }),
     ["DRUID:resto"] = HEAL,
     ["HUNTER:bm"] = AGI, ["HUNTER:mm"] = AGI, ["HUNTER:surv"] = AGI,
     ["MAGE:arcane"] = Mix(CAST, { Gloves = 1213626 }),
@@ -1011,7 +1058,7 @@ end
 -- What you wear in a slot of the list: "missing" = an item with no enchant on it,
 -- "has" = an enchanted item, "none" = no item of that kind equipped (for example
 -- the Shield line while you hold an off-hand, or 2H Weapon with a one-hander).
-local INV = { Necklace = 2, Cloak = 15, Chest = 5, Legs = 7, Bracer = 9, Gloves = 10, Boots = 8,
+local INV = { Head = 1, Shoulder = 3, Necklace = 2, Cloak = 15, Chest = 5, Legs = 7, Bracer = 9, Gloves = 10, Boots = 8,
     Weapon = 16, ["2H Weapon"] = 16, ["Off-Hand"] = 17, Shield = 17 }
 local LOC = { ["2H Weapon"] = "INVTYPE_2HWEAPON", ["Off-Hand"] = "INVTYPE_HOLDABLE", Shield = "INVTYPE_SHIELD" }
 function E.GearState(slot)
@@ -1038,7 +1085,7 @@ end
 function E.AutoTick(specKey)
     local want = E.My().want
     for _, r in ipairs(E.Suggested(specKey)) do
-        want[r.e.id] = (E.GearState(r.slot) == "missing") and true or nil
+        want[r.e.id] = (not r.e.rep and E.GearState(r.slot) == "missing") and true or nil
     end
 end
 
@@ -1055,7 +1102,10 @@ end
 -- Materials that bind when picked up: nobody can buy or be handed these, the
 -- player who wants the enchant has to farm them. Checked on Wowhead (Forever);
 -- the game's own item data is asked too, in case more are added later.
-E.BOP = { [13180] = true, [12735] = true, [12753] = true, [12938] = true }
+E.BOP = { [13180] = true, [12735] = true, [12753] = true, [12938] = true,
+    -- libram quest materials
+    [8424] = true, [8411] = true, [11952] = true, [11564] = true, [11567] = true, [11563] = true, [11951] = true,
+    [11751] = true, [11752] = true, [11753] = true }
 function E.IsBop(item)
     if E.BOP[item] then return true end
     local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -1092,13 +1142,14 @@ function E.Cost(e)
         list[#list + 1] = { id = m.id, need = m.n, vendor = vendor, bop = bop }
     end
     if ready then return list, ready, false end
+    if e.gold and e.gold > 0 then total = total + e.gold; any = true end   -- the quest's fee
     return list, any and total or nil, unknown
 end
 
 -- How many of a ticked thing: 1, or for an armor kit one per suggested slot of
 -- your spec that uses it (the same kit on legs and gloves = 2).
 function E.Qty(e)
-    if not e.kit then return 1 end
+    if not (e.kit or e.quest) then return 1 end
     local n = 0
     for _, r in ipairs(E.Suggested(C.My().spec)) do if r.e == e then n = n + 1 end end
     return math.max(1, n)
@@ -1115,8 +1166,9 @@ function E.Needs()
             if e.kit then
                 need[e.item] = (need[e.item] or 0) + E.Qty(e)
             else
+                local times = E.Qty(e)   -- a libram enchant on head and legs = the quest twice
                 for _, m in ipairs(e.mats) do
-                    if not (C.VENDOR and C.VENDOR[m.id]) and not E.IsBop(m.id) then need[m.id] = (need[m.id] or 0) + m.n end
+                    if not (C.VENDOR and C.VENDOR[m.id]) and not E.IsBop(m.id) then need[m.id] = (need[m.id] or 0) + m.n * times end
                 end
             end
         end

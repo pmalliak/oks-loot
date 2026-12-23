@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.23.3
+
+- Enchants: librams are in, for head and legs. Head is a slot now.
+  - The three Dire Maul ones (Focus: 8 spell power, Rapidity: 1% haste,
+    Protection: 1% dodge) and the five lesser ones from Burning Steppes
+    (150 health, 125 armor, 8 to one stat, 150 mana, 20 fire resistance).
+  - A libram enchant is a quest: you hand in the libram and some materials and
+    get an arcanum that you use yourself. The line shows what the buyable part
+    costs (the libram, the diamond, the shards, the 30 gold fee). Materials that
+    bind when picked up are marked red and stay off the buy list.
+  - Suggested: a libram for the head of every spec, and for the legs of casters,
+    healers and melee. Tanks keep the Wild Leather kit on legs.
+  - The Change list of legs shows the armor kits, a line, then the librams.
+    All enchants has a "Librams (quest)" group at the end.
+- Enchants: the Argent Dawn shoulder mantles are in (5 fire, frost, nature,
+  shadow or arcane resistance, or 5 to all). Shoulder is a slot now, with the
+  Chromatic Mantle suggested. They come from the Argent Dawn quartermaster for
+  reputation and bind to you, so they have no price and no tick.
+
 ## 0.23.2
 
 - Enchants: leatherworking armor kits are in, under their own heading and apart
