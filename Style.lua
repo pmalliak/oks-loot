@@ -357,6 +357,8 @@ function S.Menu(owner, build)
         function big:CreateDivider(...) return root:CreateDivider(...) end
         if root.CreateRadio then function big:CreateRadio(...) return Bigger(root:CreateRadio(...)) end end
         if root.CreateCheckbox then function big:CreateCheckbox(...) return Bigger(root:CreateCheckbox(...)) end end
+        -- a long list scrolls instead of running off the screen
+        if root.SetScrollMode then function big:SetScrollMode(h) return root:SetScrollMode(h) end end
         build(o, big)
     end)
 end

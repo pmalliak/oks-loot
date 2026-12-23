@@ -1233,3 +1233,91 @@ do
   RAID, LOOTMETHOD, ns.session = raid1, lm1, sess
 end
 print("ALL OK (own popup at once)")
+
+-- Enchants tab: data, suggestions, cost, buy list, who knows what
+do
+  local E, M, C = ns.Ench, ns.Market, ns.Cons
+  check(#E.LIST == 172 and E.BY_ID[20034].name == "Crusader" and E.BY_ID[20034].slot == "Weapon", "enchant list")
+  local seen = {}
+  for _, e in ipairs(E.LIST) do
+    check(not seen[e.id] and #e.mats > 0, "enchant " .. e.id .. " once, with materials")
+    seen[e.id] = true
+  end
+  for key in pairs(C.SPECS) do
+    check(E.SUGGEST[key], "suggestions for " .. key)
+    for slot, spell in pairs(E.SUGGEST[key]) do
+      check(E.BY_ID[spell] and E.BY_ID[spell].slot == slot, key .. " " .. slot .. " suggestion is an enchant of that slot")
+    end
+  end
+  check(not E.SUGGEST["ROGUE:combat"]["2H Weapon"] and E.SUGGEST["PALADIN:holy"].Shield, "slots per spec")
+  -- recipe bits survive the trip
+  local known = { [20034] = true, [1328948] = true, [E.LIST[1].id] = true, [E.LIST[#E.LIST].id] = true }
+  local text = E.Encode(known)
+  local back, n = E.Decode(text)
+  check(#text == 43 and n == 4 and back[20034] and back[1328948] and not back[22749], "encode / decode: " .. text)
+  check(E.Decode("zz") == nil, "bad text is refused")
+  -- cost: Crusader = 4 Large Brilliant Shard + 2 Righteous Orb
+  local p0, b0 = PRICES, BAGS
+  PRICES = { [14344] = 100, [12811] = 1000 }
+  BAGS = {}
+  local mats, total, unknown = E.Cost(E.BY_ID[20034])
+  check(#mats == 2 and total == 2400 and not unknown, "cost of Crusader: " .. tostring(total))
+  local _, t2, u2 = E.Cost(E.BY_ID[22749])
+  check(t2 == 400 and u2, "a missing price is said")
+  -- ticked enchants add up, what I own comes off
+  local my = E.My()
+  wipe(my.want)
+  my.want[20034], my.want[20030] = true, true   -- 20030: 4 Large Brilliant Shard + 10 Illusion Dust
+  BAGS = { [14344] = 3 }
+  local want, cost, unk, count = E.Shopping()
+  check(count == 2 and want[14344] == 5 and want[12811] == 2 and want[16204] == 10 and unk, "shopping list sums materials")
+  local list0 = {}
+  for k, v in pairs(M.List()) do list0[k] = v end
+  M.ListClear()
+  check(E.AddToBuyList() == 3 and M.List()[14344] == 5, "materials go on the buy list")
+  M.ListClear()
+  for k, v in pairs(list0) do M.ListSet(k, v) end
+  -- another pick for a slot moves the tick
+  local spec = "WARRIOR:fury"
+  E.Pick(spec, "Weapon", 23799)
+  check(my.want[23799] and not my.want[20034] and E.Suggested(spec)[1].e.id == 23799, "pick moves the tick")
+  E.Pick(spec, "Weapon", 20034)
+  check(my.pick[spec].Weapon == nil and my.want[20034], "back to the suggestion")
+  -- a guild member says what they know
+  local g0, roster0 = GUILD, GUILD_ROSTER
+  GUILD = true
+  GUILD_ROSTER = { { "Panos Malliak", 0 }, { "Eleni", 2 } }
+  E.OnMessage("K", "K\t" .. text, "RAID", "Eleni")
+  check(#E.Who(20034) == 0, "only guild messages count")
+  E.OnMessage("K", "K\t" .. text, "GUILD", "Eleni")
+  E.OnMessage("K", "K\t" .. text, "GUILD", "Stranger")
+  local who = E.Who(20034)
+  check(#who == 1 and who[1].name == "Eleni" and #E.Who(22749) == 0, "who knows Crusader: guild members only")
+  -- my own recipes: read, saved, sent to the guild once
+  local ips = IsPlayerSpell
+  IsPlayerSpell = function(id) return id == 20034 or id == 13898 end
+  local sent0 = #ADDONMSG
+  check(E.Refresh() == 2, "own recipes read")
+  RunTimers()
+  local found
+  for i = sent0 + 1, #ADDONMSG do if tostring(ADDONMSG[i].m):find("K\t", 1, true) and ADDONMSG[i].ch == "GUILD" then found = true end end
+  check(found, "own recipes sent to the guild")
+  IsPlayerSpell = ips
+  -- the tab draws in both views
+  ns.ToggleMain("ench")
+  local p = OKSLootMainFrame.panes.ench
+  my.view = "sug"; ns.RefreshEnch()
+  check(p.rows[1].e and p.rows[1].sug and p.rows[1]:IsShown(), "suggested view draws")
+  my.view = "all"; p.slotFilter = "Boots"; ns.RefreshEnch()
+  check(p.rows[1].head:IsShown() and p.rows[2].e.slot == "Boots" and p.rows[2].e.id == 20023, "all view, one slot")
+  p.rows[2].pick:GetScript("OnClick")(p.rows[2].pick)
+  check(my.want[20023], "click ticks in the all view")
+  p.rows[2].pick:GetScript("OnEnter")(p.rows[2].pick)
+  p.rows[2].pick:GetScript("OnLeave")(p.rows[2].pick)
+  my.view = "sug"; p.slotFilter = nil; wipe(my.want); ns.RefreshEnch()
+  ns.db.ench.known = {}
+  ns.Ench.cache = nil
+  PRICES, BAGS, GUILD, GUILD_ROSTER = p0, b0, g0, roster0
+  ns.ToggleMain("plus")
+end
+print("ALL OK (enchants)")
