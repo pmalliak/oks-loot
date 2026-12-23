@@ -1058,7 +1058,7 @@ function ns.StartRoll(link, simple)
         return
     end
     if type(link) ~= "string" or not link:find("|Hitem:", 1, true) then
-        Print(ns.RollKeyText() .. "+click an item, or type /okl roll and shift+click the item.")
+        Print("Put the mouse on an item and press your roll-out key (set it in Options), or type /okl roll and shift+click the item.")
         return
     end
     local secs = ns.db.rollSeconds
@@ -1439,8 +1439,6 @@ local function LoadDB()
     if db.minimap == nil then db.minimap = true end
     if db.rollSeconds == nil then db.rollSeconds = 30 end
     if db.raidWarning == nil then db.raidWarning = true end
-    if db.altClick == nil then db.altClick = true end
-    if not db.rollKey then db.rollKey = "ALT" end
     if db.addPlusOne == nil then db.addPlusOne = true end
     if db.popup == nil then db.popup = true end
     if db.board == nil then db.board = true end
@@ -1509,28 +1507,9 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
     end
 end)
 
--- The roll-out hotkey: click an item while holding these keys (db.rollKey).
-ns.ROLL_KEYS = { "ALT", "CTRL", "SHIFT", "CTRL+ALT", "ALT+SHIFT", "CTRL+SHIFT" }
-local KEY_TEXT = { ALT = "Alt", CTRL = "Ctrl", SHIFT = "Shift", ["CTRL+ALT"] = "Ctrl+Alt",
-    ["ALT+SHIFT"] = "Alt+Shift", ["CTRL+SHIFT"] = "Ctrl+Shift" }
-function ns.RollKeyText()
-    return KEY_TEXT[ns.db and ns.db.rollKey or "ALT"] or "Alt"
-end
-
-function ns.NextRollKey()
-    local at = 1
-    for i, k in ipairs(ns.ROLL_KEYS) do if k == ns.db.rollKey then at = i end end
-    ns.db.rollKey = ns.ROLL_KEYS[at % #ns.ROLL_KEYS + 1]
-    return ns.db.rollKey
-end
-
-local function RollKeyDown()
-    local key = ns.db.rollKey or "ALT"
-    local alt, ctrl, shift = key:find("ALT", 1, true) ~= nil, key:find("CTRL", 1, true) ~= nil, key:find("SHIFT", 1, true) ~= nil
-    return (IsAltKeyDown() and true or false) == alt and (IsControlKeyDown() and true or false) == ctrl
-        and (IsShiftKeyDown() and true or false) == shift
-end
-ns.RollKeyDown = RollKeyDown
+-- The roll-out hotkey is a key of your own (db.rollBind, such as "F9" or
+-- "SHIFT-G"): put the mouse on an item and press it. Holding a key while
+-- clicking an item was removed in 0.22.0.
 
 -- The hotkey is the master looter's: in a group with a master looter nobody else
 -- rolls items out with a click. With no master looter set, officers still can.
@@ -1575,7 +1554,7 @@ function ns.ApplyRollBind()
     ClearOverrideBindings(simpleButton)
     local may = ns.MayUseRollKey()
     local key = ns.db.rollBind
-    ns.bindActive = (key and key ~= "" and ns.db.altClick and may) and true or false
+    ns.bindActive = (key and key ~= "" and may) and true or false
     if ns.bindActive then SetOverrideBindingClick(bindButton, true, key, "OKSLootRollKeyButton") end
     local key2 = ns.db.simpleBind
     if key2 and key2 ~= "" and may then SetOverrideBindingClick(simpleButton, true, key2, "OKSLootSimpleKeyButton") end
@@ -1589,22 +1568,6 @@ function ns.SetRollBind(key, simple)
     if key and ns.db[other] == key then ns.db[other] = nil end
     ns.ApplyRollBind()
     Changed()
-end
-
--- What the key button shows: "Alt+click" or "Alt+click / F6".
-function ns.RollKeyLabel()
-    local t = ns.RollKeyText() .. "+click"
-    if ns.db.rollBind then t = t .. " / " .. ns.db.rollBind end
-    return t
-end
-
-if HandleModifiedItemClick then
-    hooksecurefunc("HandleModifiedItemClick", function(link)
-        if ns.db and ns.db.altClick and RollKeyDown() and ns.MayUseRollKey()
-            and type(link) == "string" and link:find("|Hitem:", 1, true) then
-            ns.StartRoll(link)
-        end
-    end)
 end
 
 SLASH_OKSLOOT1 = "/okl"
@@ -1681,7 +1644,7 @@ SlashCmdList.OKSLOOT = function(input)
         if ns.TestPopup then ns.TestPopup() end
     else
         Print("/okl  open the window (+1s, history, options)")
-        Print("/okl roll [item]  roll out an item (or Alt+click it)")
+        Print("/okl roll [item]  roll out an item (or press your roll-out key on it)")
         Print("/okl simple [item]  a plain Roll / Pass roll, no loot options and no +1s (BoE, quest items)")
         Print("/okl key  pick your own roll-out key (F9 or any other): hover an item and press it")
         Print("/okl sync  ask the officers for the latest +1s and history")

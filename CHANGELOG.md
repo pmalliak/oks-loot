@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.0
+
+- Rolling out an item now has one hotkey. Holding Alt (or another key) and
+  clicking the item is gone, and so is its switch. Set the key in Options,
+  Rolling out, "Roll-out key": it can be a key alone or with Alt, Ctrl or Shift,
+  such as F9 or Shift+G. Put the mouse on the item and press it.
+- If you only used Alt + click until now, set a roll-out key once.
+  /okl roll and a shift+clicked item still works too.
+
 ## 0.21.0
 
 - The officer Options page is tidied into blocks with a heading and a line each:

@@ -23,9 +23,9 @@ RAID = {
 -- roll pattern incl. %1$s style
 check(("Nikos Vale rolls 55 (1-100)"):match(ns.RollPattern()) == "Nikos Vale", "pattern")
 
--- Alt+click starts a roll: chat + addon start message
+-- Starting a roll: chat + addon start message
 local LINK = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
-KEYS.alt = true; HandleModifiedItemClick(LINK); KEYS.alt = false
+ns.StartRoll(LINK)   -- (the roll-out key calls this with the item under the mouse)
 check(ns.session and ns.session.open, "roll started")
 check(has("RAID_WARNING Roll for "), "announced")
 check(has("MS Need /roll 100, MS Greed /roll 99, OS Need /roll 98, OS Greed /roll 97"), "roll text")
@@ -699,26 +699,24 @@ do
 end
 print("ALL OK (restore player)")
 
--- roll-out key: changeable, and only the master looter's when there is one
+-- roll-out key: one own key; holding a key and clicking no longer rolls out
 do
-  local g0, r0, lm0, rank0, key0, sess0 = GUILD, GUILD_RANK, LOOTMETHOD, ns.db.officerRank, ns.db.rollKey, ns.session
+  local lm0, sess0, bind0, alt0 = LOOTMETHOD, ns.session, ns.db.rollBind, ns.db.altClick
   local L2 = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
   ns.session = nil
-  GUILD, GUILD_RANK, ns.db.officerRank = true, 0, 0          -- Guild Master, but Maria is master looter
-  local raid0 = RAID
-  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" } }
-  LOOTMETHOD = { "master", 1, nil }
-  KEYS.alt = true; HandleModifiedItemClick(L2); KEYS.alt = false
-  check(not ns.session, "an officer who is not master looter does not roll out with the key")
-  LOOTMETHOD = { "master", 0, nil }                          -- now I am
-  ns.db.rollKey = "ALT"
-  check(ns.NextRollKey() == "CTRL" and ns.RollKeyText() == "Ctrl", "key changes")
-  KEYS.alt = true; HandleModifiedItemClick(L2); KEYS.alt = false
-  check(not ns.session, "old key no longer rolls out")
-  KEYS.ctrl = true; HandleModifiedItemClick(L2); KEYS.ctrl = false
-  check(ns.session ~= nil, "new key rolls out")
-  ns.session = sess0
-  GUILD, GUILD_RANK, LOOTMETHOD, ns.db.officerRank, ns.db.rollKey, RAID = g0, r0, lm0, rank0, key0, raid0
+  LOOTMETHOD = { "master", 0, nil }
+  KEYS.alt = true
+  if HandleModifiedItemClick then HandleModifiedItemClick(L2) end
+  KEYS.alt = false
+  check(not ns.session, "alt+click no longer rolls out")
+  ns.db.altClick = false                                    -- an old saved switch must not block the key
+  ns.SetRollBind("SHIFT-G")
+  check(ns.db.rollBind == "SHIFT-G", "own key with a modifier is saved")
+  if SetOverrideBindingClick then check(ns.bindActive, "and it is active without the old switch") end
+  ns.SetRollBind(nil)
+  check(not ns.bindActive, "no key, nothing bound")
+  ns.session, LOOTMETHOD, ns.db.altClick = sess0, lm0, alt0
+  ns.SetRollBind(bind0)
 end
 print("ALL OK (roll key)")
 
@@ -943,7 +941,7 @@ do
   SetOverrideBindingClick = function(owner, pri, key, btn) bound = key .. ">" .. btn end
   ClearOverrideBindings = function() bound = nil end
   ns.SetRollBind("F6")
-  check(bound == "F6>OKSLootRollKeyButton" and ns.RollKeyLabel():find("F6", 1, true), "key bound while I run the loot: " .. tostring(bound))
+  check(bound == "F6>OKSLootRollKeyButton", "key bound while I run the loot: " .. tostring(bound))
   local shown = GameTooltip.IsShown
   GameTooltip.IsShown = function() return true end
   GameTooltip.GetItem = function() return "Thunderfury", "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r" end
