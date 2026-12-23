@@ -680,7 +680,7 @@ end
 
 local function TableNameClean(name)
     name = Trim((tostring(name or ""):gsub("[|\t:,;=~%^]", "")))
-    if #name > 20 then name = name:sub(1, 20) end
+    if #name > 32 then name = name:sub(1, 32) end
     return name
 end
 

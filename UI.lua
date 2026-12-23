@@ -878,7 +878,7 @@ local function BuildPlusPane(pp)
     reset:SetPoint("BOTTOMRIGHT", -10, 10)
     -- Which +1 table: one per raid group (Raid 1, Raid 2, 20 man...). Everyone can
     -- look at any table; the master looter's pick is the one the raid uses.
-    pp.table = S.Button(pp, "Table: Main", 170, 20, function(self)
+    pp.table = S.Button(pp, "Table: Main", 250, 20, function(self)
         local function ask(title, text, fn)
             TextDialog(title, text, function(t)
                 local ok, err = fn((t or ""):gsub("\n", " "))
@@ -925,7 +925,7 @@ end
 
 local function BuildHistoryPane(hp)
     -- Which +1 table's history: a list to pick from, the table in use by default.
-    hp.pick = S.Button(hp, "Table: Main", 190, 20, function(self)
+    hp.pick = S.Button(hp, "Table: Main", 250, 20, function(self)
         local function set(id) hp.tableId = id; hp.offset = 0; RefreshMain() end
         if MenuUtil and MenuUtil.CreateContextMenu then
             S.Menu(self, function(_, root)
