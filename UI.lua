@@ -276,7 +276,7 @@ local function UpdateTimer()
 end
 
 local function BuildRoll()
-    roll = Window("OKSLootRollFrame", "roll", 330, 200, "Loot", 260, 80)
+    roll = Window("OKSLootRollFrame", "roll", 330, 200, "Raid", 260, 80)
 
     roll.icon = roll:CreateTexture(nil, "ARTWORK")
     roll.icon:SetSize(28, 28)
@@ -873,7 +873,7 @@ local function BuildPlusPane(pp)
     local post = S.Button(pp, "Post to raid", 84, 20, PostPlus, "Post everyone's +1s in raid or party chat.")
     post:SetPoint("BOTTOMLEFT", 10, 10)
     local vers = S.Button(pp, "Check versions", 100, 20, function() ns.CheckVersions() end,
-        "Ask everyone in your group which OKS Loot version they have (the guild when you are not in a group). The answer is printed in chat after a few seconds.")
+        "Ask everyone in your group which OKS Raid version they have (the guild when you are not in a group). The answer is printed in chat after a few seconds.")
     vers:SetPoint("LEFT", post, "RIGHT", 6, 0)
     local reset = S.Button(pp, "Reset table", 76, 20, function() StaticPopup_Show("OKSLOOT_RESET", ns.TableName()) end,
         "Start of the raid week: set this table back to 0. Its +1s move to History, where a right click puts them back.")
@@ -1300,7 +1300,7 @@ end
 
 local function BuildMain()
     local width = 20 + NAME_W + ns.MAX_OPTIONS * (COL_W + 2)
-    main = Window("OKSLootMainFrame", "main", width, 632, "Loot", -200, 40)
+    main = Window("OKSLootMainFrame", "main", width, 632, "Raid", -200, 40)
     main.baseWidth = width
     main.tab = "plus"
 

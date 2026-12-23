@@ -1,6 +1,6 @@
 -- Comm.lua: addon messages.
 --  * Roll popups: the master looter tells the group an item is up, raiders who
---    have OKS Loot get buttons that /roll for them. Pass goes back by whisper.
+--    have OKS Raid get buttons that /roll for them. Pass goes back by whisper.
 --  * Officer sync: +1s, history and loot options go over the guild channel.
 --    A client only takes data from loot officers (guild rank or listed name).
 --    Raiders get the same data, read-only.
@@ -548,7 +548,7 @@ function ns.CheckVersions()
     if not channel then return ns.Print("Join a group or a guild first.") end
     ns.versions = { [ns.Key(ns.MyName())] = { name = ns.MyName(), version = tostring(ns.version) } }
     Send("V?", channel)
-    ns.Print(("Asking the %s for their OKS Loot version..."):format(channel == "GUILD" and "guild" or "group"))
+    ns.Print(("Asking the %s for their OKS Raid version..."):format(channel == "GUILD" and "guild" or "group"))
     C_Timer.After(6, function()
         local got = ns.versions
         ns.versions = nil
