@@ -1247,8 +1247,8 @@ do
     check(E.SUGGEST[key], "suggestions for " .. key)
     for slot, spell in pairs(E.SUGGEST[key]) do
       local e = E.BY_ID[spell]
-      check(e and (e.slot == slot or (e.kit and E.KIT_SLOTS[slot])), key .. " " .. slot .. " suggestion fits that slot")
-      check(slot ~= "Legs" or e.kit, "legs take a kit")
+      check(e and (e.slot == slot or (e.kit and E.KIT_SLOTS[slot]) or (e.quest and E.LIB_SLOTS[slot])), key .. " " .. slot .. " suggestion fits that slot")
+      check((slot ~= "Legs" and slot ~= "Head") or e.kit or e.quest, "head and legs take a kit or a libram")
     end
   end
   check(not E.SUGGEST["ROGUE:combat"]["2H Weapon"] and E.SUGGEST["PALADIN:holy"].Shield, "slots per spec")
@@ -1332,8 +1332,28 @@ do
   E.Pick("MAGE:fire", "Gloves", -252487)
   my.want[-252487] = true
   local w3, _, _, c3 = E.Shopping()
+  check(w3[252487] == 1, "kit on one slot")
+  E.Pick("MAGE:fire", "Legs", -252487)
+  w3, _, _, c3 = E.Shopping()
   check(c3 == 1 and w3[252487] == 2 and E.Qty(kit) == 2, "same kit on legs and gloves = 2")
   E.Pick("MAGE:fire", "Gloves", 25078)
+  E.Pick("MAGE:fire", "Legs", -18330)
+  -- librams: head and legs, a quest; what binds on pickup is not bought, the fee counts
+  local focus = E.BY_ID[-18330]
+  check(#E.LIBS == 8 and focus.quest and E.SUGGEST["MAGE:fire"].Head == -18330, "librams listed, suggested for the head")
+  wipe(my.want); my.want[-18330] = true
+  local w4 = E.Shopping()
+  check(w4[18333] == 2 and w4[18335] == 2 and w4[14344] == 8 - 3 and not w4[12753], "focus on head and legs: two librams, no Skin of Shadow")
+  -- Argent Dawn mantles: a shoulder line, nothing to buy
+  wipe(my.want); my.want[-18182] = true
+  local w5, c5 = E.Shopping()
+  check(#E.MANTLES == 6 and E.SUGGEST["MAGE:fire"].Shoulder == -18182 and next(w5) == nil and c5 == 0, "mantles cost nothing on the buy list")
+  E.AutoTick("MAGE:fire")
+  check(not my.want[-18182], "a reputation reward is never ticked by itself")
+  wipe(my.want)
+  PRICES[11733], PRICES[11754] = 10000, 20000
+  local _, lc = E.Cost(E.BY_ID[-11642])
+  check(lc == 330000, "lesser arcanum: libram + black diamond + 30 gold fee")
   check(E.GearState("Legs") == "none", "legs slot is read")
   wipe(my.want); my.pick["MAGE:fire"] = nil; C.My().spec = nil
   -- the tab draws in both views

@@ -541,6 +541,8 @@ E.KIT_GROUP = "Armor kits"
 E.GROUPS = {}
 for _, slot in ipairs(E.SLOTS) do if E.BY_SLOT[slot] then E.GROUPS[#E.GROUPS + 1] = slot end end
 E.GROUPS[#E.GROUPS + 1] = E.KIT_GROUP
+E.LIB_GROUP = "Librams"
+E.GROUPS[#E.GROUPS + 1] = E.LIB_GROUP
 local ep
 
 local function WhoText(list, max)
@@ -556,6 +558,7 @@ end
 
 -- "12g 40s", with "+?" when a price is missing and a red note for bind on pickup materials.
 local function CostText(e, short)
+    if e.rep then return "|cff999999reputation|r" end
     local mats, total, unknown = E.Cost(e)
     local text = total and (M.ShortMoney(total) .. (unknown and " +?" or "")) or "|cff888888?|r"
     for _, m in ipairs(mats) do
@@ -568,7 +571,7 @@ end
 -- who knows it. Returns true while a material name is still loading.
 local function FillEnchTooltip(tip, e, hint)
     local shown = false
-    if e.kit then
+    if e.item then
         if tip.SetItemByID then shown = pcall(tip.SetItemByID, tip, e.item) end
     elseif tip.SetSpellByID then
         shown = pcall(tip.SetSpellByID, tip, e.id)
@@ -577,6 +580,11 @@ local function FillEnchTooltip(tip, e, hint)
         tip:SetText(e.slot .. ": " .. e.name, 1, 1, 1)
     end
     tip:AddLine(" ")
+    if e.rep then
+        tip:AddLine("Sold by the " .. e.where .. " for reputation and tokens. It binds to you and you use it yourself on a shoulder item. There is nothing to buy on the auction house.", 0.5, 0.8, 1, true)
+        if hint then tip:AddLine(hint, 0.5, 0.8, 1, true) end
+        return false
+    end
     local mats, total, unknown = E.Cost(e)
     if e.kit then
         local ready = M.CostFor(e.item, 1)
@@ -584,6 +592,10 @@ local function FillEnchTooltip(tip, e, hint)
         tip:AddLine("It takes the enchant's place on that item, so use it where you have no enchant (legs always).", 0.5, 0.8, 1, true)
         tip:AddLine("On the auction house: " .. (ready and M.Money(ready) or "no price yet"), 1, 0.82, 0)
         tip:AddLine("A leatherworker makes it from:", 1, 0.82, 0)
+    elseif e.quest then
+        tip:AddLine("A libram quest. Hand in the libram and the materials below to " .. e.where .. ". You get this arcanum, it binds to you, and you use it yourself on a head or legs item.", 0.5, 0.8, 1, true)
+        tip:AddLine("What can be bought: " .. (total and M.Money(total) or "no price yet") .. (unknown and total and " + ?" or "")
+            .. ((e.gold or 0) > 0 and " (with the quest's 30 gold fee)" or ""), 1, 0.82, 0)
     else
         tip:AddLine("Materials: " .. (total and M.Money(total) or "no price yet") .. (unknown and total and " + ?" or ""), 1, 0.82, 0)
     end
@@ -599,12 +611,13 @@ local function FillEnchTooltip(tip, e, hint)
             have > 0 and (" |cff66bbff(you have %d)|r"):format(have) or ""), 0.8, 0.8, 0.8)
     end
     if bop then
-        tip:AddLine("A material binds when picked up: it cannot be bought or traded. Whoever casts the enchant has to have farmed it, so ask your enchanter first.", 1, 0.4, 0.4, true)
+        tip:AddLine(e.quest and "The red materials bind when picked up: you farm those yourself, they cannot be bought or traded."
+            or "A material binds when picked up: it cannot be bought or traded. Whoever casts the enchant has to have farmed it, so ask your enchanter first.", 1, 0.4, 0.4, true)
     end
     local who = E.Who(e.id)
     tip:AddLine(" ")
-    if e.kit then
-        -- a kit needs no enchanter
+    if e.kit or e.quest then
+        -- a kit or a quest needs no enchanter
     elseif #who == 0 then
         tip:AddLine("No guild member with OKS Raid is known to have this recipe.", 0.6, 0.6, 0.6, true)
     else
@@ -619,7 +632,7 @@ local function EnchTooltip(owner, row)
     local e = row.e
     if not e then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    local missing = FillEnchTooltip(GameTooltip, e, row.sug and "Change (the button to the right) picks another one for this slot." or "Click: tick it for the buy list.")
+    local missing = FillEnchTooltip(GameTooltip, e, row.sug and "Change (the button to the right) picks another one for this slot." or (not row.e.rep) and "Click: tick it for the buy list." or nil)
     GameTooltip:Show()
     -- a material name still loading: draw again by itself while the mouse stays
     if missing and not owner.waiting and (owner.tries or 0) < 20 then
@@ -638,6 +651,7 @@ end
 local function SlotMenu(owner, row)
     local list = E.BY_SLOT[row.slot] or {}
     local kits = E.KIT_SLOTS[row.slot] and E.KITS or {}
+    local libs = E.LIB_SLOTS[row.slot] and E.LIBS or {}
     local spec = C.My().spec
     local function set(e) E.Pick(spec, row.slot, e.id); ns.RefreshEnch() end
     if MenuUtil and MenuUtil.CreateContextMenu then
@@ -663,12 +677,18 @@ local function SlotMenu(owner, row)
                 root:CreateTitle(row.slot .. ": armor kits (Leatherworking)")
                 for _, e in ipairs(kits) do add(e) end
             end
+            if #libs > 0 then
+                if #list + #kits > 0 then root:CreateDivider() end
+                root:CreateTitle(row.slot .. ": librams (quest)")
+                for _, e in ipairs(libs) do add(e) end
+            end
         end)
     else
         -- No menu API: each click steps to the next one of the slot.
         local all = {}
         for _, e in ipairs(list) do all[#all + 1] = e end
         for _, e in ipairs(kits) do all[#all + 1] = e end
+        for _, e in ipairs(libs) do all[#all + 1] = e end
         local at = 0
         for i, e in ipairs(all) do if e.id == row.e.id then at = i end end
         if all[at % #all + 1] then set(all[at % #all + 1]) end
@@ -752,7 +772,7 @@ local function BuildEnch(p)
         row.name = S.Text(row.pick, "GameFontHighlightSmall"); row.name:SetPoint("LEFT", 0, 0); row.name:SetWidth(188)
         row.pick:SetScript("OnClick", function(self)
             if not row.e then return end
-            if row.sug then return end   -- suggested view: the Change button picks, the text does nothing
+            if row.sug or row.e.rep then return end   -- suggested view: the Change button picks, the text does nothing
             E.My().touched = true; E.My().want[row.e.id] = (not E.My().want[row.e.id]) and true or nil; ns.RefreshEnch()
         end)
         row.pick:SetScript("OnEnter", function(self) p.hover = self; EnchTooltip(self, row) end)
@@ -874,10 +894,11 @@ function ns.RefreshEnch()
     else
         for _, slot in ipairs(E.GROUPS) do
             if not p.slotFilter or p.slotFilter == slot then
-                local list, folded = E.BY_SLOT[slot] or E.KITS, mine.fold[slot]
+                local list, folded = E.BY_SLOT[slot] or (slot == E.LIB_GROUP and E.LIBS) or E.KITS, mine.fold[slot]
                 local ticked = 0
                 for _, e in ipairs(list) do if mine.want[e.id] then ticked = ticked + 1 end end
-                local title = slot == E.KIT_GROUP and "Armor kits (Leatherworking): for chest, legs, gloves, boots" or slot
+                local title = slot == "Shoulder" and "Shoulder (Argent Dawn reputation)" or slot == E.KIT_GROUP and "Armor kits (Leatherworking): for chest, legs, gloves, boots"
+                    or slot == E.LIB_GROUP and "Librams (quest): for head and legs" or slot
                 lines[#lines + 1] = { head = slot, text = ("%s %s  |cff999999(%d%s)|r"):format(folded and "+" or "-", title, #list,
                     ticked > 0 and (", |cff40ff40%d ticked|r|cff999999"):format(ticked) or "") }
                 if not folded then
@@ -906,6 +927,7 @@ function ns.RefreshEnch()
         elseif r then
             row.e, row.slot, row.sug, row.suggested = r.e, r.slot, r.sug, r.suggested
             row.on:SetChecked(mine.want[r.e.id] and true or false)
+            row.on:SetShown(not r.e.rep)   -- nothing to buy for a reputation reward
             local state = r.sug and E.GearState(r.slot)
             row.slotText:SetText(not r.sug and "" or state == "has" and (r.slot .. " |cff40ff40done|r")
                 or state == "none" and ("|cff888888" .. r.slot .. "|r") or r.slot)
@@ -914,7 +936,9 @@ function ns.RefreshEnch()
             row.cost:SetText(CostText(r.e, true))
             row.pick:SetWidth(r.sug and 134 or 190)
             row.name:SetWidth(r.sug and 132 or 188)
-            row.who:SetText(r.e.kit and "|cff999999armor kit, buy it and use it|r" or WhoText(E.Who(r.e.id), 3))
+            row.who:SetText(r.e.kit and "|cff999999armor kit, buy it and use it|r"
+                or r.e.rep and "|cff999999Argent Dawn reputation|r"
+                or r.e.quest and ("|cff999999quest: " .. (r.e.where:match(", (.+)$") or r.e.where) .. "|r") or WhoText(E.Who(r.e.id), 3))
             row:Show()
         else
             row:Hide()
