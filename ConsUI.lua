@@ -558,7 +558,7 @@ end
 
 -- "12g 40s", with "+?" when a price is missing and a red note for bind on pickup materials.
 local function CostText(e, short)
-    if e.rep then return "|cff999999reputation|r" end
+    if e.rep then return E.RepText(e) end
     local mats, total, unknown = E.Cost(e)
     local text = total and (M.ShortMoney(total) .. (unknown and " +?" or "")) or "|cff888888?|r"
     for _, m in ipairs(mats) do
@@ -581,7 +581,12 @@ local function FillEnchTooltip(tip, e, hint)
     end
     tip:AddLine(" ")
     if e.rep then
-        tip:AddLine("Sold by the " .. e.where .. " for reputation and tokens. It binds to you and you use it yourself on a shoulder item. There is nothing to buy on the auction house.", 0.5, 0.8, 1, true)
+        local met = E.RepMet(e)
+        tip:AddLine("Needs " .. e.factionName .. " " .. E.STANDING[e.standing] .. " and " .. e.tokens .. " Argent Dawn Valor Tokens.", 1, 0.82, 0, true)
+        if met ~= nil then
+            tip:AddLine(met and "You have the reputation." or "You do not have the reputation yet.", met and 0.25 or 1, met and 1 or 0.38, met and 0.25 or 0.38, true)
+        end
+        tip:AddLine("A quest at the " .. e.where .. ". It binds to you and you use it yourself on a shoulder item. There is nothing to buy on the auction house.", 0.5, 0.8, 1, true)
         if hint then tip:AddLine(hint, 0.5, 0.8, 1, true) end
         return false
     end
@@ -937,7 +942,7 @@ function ns.RefreshEnch()
             row.pick:SetWidth(r.sug and 134 or 190)
             row.name:SetWidth(r.sug and 132 or 188)
             row.who:SetText(r.e.kit and "|cff999999armor kit, buy it and use it|r"
-                or r.e.rep and "|cff999999Argent Dawn reputation|r"
+                or r.e.rep and E.RepText(r.e, true)
                 or r.e.quest and ("|cff999999quest: " .. (r.e.where:match(", (.+)$") or r.e.where) .. "|r") or WhoText(E.Who(r.e.id), 3))
             row:Show()
         else

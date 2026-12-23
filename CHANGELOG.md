@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.4
+
+- Enchants: the Argent Dawn shoulder mantles now say what they need. A single resistance mantle needs Revered and 10 Argent Dawn Valor Tokens, the Chromatic one needs Exalted and 25. The standing is green when your character has it and red when it does not.
+
 ## 0.23.3
 
 - Enchants: librams are in, for head and legs. Head is a slot now.

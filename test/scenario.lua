@@ -1347,6 +1347,16 @@ do
   -- Argent Dawn mantles: a shoulder line, nothing to buy
   wipe(my.want); my.want[-18182] = true
   local w5, c5 = E.Shopping()
+  do
+    local chroma, flame = E.BY_ID[-18182], E.BY_ID[-18169]
+    check(chroma.standing == 8 and chroma.tokens == 25 and flame.standing == 7 and flame.tokens == 10, "mantles carry the standing and tokens")
+    local oldC = C_Reputation
+    C_Reputation = { GetFactionDataByID = function(id) return id == 529 and { reaction = 7 } or nil end }
+    check(E.RepMet(flame) == true and E.RepMet(chroma) == false, "revered is enough for a single mantle, not for the chromatic one")
+    check(E.RepText(flame, true):find("Argent Dawn") and E.RepText(flame, true):find("Revered") and E.RepText(flame, true):find("10 tokens"), "reputation text names faction, standing and tokens")
+    C_Reputation = oldC
+    check(E.RepText(chroma):find("Exalted") ~= nil, "standing shown even when the game does not report reputation")
+  end
   check(#E.MANTLES == 6 and E.SUGGEST["MAGE:fire"].Shoulder == -18182 and next(w5) == nil and c5 == 0, "mantles cost nothing on the buy list")
   E.AutoTick("MAGE:fire")
   check(not my.want[-18182], "a reputation reward is never ticked by itself")
