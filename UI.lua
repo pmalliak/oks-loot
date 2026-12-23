@@ -552,7 +552,6 @@ local function RefreshOptions()
     end
     op.add:SetEnabled(#opts < ns.MAX_OPTIONS)
     op.warn:SetChecked(ns.db.raidWarning)
-    op.alt:SetChecked(ns.db.altClick)
     op.key:Refresh()
     op.popup:SetChecked(ns.db.popup)
     op.board:SetChecked(ns.db.board)
@@ -591,7 +590,6 @@ local function RefreshRaider()
     rp.ml:SetShown(officer)
     if officer then
         rp.warn:SetChecked(ns.db.raidWarning)
-        rp.alt:SetChecked(ns.db.altClick)
         rp.key:Refresh()
         rp.plusDefault:SetChecked(ns.db.addPlusOne)
         if not rp.secs:HasFocus() then rp.secs:SetText(ns.db.rollSeconds) end
@@ -1170,33 +1168,17 @@ end
 
 ns.CaptureRollBind = CaptureRollBind
 
-local function KeyClick(self)
-    local keys = {}
-    for _, k in ipairs(ns.ROLL_KEYS) do
-        keys[#keys + 1] = { k, (k:lower():gsub("%a+", function(w) return w:sub(1, 1):upper() .. w:sub(2) end)) }
-    end
-    ChoiceMenu(self, "Hold this and click an item", keys,
-        function() return ns.db.rollKey or "ALT" end,
-        function(k) ns.db.rollKey = k end, ns.NextRollKey)
-end
-
--- The two key buttons: the modifier for clicking, and a key of your own.
-local MOD_TIP = "The key you hold while clicking an item to roll it out. Click to pick it from a list: Alt, Ctrl, Shift or two of them."
-local OWN_TIP = "A key of your own, such as F9. Click here, then press the key. After that, put the mouse on an item and press it to roll the item out. Right click removes the key. It works whenever you may roll items out, so not while someone else is the master looter."
-local function KeyButtons(parent, x, y, ownX, ownY)
-    local mod = S.Button(parent, "Alt", 74, 18, KeyClick, MOD_TIP)
-    mod:SetPoint("TOPLEFT", x, y)
-    local own = S.Button(parent, "Set key", 62, 18, function(_, mouse)
+-- The roll-out key button: one key of your own, alone or with Alt, Ctrl, Shift.
+local OWN_TIP = "Your key for rolling out an item. Click here, then press the key, alone or together with Alt, Ctrl or Shift (such as F9 or Shift+G). After that, put the mouse on an item and press it to roll the item out. Right click removes the key. It works whenever you may roll items out, so not while someone else is the master looter."
+local function KeyButtons(parent, x, y)
+    local own = S.Button(parent, "Set key", 90, 18, function(_, mouse)
         if mouse == "RightButton" then ns.SetRollBind(nil) else CaptureRollBind() end
         RefreshMain()
     end, OWN_TIP)
     own:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    if ownX then own:SetPoint("TOPLEFT", ownX, ownY) else own:SetPoint("LEFT", mod, "RIGHT", 4, 0) end
-    function mod:Refresh()
-        self:SetText(ns.RollKeyText())
-        own:SetText(ns.db.rollBind or "Set key")
-    end
-    return mod
+    own:SetPoint("TOPLEFT", x, y)
+    function own:Refresh() self:SetText(ns.db.rollBind or "Set key") end
+    return own
 end
 
 local function BuildOptionsPane(op)
@@ -1250,19 +1232,17 @@ local function BuildOptionsPane(op)
     y = y - 30
     Section(op, "Rolling out", 10, y, 290)
     op.warn = Toggle(op, "Announce roll-outs as raid warnings", 14, y - 22, function(_, on) ns.db.raidWarning = on end)
-    op.alt = Toggle(op, "Roll out items with a key", 14, y - 42, function(_, on) ns.db.altClick = on end)
-    Label(op, "Hold this and click the item:", 36, y - 67)
-    Label(op, "Or press a key of your own:", 36, y - 89)
-    op.key = KeyButtons(op, 206, y - 64, 206, y - 86)
-    op.simple = SimpleRow(op, 14, y - 108, "Simple roll (Roll / Pass) key:", 206)
-    local secsLabel = Label(op, "Roll time (seconds):", 16, y - 133)
+    Label(op, "Roll-out key (mouse on the item):", 16, y - 47)
+    op.key = KeyButtons(op, 206, y - 44)
+    op.simple = SimpleRow(op, 14, y - 68, "Simple roll (Roll / Pass) key:", 206)
+    Label(op, "Roll time (seconds):", 16, y - 95)
     op.secs = Edit(op, 40, function(text)
         local n = tonumber(text)
         if not n or n < 5 or n > 300 then return false, "Roll time: 5 to 300 seconds." end
         ns.db.rollSeconds = math.floor(n)
         return true
     end, true)
-    op.secs:SetPoint("TOPLEFT", 208, y - 130)
+    op.secs:SetPoint("TOPLEFT", 208, y - 92)
     op.secs.restore = function() return ns.db.rollSeconds end
 
     Section(op, "Roll popup", RX, y, 290)
@@ -1411,8 +1391,8 @@ local function BuildMain()
     rp.ml = ml
     local h3 = S.Text(ml, "GameFontNormal"); h3:SetPoint("TOPLEFT", 10, 0); h3:SetText("When you run the loot")
     rp.warn = Toggle(ml, "Announce roll-outs as raid warnings", 14, -20, function(_, on) ns.db.raidWarning = on end)
-    rp.alt = Toggle(ml, "Roll out: key+click, or own key", 14, -40, function(_, on) ns.db.altClick = on end)
-    rp.key = KeyButtons(ml, 196, -40)
+    Label(ml, "Roll-out key (mouse on the item):", 16, -43)
+    rp.key = KeyButtons(ml, 206, -40)
     rp.plusDefault = Toggle(ml, "+1 switched on when awarding", 14, -60, function(_, on) ns.db.addPlusOne = on end)
     local mlExp = ExportImport(ml)
     mlExp:SetPoint("TOPLEFT", 14, -136)
