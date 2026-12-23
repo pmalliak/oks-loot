@@ -549,40 +549,58 @@ local function WhoText(list, max)
     return text
 end
 
-local function EnchTooltip(owner, row)
-    local e = row.e
-    if not e then return end
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    local shown = false
-    if GameTooltip.SetSpellByID then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, e.id) end
-    if not shown or (GameTooltip.NumLines and GameTooltip:NumLines() == 0) then
-        GameTooltip:SetText(e.slot .. ": " .. e.name, 1, 1, 1)
-    end
-    GameTooltip:AddLine(" ")
+-- "12g 40s", with "+?" when a price is missing and a red note for bind on pickup materials.
+local function CostText(e, short)
     local mats, total, unknown = E.Cost(e)
-    GameTooltip:AddLine("Materials: " .. (total and M.Money(total) or "no price yet") .. (unknown and total and " + ?" or ""), 1, 0.82, 0)
-    local missing = false
+    local text = total and (M.ShortMoney(total) .. (unknown and " +?" or "")) or "|cff888888?|r"
+    for _, m in ipairs(mats) do
+        if m.bop then return text .. (short and " |cffff6060+BoP|r" or " |cffff6060+ BoP material|r") end
+    end
+    return text
+end
+
+-- What an enchant gives (the game's own spell text), what it is made from and
+-- who knows it. Returns true while a material name is still loading.
+local function FillEnchTooltip(tip, e, hint)
+    local shown = false
+    if tip.SetSpellByID then shown = pcall(tip.SetSpellByID, tip, e.id) end
+    if not shown or (tip.NumLines and tip:NumLines() == 0) then
+        tip:SetText(e.slot .. ": " .. e.name, 1, 1, 1)
+    end
+    tip:AddLine(" ")
+    local mats, total, unknown = E.Cost(e)
+    tip:AddLine("Materials: " .. (total and M.Money(total) or "no price yet") .. (unknown and total and " + ?" or ""), 1, 0.82, 0)
+    local missing, bop = false, false
     for _, m in ipairs(mats) do
         local price = M.Price(m.id)
         if not M.ItemName(m.id) then missing = true end
         local have = M.Owned(m.id)
-        GameTooltip:AddLine(("  %d x %s  %s%s"):format(m.need, M.ItemName(m.id, "(loading name...)"),
-            m.vendor and "|cff888888vendor|r" or price and M.ShortMoney(price) .. " each" or "|cff888888no price|r",
+        if m.bop then bop = true end
+        tip:AddLine(("  %d x %s  %s%s"):format(m.need, M.ItemName(m.id, "(loading name...)"),
+            m.bop and "|cffff6060binds when picked up|r" or m.vendor and "|cff888888vendor|r"
+                or price and M.ShortMoney(price) .. " each" or "|cff888888no price|r",
             have > 0 and (" |cff66bbff(you have %d)|r"):format(have) or ""), 0.8, 0.8, 0.8)
     end
+    if bop then
+        tip:AddLine("A material binds when picked up: it cannot be bought or traded. Whoever casts the enchant has to have farmed it, so ask your enchanter first.", 1, 0.4, 0.4, true)
+    end
     local who = E.Who(e.id)
-    GameTooltip:AddLine(" ")
+    tip:AddLine(" ")
     if #who == 0 then
-        GameTooltip:AddLine("No guild member with OKS Raid is known to have this recipe.", 0.6, 0.6, 0.6, true)
+        tip:AddLine("No guild member with OKS Raid is known to have this recipe.", 0.6, 0.6, 0.6, true)
     else
-        GameTooltip:AddLine("Guild enchanters with this recipe (green = online):", 1, 0.82, 0)
-        GameTooltip:AddLine(WhoText(who, 20), 1, 1, 1, true)
+        tip:AddLine("Guild enchanters with this recipe (green = online):", 1, 0.82, 0)
+        tip:AddLine(WhoText(who, 20), 1, 1, 1, true)
     end
-    if row.sug then
-        GameTooltip:AddLine("Click: pick another enchant for this slot.", 0.5, 0.8, 1, true)
-    else
-        GameTooltip:AddLine("Click: tick it for the buy list.", 0.5, 0.8, 1, true)
-    end
+    if hint then tip:AddLine(hint, 0.5, 0.8, 1, true) end
+    return missing
+end
+
+local function EnchTooltip(owner, row)
+    local e = row.e
+    if not e then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local missing = FillEnchTooltip(GameTooltip, e, row.sug and "Click, or press Change: pick another enchant for this slot." or "Click: tick it for the buy list.")
     GameTooltip:Show()
     -- a material name still loading: draw again by itself while the mouse stays
     if missing and not owner.waiting and (owner.tries or 0) < 20 then
@@ -607,8 +625,15 @@ local function SlotMenu(owner, row)
             root:CreateTitle(row.slot)
             if root.SetScrollMode then pcall(root.SetScrollMode, root, 400) end
             for _, e in ipairs(list) do
-                local text = e.name .. (e.id == row.suggested and "  |cffffd100(suggested)|r" or "")
-                root:CreateButton((e.id == row.e.id and "|cff40ff40" or "") .. text, function() set(e) end)
+                local text = (e.id == row.e.id and "|cff40ff40" or "") .. e.name .. "|r"
+                    .. (e.id == row.suggested and "  |cffffd100(suggested)|r" or "") .. "   " .. CostText(e, true)
+                local line = root:CreateButton(text, function() set(e) end)
+                -- what it gives and what it costs, while the mouse is on the line
+                if line and line.SetTooltip then
+                    pcall(line.SetTooltip, line, function(tip)
+                        FillEnchTooltip(tip, e, "Click: use this enchant for the slot.")
+                    end)
+                end
             end
         end)
     else
@@ -657,6 +682,14 @@ local function BuildEnch(p)
         end
     end, "Show the enchants of one slot only.")
     p.slot:SetPoint("LEFT", p.viewAll, "RIGHT", 4, 0)
+    p.foldAll = S.Button(p, "Fold all", 78, 20, function()
+        local fold, any = E.My().fold, false
+        for _, slot in ipairs(E.SLOTS) do if not fold[slot] then any = true end end
+        for _, slot in ipairs(E.SLOTS) do fold[slot] = any and true or nil end
+        p.offset = 0
+        ns.RefreshEnch()
+    end, "Fold every slot's list to one line, or unfold them all. Click a slot's line to fold or unfold just that one.")
+    p.foldAll:SetPoint("TOPLEFT", 10, 2)
 
     local top = -28
     local function Head(text, x, w, j)
@@ -668,8 +701,8 @@ local function BuildEnch(p)
     Head("Buy", 10, 30)
     Head("Slot", 44, 80)
     Head("Enchant", 126, 190)
-    Head("Materials", 318, 76, "RIGHT")
-    Head("Guild enchanters with the recipe", 408, 196)
+    Head("Materials", 324, 76, "RIGHT")
+    Head("Guild enchanters with the recipe", 420, 186)
 
     p.rows = {}
     for i = 1, EROWS do
@@ -678,10 +711,10 @@ local function BuildEnch(p)
         row:SetPoint("TOPLEFT", 10, top - 14 - (i - 1) * (ROW_H + 2))
         S.Flat(row)
         row.on = S.Toggle(row, "", function(_, on)
-            if row.e then E.My().want[row.e.id] = on and true or nil; ns.RefreshEnch() end
+            if row.e then E.My().touched = true; E.My().want[row.e.id] = on and true or nil; ns.RefreshEnch() end
         end)
         row.on:SetPoint("LEFT", 3, 0)
-        row.slotText = S.Text(row, "GameFontHighlightSmall"); row.slotText:SetPoint("LEFT", 34, 0); row.slotText:SetWidth(80)
+        row.slotText = S.Text(row, "GameFontHighlightSmall"); row.slotText:SetPoint("LEFT", 34, 0); row.slotText:SetWidth(82)
         row.pick = CreateFrame("Button", nil, row)
         row.pick:SetSize(190, ROW_H)
         row.pick:SetPoint("LEFT", 116, 0)
@@ -689,13 +722,26 @@ local function BuildEnch(p)
         row.pick:SetScript("OnClick", function(self)
             if not row.e then return end
             if row.sug then SlotMenu(self, row)
-            else E.My().want[row.e.id] = (not E.My().want[row.e.id]) and true or nil; ns.RefreshEnch() end
+            else E.My().touched = true; E.My().want[row.e.id] = (not E.My().want[row.e.id]) and true or nil; ns.RefreshEnch() end
         end)
         row.pick:SetScript("OnEnter", function(self) p.hover = self; EnchTooltip(self, row) end)
         row.pick:SetScript("OnLeave", function(self) if p.hover == self then p.hover = nil end; self.tries = nil; GameTooltip:Hide() end)
-        row.cost = S.Text(row, "GameFontHighlightSmall", "RIGHT"); row.cost:SetPoint("LEFT", 308, 0); row.cost:SetWidth(76)
-        row.who = S.Text(row, "GameFontHighlightSmall"); row.who:SetPoint("LEFT", 398, 0); row.who:SetWidth(196)
-        row.head = S.Text(row, "GameFontNormalSmall"); row.head:SetPoint("LEFT", 6, 0); row.head:SetWidth(400)
+        -- Suggested view: a real button, so it is plain that the enchant can be changed.
+        row.change = S.Button(row, "Change", 56, 18, function(self) if row.e and row.sug then SlotMenu(self, row) end end,
+            "Pick another enchant for this slot. The list shows what each one costs, and its tooltip what it gives.")
+        row.change:SetPoint("LEFT", 252, 0)
+        row.cost = S.Text(row, "GameFontHighlightSmall", "RIGHT"); row.cost:SetPoint("LEFT", 300, 0); row.cost:SetWidth(100)
+        row.who = S.Text(row, "GameFontHighlightSmall"); row.who:SetPoint("LEFT", 410, 0); row.who:SetWidth(184)
+        -- All view: the line of a slot. Click it to fold or unfold that slot's list.
+        row.fold = CreateFrame("Button", nil, row)
+        row.fold:SetAllPoints()
+        row.fold:SetScript("OnClick", function()
+            if not row.headSlot then return end
+            local fold = E.My().fold
+            fold[row.headSlot] = (not fold[row.headSlot]) and true or nil
+            ns.RefreshEnch()
+        end)
+        row.head = S.Text(row.fold, "GameFontNormalSmall"); row.head:SetPoint("LEFT", 6, 0); row.head:SetWidth(500)
         row:Hide()
         p.rows[i] = row
     end
@@ -734,17 +780,23 @@ local function BuildEnch(p)
         M.CheckPrices(only)
     end, "At the auction house: look up today's price of the materials of everything ticked.")
     p.check:SetPoint("LEFT", p.list, "RIGHT", 6, 0)
-    p.clear = S.Button(p, "Untick all", 74, 20, function() wipe(E.My().want); ns.RefreshEnch() end,
+    p.clear = S.Button(p, "Untick all", 74, 20, function() E.My().touched = true; wipe(E.My().want); ns.RefreshEnch() end,
         "Take every tick off, in both views.")
     p.clear:SetPoint("LEFT", p.check, "RIGHT", 6, 0)
-    p.src = S.Text(p, "GameFontDisableSmall", "RIGHT")
-    p.src:SetPoint("BOTTOMRIGHT", -12, 14)
-    p.src:SetText("Prices: own, Auctionator, TSM, Naowh")
+    p.auto = S.Button(p, "Tick what I miss", 112, 20, function()
+        local mine = E.My()
+        mine.touched = nil
+        mine.view = "sug"
+        wipe(mine.want)
+        ns.RefreshEnch()
+    end, "Tick the suggested enchant of every slot where the item you wear has no enchant, and untick the rest. This is how the list starts, and it follows your gear until you change a tick yourself.")
+    p.auto:SetPoint("LEFT", p.clear, "RIGHT", 6, 0)
 
     p:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     pcall(p.RegisterEvent, p, "ITEM_DATA_LOAD_RESULT")
     p:RegisterEvent("BAG_UPDATE_DELAYED")
     pcall(p.RegisterEvent, p, "GUILD_ROSTER_UPDATE")
+    pcall(p.RegisterEvent, p, "PLAYER_EQUIPMENT_CHANGED")
     local queued
     p:SetScript("OnEvent", function(_, event)
         if event == "GUILD_ROSTER_UPDATE" then E.cache = nil end
@@ -780,9 +832,16 @@ function ns.RefreshEnch()
     S.Select(p.viewAll, not sugView)
     p.slot:SetShown(not sugView)
     p.slot:SetText("Slot: " .. (p.slotFilter or "All"))
+    p.foldAll:SetShown(not sugView)
+    local anyOpen = false
+    for _, slot in ipairs(E.SLOTS) do if not mine.fold[slot] then anyOpen = true end end
+    p.foldAll:SetText(anyOpen and "Fold all" or "Unfold all")
 
     -- The lines to draw: suggested rows, or every enchant under a line per slot.
     local lines = {}
+    -- Until you change a tick yourself, the ticks follow your gear: on for every
+    -- slot whose item has no enchant yet.
+    if sugView and not mine.touched then E.AutoTick(my.spec) end
     if sugView then
         for _, r in ipairs(E.Suggested(my.spec)) do
             lines[#lines + 1] = { e = r.e, slot = r.slot, sug = true, suggested = r.suggested }
@@ -790,8 +849,14 @@ function ns.RefreshEnch()
     else
         for _, slot in ipairs(E.SLOTS) do
             if not p.slotFilter or p.slotFilter == slot then
-                lines[#lines + 1] = { head = slot }
-                for _, e in ipairs(E.BY_SLOT[slot] or {}) do lines[#lines + 1] = { e = e, slot = slot } end
+                local list, folded = E.BY_SLOT[slot] or {}, mine.fold[slot]
+                local ticked = 0
+                for _, e in ipairs(list) do if mine.want[e.id] then ticked = ticked + 1 end end
+                lines[#lines + 1] = { head = slot, text = ("%s %s  |cff999999(%d%s)|r"):format(folded and "+" or "-", slot, #list,
+                    ticked > 0 and (", |cff40ff40%d ticked|r|cff999999"):format(ticked) or "") }
+                if not folded then
+                    for _, e in ipairs(list) do lines[#lines + 1] = { e = e, slot = slot } end
+                end
             end
         end
     end
@@ -804,20 +869,25 @@ function ns.RefreshEnch()
     for i = 1, EROWS do
         local row, r = p.rows[i], lines[i + p.offset]
         local isHead = r and r.head
-        row.e, row.slot, row.sug, row.suggested = nil, nil, nil, nil
+        row.e, row.slot, row.sug, row.suggested, row.headSlot = nil, nil, nil, nil, nil
         for _, w in ipairs({ row.on, row.slotText, row.pick, row.cost, row.who }) do w:SetShown((r and not isHead) and true or false) end
-        row.head:SetShown(isHead and true or false)
+        row.change:SetShown((r and r.sug) and true or false)
+        row.fold:SetShown(isHead and true or false)
         if isHead then
-            row.head:SetText(r.head)
+            row.headSlot = r.head
+            row.head:SetText(r.text)
             row:Show()
         elseif r then
             row.e, row.slot, row.sug, row.suggested = r.e, r.slot, r.sug, r.suggested
             row.on:SetChecked(mine.want[r.e.id] and true or false)
-            row.slotText:SetText(r.sug and r.slot or "")
+            local state = r.sug and E.GearState(r.slot)
+            row.slotText:SetText(not r.sug and "" or state == "has" and (r.slot .. " |cff40ff40done|r")
+                or state == "none" and ("|cff888888" .. r.slot .. "|r") or r.slot)
             local changed = r.sug and r.e.id ~= r.suggested
-            row.name:SetText(r.e.name .. (changed and "  |cff999999(your pick)|r" or ""))
-            local _, total, unknown = E.Cost(r.e)
-            row.cost:SetText(total and (M.ShortMoney(total) .. (unknown and " +?" or "")) or "|cff888888?|r")
+            row.name:SetText(r.e.name .. (changed and " |cff999999(yours)|r" or ""))
+            row.cost:SetText(CostText(r.e, true))
+            row.pick:SetWidth(r.sug and 134 or 190)
+            row.name:SetWidth(r.sug and 132 or 188)
             row.who:SetText(WhoText(E.Who(r.e.id), 3))
             row:Show()
         else
@@ -826,7 +896,7 @@ function ns.RefreshEnch()
     end
     local _, total, unknown, count = E.Shopping()
     if count == 0 then
-        p.total:SetText(sugView and "Tick the enchants you want. Click an enchant to pick another one for its slot."
+        p.total:SetText(sugView and "Nothing ticked. \"done\" = your item has an enchant, grey = no such item on you."
             or "Tick the enchants you want.")
     else
         p.total:SetText(("%d ticked. Materials still to buy: %s%s"):format(count, M.Money(total),

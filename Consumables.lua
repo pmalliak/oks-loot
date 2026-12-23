@@ -957,6 +957,7 @@ function E.My()
     e.want = e.want or {}     -- [spellID] = true: on the list to buy materials for
     e.pick = e.pick or {}     -- [spec key] = { [slot] = spellID } where it differs from the suggestion
     e.view = e.view or "sug"  -- "sug" = suggested for my spec, "all" = every enchant
+    e.fold = e.fold or {}     -- [slot] = true: that slot's list is folded in the all view
     return e
 end
 
@@ -974,6 +975,40 @@ function E.Suggested(specKey)
     return rows
 end
 
+-- What you wear in a slot of the list: "missing" = an item with no enchant on it,
+-- "has" = an enchanted item, "none" = no item of that kind equipped (for example
+-- the Shield line while you hold an off-hand, or 2H Weapon with a one-hander).
+local INV = { Necklace = 2, Cloak = 15, Chest = 5, Bracer = 9, Gloves = 10, Boots = 8,
+    Weapon = 16, ["2H Weapon"] = 16, ["Off-Hand"] = 17, Shield = 17 }
+local LOC = { ["2H Weapon"] = "INVTYPE_2HWEAPON", ["Off-Hand"] = "INVTYPE_HOLDABLE", Shield = "INVTYPE_SHIELD" }
+function E.GearState(slot)
+    local inv = INV[slot]
+    if not (inv and GetInventoryItemLink) then return "none" end
+    local ok, link = pcall(GetInventoryItemLink, "player", inv)
+    if not ok or type(link) ~= "string" or (ns.IsSecret and ns.IsSecret(link)) then return "none" end
+    if inv >= 16 then
+        local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+        local loc = instant and select(4, instant(link))
+        local two = loc == "INVTYPE_2HWEAPON"
+        if slot == "Weapon" then
+            if two then return "none" end
+        elseif loc ~= LOC[slot] then
+            return "none"
+        end
+    end
+    local ench = tonumber(link:match("item:%d+:(%d*)") or "")
+    return (ench and ench > 0) and "has" or "missing"
+end
+
+-- Tick the suggested enchants of the slots where your item has no enchant yet,
+-- untick the others. Only the suggested rows of this spec are touched.
+function E.AutoTick(specKey)
+    local want = E.My().want
+    for _, r in ipairs(E.Suggested(specKey)) do
+        want[r.e.id] = (E.GearState(r.slot) == "missing") and true or nil
+    end
+end
+
 -- Pick another enchant for a slot of a spec. A tick on the old one moves along.
 function E.Pick(specKey, slot, spell)
     local my = E.My()
@@ -984,15 +1019,43 @@ function E.Pick(specKey, slot, spell)
     if old and old ~= spell and my.want[old] then my.want[old] = nil; my.want[spell] = true end
 end
 
--- What one enchant takes: { { id, need, vendor = price or nil }, ... }, what it costs
+-- Materials that bind when picked up: nobody can buy or be handed these, the
+-- player who wants the enchant has to farm them. Checked on Wowhead (Forever);
+-- the game's own item data is asked too, in case more are added later.
+E.BOP = { [13180] = true, [12735] = true, [12753] = true, [12938] = true }
+function E.IsBop(item)
+    if E.BOP[item] then return true end
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if getInfo then
+        local ok, bind = pcall(function() return (select(14, getInfo(item))) end)
+        if ok and bind == 1 then return true end
+    end
+    return false
+end
+
+-- The bind on pickup materials of an enchant: { { id, need }, ... } (empty for most).
+function E.BopMats(e)
+    local out = {}
+    for _, m in ipairs(e.mats) do
+        if E.IsBop(m.id) then out[#out + 1] = { id = m.id, need = m.n } end
+    end
+    return out
+end
+
+-- What one enchant takes: { { id, need, vendor = price or nil, bop }, ... }, what the
+-- buyable ones cost together (nil when no price is known at all), and whether a
+-- price is missing. Bind on pickup materials have no price and are left out.
 -- together (nil when no price is known at all), and whether a price is missing.
 function E.Cost(e)
     local list, total, unknown, any = {}, 0, false, false
     for _, m in ipairs(e.mats) do
         local vendor = C.VENDOR and C.VENDOR[m.id]
-        local cost = vendor and vendor * m.n or M.CostFor(m.id, m.n)
-        if cost then total = total + cost; any = true else unknown = true end
-        list[#list + 1] = { id = m.id, need = m.n, vendor = vendor }
+        local bop = E.IsBop(m.id)
+        if not bop then
+            local cost = vendor and vendor * m.n or M.CostFor(m.id, m.n)
+            if cost then total = total + cost; any = true else unknown = true end
+        end
+        list[#list + 1] = { id = m.id, need = m.n, vendor = vendor, bop = bop }
     end
     return list, any and total or nil, unknown
 end
@@ -1006,7 +1069,7 @@ function E.Shopping()
         if e then
             count = count + 1
             for _, m in ipairs(e.mats) do
-                if not (C.VENDOR and C.VENDOR[m.id]) then need[m.id] = (need[m.id] or 0) + m.n end
+                if not (C.VENDOR and C.VENDOR[m.id]) and not E.IsBop(m.id) then need[m.id] = (need[m.id] or 0) + m.n end
             end
         end
     end
