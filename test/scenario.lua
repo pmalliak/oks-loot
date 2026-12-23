@@ -1246,7 +1246,9 @@ do
   for key in pairs(C.SPECS) do
     check(E.SUGGEST[key], "suggestions for " .. key)
     for slot, spell in pairs(E.SUGGEST[key]) do
-      check(E.BY_ID[spell] and E.BY_ID[spell].slot == slot, key .. " " .. slot .. " suggestion is an enchant of that slot")
+      local e = E.BY_ID[spell]
+      check(e and (e.slot == slot or (e.kit and E.KIT_SLOTS[slot])), key .. " " .. slot .. " suggestion fits that slot")
+      check(slot ~= "Legs" or e.kit, "legs take a kit")
     end
   end
   check(not E.SUGGEST["ROGUE:combat"]["2H Weapon"] and E.SUGGEST["PALADIN:holy"].Shield, "slots per spec")
@@ -1321,6 +1323,19 @@ do
   local w2 = E.Shopping()
   check(w2[20725] == 2 and not w2[13180] and not w2[12735], "bind on pickup materials stay off the buy list")
   wipe(my.want)
+  -- armor kits: the kit itself is bought, once per slot that uses it
+  PRICES[252487] = 5000
+  local kit = E.BY_ID[-252487]
+  local _, kc, ku = E.Cost(kit)
+  check(kit.kit and kc == 5000 and not ku and #E.KITS == 15, "kit priced as the item")
+  C.My().spec = "MAGE:fire"
+  E.Pick("MAGE:fire", "Gloves", -252487)
+  my.want[-252487] = true
+  local w3, _, _, c3 = E.Shopping()
+  check(c3 == 1 and w3[252487] == 2 and E.Qty(kit) == 2, "same kit on legs and gloves = 2")
+  E.Pick("MAGE:fire", "Gloves", 25078)
+  check(E.GearState("Legs") == "none", "legs slot is read")
+  wipe(my.want); my.pick["MAGE:fire"] = nil; C.My().spec = nil
   -- the tab draws in both views
   my.touched = true
   ns.ToggleMain("ench")

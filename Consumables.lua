@@ -721,7 +721,7 @@ C.CHARGES = { [20744] = 5, [20746] = 5, [20747] = 5, [20749] = 5, [20750] = 5 }
 -- this recipe", so only ever ADD lines at the end, never move or remove one.
 local E = {}
 ns.Ench = E
-E.SLOTS = { "Weapon", "2H Weapon", "Off-Hand", "Shield", "Necklace", "Cloak", "Chest", "Bracer", "Gloves", "Boots" }
+E.SLOTS = { "Weapon", "2H Weapon", "Off-Hand", "Shield", "Necklace", "Cloak", "Chest", "Legs", "Bracer", "Gloves", "Boots" }
 E.LIST = {
     { 1231164, "Weapon", "Grand Sorcerer", 14344, 6, 12811, 3, 20725, 2, 12938, 1 },
     { 23804, "Weapon", "Mighty Intellect", 14344, 15, 16203, 12, 16204, 20 },
@@ -906,18 +906,51 @@ for i, e in ipairs(E.LIST) do
     table.insert(E.BY_SLOT[row.slot], row)
 end
 
+-- Leatherworking armor kits: items anyone can buy and use on a chest, legs, gloves
+-- or boots item. They are not Enchanting, so they have their own heading, and
+-- they are the only thing that goes on legs. A kit is priced and bought as the
+-- finished item; its materials are shown for whoever has it made.
+--   { itemID, name (with what it gives, in our words), material, count, ... }
+-- Their id in E.BY_ID and in the ticks is the item id made negative, so it never
+-- meets a spell id.
+E.KIT_SLOTS = { Chest = true, Legs = true, Gloves = true, Boots = true }
+E.KITS = {
+    { 279258, "Wild Leather Kit: 4 defense, 10 stamina", 248825, 22, 14341, 3 },
+    { 18251, "Core Armor Kit: 3 defense", 17012, 3, 14341, 2 },
+    { 252488, "Forceful Rugged Kit: 10 attack power, 40 armor", 15564, 1, 11176, 2, 9206, 2, 249429, 1, 248824, 1 },
+    { 252487, "Mystic Rugged Kit: 6 spell power, 40 armor", 15564, 1, 11176, 2, 13444, 2, 249429, 1, 248824, 1 },
+    { 15564, "Rugged Armor Kit: 5 stamina, 40 armor", 8170, 5 },
+    { 252463, "Forceful Thick Kit: 8 attack power, 32 armor", 8173, 1, 11137, 2, 3391, 2 },
+    { 252462, "Mystic Thick Kit: 5 spell power, 32 armor", 8173, 1, 11137, 2, 3827, 2 },
+    { 8173, "Thick Armor Kit: 4 stamina, 32 armor", 4304, 5, 4291, 1 },
+    { 252453, "Forceful Heavy Kit: 6 attack power, 24 armor", 4265, 1, 11083, 2, 6662, 2 },
+    { 252452, "Mystic Heavy Kit: 4 spell power, 24 armor", 4265, 1, 11083, 2, 3385, 2 },
+    { 4265, "Heavy Armor Kit: 3 stamina, 24 armor", 4234, 5, 2321, 1 },
+    { 252437, "Forceful Medium Kit: 4 attack power, 16 armor", 2313, 1, 10940, 2, 2454, 2 },
+    { 252436, "Mystic Medium Kit: 2 spell power, 16 armor", 2313, 1, 10940, 2, 2455, 2 },
+    { 2313, "Medium Armor Kit: 2 stamina, 16 armor", 2319, 4, 2320, 1 },
+    { 2304, "Light Armor Kit: 1 stamina, 8 armor", 2318, 1 },
+}
+for i, k in ipairs(E.KITS) do
+    local row = { id = -k[1], item = k[1], kit = true, slot = "Armor kit", name = k[2], mats = {} }
+    for n = 3, #k, 2 do row.mats[#row.mats + 1] = { id = k[n], n = k[n + 1] } end
+    E.KITS[i] = row
+    E.BY_ID[row.id] = row
+end
+local KIT_AP, KIT_SP, KIT_TANK = -252488, -252487, -279258
+
 -- Suggestions: one enchant per slot for a kind of character. Our own picks for
 -- level 60 raiding, a starting point only: every row can be changed in the tab.
 local STR = { Weapon = 20034, ["2H Weapon"] = 1248668, Necklace = 1249019, Cloak = 1219587, Chest = 20025,
-    Bracer = 20010, Gloves = 1248640, Boots = 1328948 }
+    Bracer = 20010, Gloves = 1248640, Boots = 1328948, Legs = KIT_AP }
 local AGI = { Weapon = 23800, ["2H Weapon"] = 27837, Necklace = 1249059, Cloak = 1219587, Chest = 20025,
-    Bracer = 1248599, Gloves = 25080, Boots = 1328948 }
+    Bracer = 1248599, Gloves = 25080, Boots = 1328948, Legs = KIT_AP }
 local TANK = { Weapon = 20034, Shield = 1219581, Necklace = 1249060, Cloak = 25086, Chest = 20025,
-    Bracer = 20011, Gloves = 25072, Boots = 1328948 }
+    Bracer = 20011, Gloves = 25072, Boots = 1328948, Legs = KIT_TANK }
 local CAST = { Weapon = 22749, ["2H Weapon"] = 1219580, ["Off-Hand"] = 1219577, Necklace = 1249057, Cloak = 25084,
-    Chest = 20025, Bracer = 1220624, Gloves = 25073, Boots = 1328948 }
+    Chest = 20025, Bracer = 1220624, Gloves = 25073, Boots = 1328948, Legs = KIT_SP }
 local HEAL = { Weapon = 22750, ["2H Weapon"] = 1248636, ["Off-Hand"] = 1219579, Necklace = 1249058, Cloak = 25084,
-    Chest = 20025, Bracer = 23802, Gloves = 25079, Boots = 1328948 }
+    Chest = 20025, Bracer = 23802, Gloves = 25079, Boots = 1328948, Legs = KIT_SP }
 -- base table, then what differs: a spell for a slot, or false for a slot the spec has no use for
 local function Mix(base, diff)
     local t = {}
@@ -934,7 +967,7 @@ E.SUGGEST = {
     ["PRIEST:disc"] = HEAL, ["PRIEST:holy"] = HEAL, ["PRIEST:shadow"] = CAST,
     ["DRUID:balance"] = Mix(CAST, { Gloves = 1248645 }),
     ["DRUID:cat"] = AGI,
-    ["DRUID:bear"] = Mix(AGI, { Cloak = 25086, Bracer = 20011, Gloves = 25072 }),
+    ["DRUID:bear"] = Mix(AGI, { Cloak = 25086, Bracer = 20011, Gloves = 25072, Legs = KIT_TANK }),
     ["DRUID:resto"] = HEAL,
     ["HUNTER:bm"] = AGI, ["HUNTER:mm"] = AGI, ["HUNTER:surv"] = AGI,
     ["MAGE:arcane"] = Mix(CAST, { Gloves = 1213626 }),
@@ -978,7 +1011,7 @@ end
 -- What you wear in a slot of the list: "missing" = an item with no enchant on it,
 -- "has" = an enchanted item, "none" = no item of that kind equipped (for example
 -- the Shield line while you hold an off-hand, or 2H Weapon with a one-hander).
-local INV = { Necklace = 2, Cloak = 15, Chest = 5, Bracer = 9, Gloves = 10, Boots = 8,
+local INV = { Necklace = 2, Cloak = 15, Chest = 5, Legs = 7, Bracer = 9, Gloves = 10, Boots = 8,
     Weapon = 16, ["2H Weapon"] = 16, ["Off-Hand"] = 17, Shield = 17 }
 local LOC = { ["2H Weapon"] = "INVTYPE_2HWEAPON", ["Off-Hand"] = "INVTYPE_HOLDABLE", Shield = "INVTYPE_SHIELD" }
 function E.GearState(slot)
@@ -1048,6 +1081,7 @@ end
 -- together (nil when no price is known at all), and whether a price is missing.
 function E.Cost(e)
     local list, total, unknown, any = {}, 0, false, false
+    local ready = e.kit and M.CostFor(e.item, 1)   -- a kit: the price of the finished item when known
     for _, m in ipairs(e.mats) do
         local vendor = C.VENDOR and C.VENDOR[m.id]
         local bop = E.IsBop(m.id)
@@ -1057,22 +1091,43 @@ function E.Cost(e)
         end
         list[#list + 1] = { id = m.id, need = m.n, vendor = vendor, bop = bop }
     end
+    if ready then return list, ready, false end
     return list, any and total or nil, unknown
+end
+
+-- How many of a ticked thing: 1, or for an armor kit one per suggested slot of
+-- your spec that uses it (the same kit on legs and gloves = 2).
+function E.Qty(e)
+    if not e.kit then return 1 end
+    local n = 0
+    for _, r in ipairs(E.Suggested(C.My().spec)) do if r.e == e then n = n + 1 end end
+    return math.max(1, n)
+end
+
+-- What everything ticked asks for, before what you own: { [itemID] = qty }, and
+-- how many things are ticked. Enchants give their materials, kits the kit itself.
+function E.Needs()
+    local need, count = {}, 0
+    for id in pairs(E.My().want) do
+        local e = E.BY_ID[id]
+        if e then
+            count = count + 1
+            if e.kit then
+                need[e.item] = (need[e.item] or 0) + E.Qty(e)
+            else
+                for _, m in ipairs(e.mats) do
+                    if not (C.VENDOR and C.VENDOR[m.id]) and not E.IsBop(m.id) then need[m.id] = (need[m.id] or 0) + m.n end
+                end
+            end
+        end
+    end
+    return need, count
 end
 
 -- Everything ticked: the materials still to buy { [itemID] = qty } (what you own
 -- already is taken off), what that costs, whether a price is missing, how many enchants.
 function E.Shopping()
-    local need, count = {}, 0
-    for spell in pairs(E.My().want) do
-        local e = E.BY_ID[spell]
-        if e then
-            count = count + 1
-            for _, m in ipairs(e.mats) do
-                if not (C.VENDOR and C.VENDOR[m.id]) and not E.IsBop(m.id) then need[m.id] = (need[m.id] or 0) + m.n end
-            end
-        end
-    end
+    local need, count = E.Needs()
     local want, total, unknown = {}, 0, false
     for id, n in pairs(need) do
         local buy = math.max(0, n - M.Owned(id))
