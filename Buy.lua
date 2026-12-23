@@ -1,4 +1,4 @@
--- Buy.lua: the OKS Loot buy list beside the auction house (same flow as OKS Writ Shopper).
+-- Buy.lua: the OKS Raid buy list beside the auction house (same flow as OKS Writ Shopper).
 -- Check Prices searches every item, then each click buys the next one.
 -- Starting a purchase is protected (needs a real mouse click), so it is one
 -- click per commodity quote plus one to confirm, and one click per auction
@@ -572,7 +572,7 @@ function Build()
     end)
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", 10, -8)
-    title:SetText("|cffffd100OKS|r Loot: Buy list")
+    title:SetText("|cffffd100OKS|r Raid: Buy list")
     local close = S.CloseButton(panel, function() panel:Hide() end)
     close:SetPoint("TOPRIGHT", S.look == "wow" and -2 or -6, S.look == "wow" and -2 or -6)
 

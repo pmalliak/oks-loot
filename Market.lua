@@ -70,7 +70,7 @@ end
 -- Returns price of one, the source name, and our scan time when it is ours.
 function M.Price(item)
     local own = M.DB().prices[item]
-    if own and time() - own.t < FRESH then return own.p, "OKS Loot check", own.t end
+    if own and time() - own.t < FRESH then return own.p, "OKS Raid check", own.t end
     local api = Auctionator and Auctionator.API and Auctionator.API.v1
     if api and api.GetAuctionPriceByItemID then
         local ok, v = pcall(api.GetAuctionPriceByItemID, CALLER, item)
@@ -87,7 +87,7 @@ function M.Price(item)
         local ok, v = pcall(nf.AuctionPrice, item)
         if ok and Positive(v) then return v, "Naowh" end
     end
-    if own then return own.p, "OKS Loot check", own.t end
+    if own then return own.p, "OKS Raid check", own.t end
 end
 
 function M.RecordPrice(item, copperEach)

@@ -1,4 +1,4 @@
-# OKS Loot
+# OKS Raid (was OKS Loot)
 
 Loot rolls for WoW Forever (One Knight Stands) with your own roll options, a separate +1 pool per option, a roll popup for raiders and loot history per raid. See `curseforge/description.md` for the full description.
 

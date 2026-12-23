@@ -1,6 +1,6 @@
 -- Minimap.lua: a round button on the minimap rim, like other addons' buttons
 -- (small icon inside the gold ring).
--- Left click opens or closes the OKS Loot window. Drag it around the rim.
+-- Left click opens or closes the OKS Raid window. Drag it around the rim.
 local ADDON, ns = ...
 local S = ns.Style
 
@@ -91,7 +91,7 @@ function ns.BuildMinimap()
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("OKS Loot", 1, 1, 1)
+        GameTooltip:SetText("OKS Raid", 1, 1, 1)
         GameTooltip:AddLine("Left click: +1s and loot history")
         GameTooltip:AddLine("Right click: settings")
         GameTooltip:AddLine("Drag: move it around the minimap", 0.6, 0.6, 0.6)

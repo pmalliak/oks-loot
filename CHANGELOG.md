@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+- The addon is now called OKS Raid (it was OKS Loot): it does loot, +1 tables and consumables. Only the name you see changed: the title in the addon list, the windows, the chat lines and the minimap button. The folder is still OKSLoot and all saved +1s, history and settings stay, and it keeps working with guild members who are on an older version. /okl still works; /okr and /oksraid are new.
+
 ## 0.19.2
 
 - Roll-out: your own roll popup opens the moment you start the roll. It no longer waits for the message to come back from the server.

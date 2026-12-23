@@ -21,7 +21,7 @@ ns.DEFAULT_OPTIONS = {
 local HISTORY_MAX = 1000
 
 local function Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cffffd100OKS Loot|r: " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd100OKS Raid|r: " .. tostring(msg))
 end
 ns.Print = Print
 
@@ -887,7 +887,7 @@ end
 function ns.Import(text)
     if type(text) ~= "string" then return false, "Nothing to import." end
     text = Trim(text)
-    if text:sub(1, 9) ~= "OKSLOOT3;" then return false, "This is not an OKS Loot export." end
+    if text:sub(1, 9) ~= "OKSLOOT3;" then return false, "This is not an OKS Raid export." end
     local fresh, err = ns.DecodePlus(text:sub(10))
     if not fresh then return false, err end
     local n = 0
@@ -1609,6 +1609,8 @@ end
 
 SLASH_OKSLOOT1 = "/okl"
 SLASH_OKSLOOT2 = "/oksloot"
+SLASH_OKSLOOT3 = "/oksraid"
+SLASH_OKSLOOT4 = "/okr"
 SlashCmdList.OKSLOOT = function(input)
     input = input or ""
     local cmd, rest = input:match("^%s*(%S*)%s*(.-)%s*$")
@@ -1687,7 +1689,7 @@ SlashCmdList.OKSLOOT = function(input)
         Print("/okl cons  consumables for your spec and raid length")
         Print("/okl buy  your buy list")
         Print("/okl who  your guild rank and whether you are a loot officer")
-        Print("/okl versions  officers: which OKS Loot version everyone in the raid has")
+        Print("/okl versions  officers: which OKS Raid version everyone in the raid has")
         Print("/okl minimap  show or hide the minimap button")
     end
 end

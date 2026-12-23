@@ -1,4 +1,4 @@
--- ConsUI.lua: the Consumables tab of the OKS Loot window (everyone sees it).
+-- ConsUI.lua: the Consumables tab of the OKS Raid window (everyone sees it).
 local ADDON, ns = ...
 local S = ns.Style
 local M = ns.Market
