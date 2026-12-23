@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.1
+
+- +1 table names can be 32 letters long instead of 20, so a name with a full
+  date fits ("Hyjal Summit 23/12/26"). The table buttons are wider to show it.
+  Names saved before were cut at 20: rename the table once to get the rest back.
+
 ## 0.22.0
 
 - Rolling out an item now has one hotkey. Holding Alt (or another key) and
