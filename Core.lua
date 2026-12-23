@@ -1594,6 +1594,10 @@ SlashCmdList.OKSLOOT = function(input)
         if ns.RequestSync then ns.RequestSync() end
     elseif cmd == "cons" or cmd == "consumables" then
         if ns.ToggleMain then ns.ToggleMain("cons") end
+    elseif cmd == "ench" or cmd == "enchants" then
+        if rest == "scan" and ns.Ench then
+            Print(("Enchant recipes read from this character: %d."):format(ns.Ench.Refresh() or 0))
+        elseif ns.ToggleMain then ns.ToggleMain("ench") end
     elseif cmd == "buy" then
         if ns.Market and ns.Market.ToggleBuy then ns.Market.ToggleBuy() end
     elseif cmd == "versions" or cmd == "version" or cmd == "ver" then

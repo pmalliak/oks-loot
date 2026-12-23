@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.23.0
+
+- New tab: Enchants.
+  - Suggested: one enchant per slot for your class and spec (weapon, two-hand,
+    off-hand, shield, necklace, cloak, chest, bracer, gloves, boots). The picks
+    are a starting point: click an enchant to pick another one for its slot.
+  - All enchants: every enchant of the game by slot, with a slot filter.
+  - Each line shows what the materials cost, from the same price sources as
+    Consumables. The tooltip lists the materials with their prices.
+  - Tick the enchants you want and press Add to buy list: the materials of all
+    of them go on the buy list together, minus what you own already.
+  - The last column names the guild members who know the recipe (green =
+    online). This comes from guild members who have OKS Raid 0.23.0 or newer:
+    an enchanter's list is read when they log in and when they open their
+    Enchanting window, and it is shared in the guild.
+
 ## 0.22.2
 
 - The roll popup no longer shakes at its border while it grows for new rolls:

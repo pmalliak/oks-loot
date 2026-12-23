@@ -425,6 +425,10 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
     local kind = msg:sub(1, 1)
     local me = ns.Key(ns.MyName())
 
+    if kind == "K" or kind == "Q" then   -- enchant recipes of guild members (Enchants tab)
+        if ns.Ench then ns.Ench.OnMessage(kind, msg, channel, sender) end
+        return
+    end
     if kind == "S" then
         local secs, opts, itemID = msg:match("^S\t(%d+)\t(.-)\t(%d+)$")
         if not secs or not MayRollOut(sender) then return end

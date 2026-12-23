@@ -2,7 +2,7 @@
 ## Title: |cffffd100OKS|r Raid
 ## Notes: Raid tools for a guild: loot rolls with your own options (MS Need, OS Need...), each with its own +1 pool, a roll popup for raiders, +1 tables and history for officers, and a consumables list with a buy list. Was OKS Loot.
 ## Author: Panos
-## Version: 0.22.2
+## Version: 0.23.0
 ## SavedVariables: OKSLootDB
 ## OptionalDeps: Auctionator, TradeSkillMaster, NaowhForever
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10

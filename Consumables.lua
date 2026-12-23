@@ -710,3 +710,498 @@ C.VENDOR = {
 
 -- Uses per item for oils (the tooltip wins when it says so).
 C.CHARGES = { [20744] = 5, [20746] = 5, [20747] = 5, [20749] = 5, [20750] = 5 }
+
+-- Enchants --------------------------------------------------------------------------
+-- The Enchants tab: what each enchant is made from (so it can be priced and its
+-- materials put on the buy list), a suggestion per slot for every spec, and which
+-- guild members with the addon know each recipe.
+--   E.LIST[i] = { spellID, slot, name, material, count, material, count, ... }
+-- Game facts for WoW: Forever 1.60.1 (spell names and reagents as the game shows
+-- them). The position in this list is the bit a guild member sends for "I know
+-- this recipe", so only ever ADD lines at the end, never move or remove one.
+local E = {}
+ns.Ench = E
+E.SLOTS = { "Weapon", "2H Weapon", "Off-Hand", "Shield", "Necklace", "Cloak", "Chest", "Bracer", "Gloves", "Boots" }
+E.LIST = {
+    { 1231164, "Weapon", "Grand Sorcerer", 14344, 6, 12811, 3, 20725, 2, 12938, 1 },
+    { 23804, "Weapon", "Mighty Intellect", 14344, 15, 16203, 12, 16204, 20 },
+    { 23803, "Weapon", "Mighty Spirit", 14344, 10, 16203, 8, 16204, 15 },
+    { 22749, "Weapon", "Spell Power", 14344, 4, 16203, 12, 7078, 4, 7080, 4, 7082, 4, 13926, 2 },
+    { 22750, "Weapon", "Healing Power", 14344, 4, 16203, 8, 12803, 6, 7080, 6, 12811, 1 },
+    { 23800, "Weapon", "Agility", 14344, 6, 16203, 6, 16204, 4, 7082, 2 },
+    { 20032, "Weapon", "Lifestealing", 14344, 6, 12808, 6, 12803, 6 },
+    { 23799, "Weapon", "Strength", 14344, 6, 16203, 6, 16204, 4, 7076, 2 },
+    { 20031, "Weapon", "Superior Striking", 14344, 2, 16203, 10 },
+    { 20033, "Weapon", "Unholy Weapon", 14344, 4, 12808, 4 },
+    { 20029, "Weapon", "Icy Chill", 14343, 4, 7080, 1, 7082, 1, 13467, 1 },
+    { 20034, "Weapon", "Crusader", 14344, 4, 12811, 2 },
+    { 13915, "Weapon", "Demonslaying", 11177, 1, 11176, 1, 9224, 1 },
+    { 13898, "Weapon", "Fiery Weapon", 11177, 2, 7078, 1 },
+    { 13943, "Weapon", "Greater Striking", 11178, 1, 11175, 1 },
+    { 21931, "Weapon", "Winter's Might", 11135, 1, 11137, 1, 11139, 1, 3819, 1 },
+    { 13653, "Weapon", "Lesser Beastslayer", 5637, 1, 11138, 1 },
+    { 13655, "Weapon", "Lesser Elemental Slayer", 7067, 1, 11138, 1 },
+    { 13693, "Weapon", "Striking", 11135, 1, 11139, 1 },
+    { 1248757, "Weapon", "Insight", 10940, 10, 11084, 4, 11082, 4, 249391, 4, 249399, 4 },
+    { 1248760, "Weapon", "Recovery", 11083, 6, 11084, 4, 11082, 6, 249391, 4, 2775, 4 },
+    { 1248805, "Weapon", "Revelation", 11083, 8, 11084, 6, 11082, 2, 249409, 2, 249410, 4 },
+    { 7788, "Weapon", "Minor Striking", 10940, 1, 10938, 1, 10978, 1 },
+    { 13503, "Weapon", "Lesser Striking", 11083, 1, 11084, 1 },
+    { 7786, "Weapon", "Minor Beastslayer", 10940, 2, 10939, 1 },
+    { 1219580, "2H Weapon", "Spellblasting", 20725, 3, 16204, 24, 12938, 1, 8831, 6 },
+    { 1248636, "2H Weapon", "Mighty Healing Power", 248819, 4, 16203, 6, 249726, 4, 249274, 4, 20725, 4, 248820, 4 },
+    { 1248607, "2H Weapon", "Mighty Spell Power", 248819, 2, 16203, 6, 7076, 4, 12808, 4, 20725, 2, 248820, 2 },
+    { 27837, "2H Weapon", "Agility", 14344, 10, 16203, 6, 16204, 14, 7082, 4 },
+    { 1248668, "2H Weapon", "Strength", 14344, 8, 16203, 10, 16204, 8, 12363, 4 },
+    { 20036, "2H Weapon", "Major Intellect", 16203, 12, 14344, 2 },
+    { 20035, "2H Weapon", "Major Spirit", 16203, 12, 14344, 2 },
+    { 20030, "2H Weapon", "Superior Impact", 14344, 4, 16204, 10 },
+    { 1248510, "2H Weapon", "Lesser Agility", 11137, 2, 11139, 1, 11174, 1 },
+    { 1248511, "2H Weapon", "Lesser Strength", 11137, 1, 11139, 1, 11174, 2 },
+    { 13937, "2H Weapon", "Greater Impact", 11178, 1, 11176, 1 },
+    { 13695, "2H Weapon", "Impact", 11137, 2, 11139, 1 },
+    { 13380, "2H Weapon", "Lesser Spirit", 10998, 1, 10940, 3 },
+    { 13529, "2H Weapon", "Lesser Impact", 11083, 1, 11084, 1 },
+    { 7745, "2H Weapon", "Minor Impact", 10940, 1, 10978, 1 },
+    { 7793, "2H Weapon", "Lesser Intellect", 10938, 4 },
+    { 1219578, "Off-Hand", "Excellent Spirit", 20725, 2, 16204, 18, 7080, 2 },
+    { 1219577, "Off-Hand", "Superior Intellect", 20725, 2, 16204, 18, 7082, 2 },
+    { 1219579, "Off-Hand", "Wisdom", 14344, 6, 16204, 18, 7082, 1, 7080, 1 },
+    { 1219581, "Shield", "Excellent Stamina", 14344, 6, 16204, 18, 7076, 2 },
+    { 1220623, "Shield", "Critical Strike", 14344, 5, 16204, 15, 12938, 1 },
+    { 20016, "Shield", "Superior Spirit", 16203, 2, 16204, 4 },
+    { 20017, "Shield", "Greater Stamina", 11176, 6 },
+    { 13905, "Shield", "Greater Spirit", 11174, 2, 11176, 1 },
+    { 13933, "Shield", "Frost Resistance", 11178, 1, 3829, 1 },
+    { 13689, "Shield", "Lesser Block", 11135, 1, 11137, 1, 11139, 1 },
+    { 13659, "Shield", "Spirit", 11134, 1, 11137, 1 },
+    { 13817, "Shield", "Stamina", 11137, 2 },
+    { 13631, "Shield", "Lesser Stamina", 11134, 1 },
+    { 13485, "Shield", "Lesser Spirit", 10998, 1, 10940, 2 },
+    { 13464, "Shield", "Lesser Protection", 10940, 1, 10978, 1 },
+    { 13378, "Shield", "Minor Stamina", 10998, 1, 10940, 1 },
+    { 1249019, "Necklace", "Strength", 11175, 4, 11178, 2, 11176, 10, 249410, 4, 249425, 4 },
+    { 1249057, "Necklace", "Spell Power", 11175, 5, 11178, 2, 11176, 8, 249409, 2, 249430, 2 },
+    { 1249058, "Necklace", "Healing Power", 11175, 3, 11178, 2, 11176, 4, 249391, 4, 249424, 4 },
+    { 1249059, "Necklace", "Agility", 11175, 2, 11178, 2, 11176, 6, 249410, 4, 249430, 2 },
+    { 1249060, "Necklace", "Deflection", 11175, 8, 11178, 2, 11176, 2, 249409, 2, 249430, 2 },
+    { 25086, "Cloak", "Dodge", 20725, 3, 14344, 8, 12809, 8 },
+    { 25081, "Cloak", "Greater Fire Resistance", 20725, 3, 14344, 8, 7078, 4 },
+    { 25082, "Cloak", "Greater Nature Resistance", 20725, 2, 14344, 8, 12803, 4 },
+    { 25083, "Cloak", "Stealth", 20725, 3, 14344, 8, 13468, 2 },
+    { 25084, "Cloak", "Subtlety", 20725, 4, 14344, 6, 11754, 2 },
+    { 1219587, "Cloak", "Agility", 16203, 3, 16204, 9, 7078, 1 },
+    { 20015, "Cloak", "Superior Defense", 16204, 8 },
+    { 20014, "Cloak", "Greater Resistance", 16202, 1, 7077, 1, 7075, 1, 7079, 1, 7081, 1, 7972, 1 },
+    { 13882, "Cloak", "Lesser Agility", 11174, 1 },
+    { 13794, "Cloak", "Resistance", 11174, 1 },
+    { 13635, "Cloak", "Defense", 11138, 1, 11083, 1 },
+    { 13657, "Cloak", "Fire Resistance", 11134, 1, 7068, 1 },
+    { 13746, "Cloak", "Greater Defense", 11137, 1 },
+    { 13421, "Cloak", "Lesser Protection", 10940, 3, 10978, 1 },
+    { 7861, "Cloak", "Lesser Fire Resistance", 6371, 1, 10998, 1 },
+    { 13522, "Cloak", "Lesser Shadow Resistance", 10998, 1, 6048, 1 },
+    { 13419, "Cloak", "Minor Agility", 10998, 1 },
+    { 7771, "Cloak", "Minor Protection", 10940, 2 },
+    { 7454, "Cloak", "Minor Resistance", 10940, 1, 10938, 1 },
+    { 20025, "Chest", "Greater Stats", 14344, 4, 16204, 15, 16203, 10 },
+    { 20026, "Chest", "Major Stamina", 16204, 6, 14343, 1 },
+    { 20028, "Chest", "Major Intellect", 16203, 3, 14343, 1 },
+    { 1249071, "Chest", "Absorption", 11176, 10, 11175, 4, 11178, 2 },
+    { 13941, "Chest", "Stats", 11178, 1, 11176, 1, 11175, 1 },
+    { 13917, "Chest", "Superior Intellect", 11175, 1 },
+    { 13700, "Chest", "Lesser Stats", 11135, 1, 11137, 1, 11139, 1 },
+    { 13858, "Chest", "Superior Stamina", 11137, 3 },
+    { 13663, "Chest", "Greater Intellect", 11134, 1 },
+    { 13538, "Chest", "Lesser Absorption", 10940, 1, 10998, 1, 11084, 1 },
+    { 13626, "Chest", "Minor Stats", 10998, 1, 11083, 1, 11084, 1 },
+    { 7857, "Chest", "Stamina", 10940, 2, 10998, 1 },
+    { 13640, "Chest", "Greater Stamina", 11083, 2 },
+    { 13607, "Chest", "Intellect", 11082, 1 },
+    { 7776, "Chest", "Lesser Intellect", 10938, 2 },
+    { 7748, "Chest", "Lesser Stamina", 10940, 1, 10938, 1 },
+    { 7420, "Chest", "Inferior Stamina", 10940, 1 },
+    { 7426, "Chest", "Minor Absorption", 10938, 1 },
+    { 7443, "Chest", "Minor Intellect", 10938, 1 },
+    { 1217203, "Bracer", "Agility (9, Nexus)", 20725, 2, 16204, 10, 16203, 2, 7082, 2 },
+    { 23802, "Bracer", "Healing Power", 14344, 2, 16204, 20, 16203, 4, 12803, 6 },
+    { 1220624, "Bracer", "Greater Spellpower", 16203, 3, 16204, 9, 12808, 12, 8831, 2 },
+    { 23801, "Bracer", "Mana Regeneration", 16204, 16, 16203, 4, 7080, 2 },
+    { 20011, "Bracer", "Superior Stamina", 16204, 15 },
+    { 20010, "Bracer", "Superior Strength", 16204, 6, 16203, 6 },
+    { 1248661, "Bracer", "Superior Intellect", 16203, 10 },
+    { 20009, "Bracer", "Superior Spirit", 16202, 2, 11176, 7 },
+    { 1248599, "Bracer", "Superior Agility", 16204, 3, 16203, 3, 14344, 1 },
+    { 1248665, "Bracer", "Superior Deflection", 14344, 3 },
+    { 20008, "Bracer", "Greater Intellect", 16202, 2 },
+    { 1248500, "Bracer", "Greater Agility", 11176, 3, 11174, 1 },
+    { 13931, "Bracer", "Deflection", 11174, 2, 11176, 1 },
+    { 13945, "Bracer", "Greater Stamina", 11176, 3 },
+    { 13939, "Bracer", "Greater Strength", 11176, 1, 11174, 2 },
+    { 13846, "Bracer", "Greater Spirit", 11174, 1, 11137, 1 },
+    { 13822, "Bracer", "Intellect", 11174, 1 },
+    { 13646, "Bracer", "Lesser Deflection", 11134, 1, 11083, 1 },
+    { 1248498, "Bracer", "Lesser Healing Power", 11134, 2 },
+    { 1248497, "Bracer", "Agility (5)", 11137, 1 },
+    { 1248460, "Bracer", "Lesser Agility", 11134, 1 },
+    { 13642, "Bracer", "Spirit", 11134, 1 },
+    { 13661, "Bracer", "Strength", 11137, 1 },
+    { 13648, "Bracer", "Stamina", 11083, 3 },
+    { 13622, "Bracer", "Lesser Intellect", 11082, 1 },
+    { 7859, "Bracer", "Lesser Spirit", 10998, 1 },
+    { 13501, "Bracer", "Lesser Stamina", 11083, 1 },
+    { 13536, "Bracer", "Lesser Strength", 11083, 1 },
+    { 7779, "Bracer", "Minor Agility", 10940, 1, 10938, 2 },
+    { 7782, "Bracer", "Minor Strength", 10940, 3 },
+    { 1248459, "Bracer", "Minor Healing Power", 10938, 2 },
+    { 7457, "Bracer", "Minor Stamina", 10940, 2 },
+    { 7418, "Bracer", "Inferior Stamina", 247786, 1 },
+    { 7428, "Bracer", "Minor Deflect", 10938, 1 },
+    { 1248458, "Bracer", "Minor Intellect", 10938, 1 },
+    { 7766, "Bracer", "Minor Spirit", 10938, 1 },
+    { 25073, "Gloves", "Shadow Power", 20725, 3, 14344, 10, 12808, 6 },
+    { 25072, "Gloves", "Threat", 20725, 4, 14344, 6, 18512, 8 },
+    { 25074, "Gloves", "Frost Power", 20725, 3, 14344, 10, 7080, 4 },
+    { 25078, "Gloves", "Fire Power", 20725, 2, 14344, 10, 7078, 4 },
+    { 25080, "Gloves", "Superior Agility", 20725, 3, 14344, 8, 7082, 4 },
+    { 1248640, "Gloves", "Superior Strength", 20725, 4, 16203, 8, 7076, 2 },
+    { 25079, "Gloves", "Healing Power", 20725, 3, 14344, 8, 12811, 1 },
+    { 1248645, "Gloves", "Natural Power", 20725, 2, 14344, 5, 248822, 4 },
+    { 1213622, "Gloves", "Holy Power", 20725, 2, 14344, 5, 13180, 2, 12735, 1 },
+    { 1213626, "Gloves", "Arcane Power", 20725, 2, 14344, 5, 12753, 1 },
+    { 1294054, "Gloves", "Lotus Claw", 248822, 1, 14343, 2, 16204, 12, 16202, 4 },
+    { 20013, "Gloves", "Greater Strength", 16203, 4, 16204, 4 },
+    { 20012, "Gloves", "Greater Agility", 16202, 2, 16204, 2 },
+    { 1248528, "Gloves", "Advanced Skinning", 11176, 2, 15407, 1 },
+    { 13947, "Gloves", "Riding Skill", 11178, 1, 11176, 2 },
+    { 13887, "Gloves", "Strength", 11174, 1, 11137, 2 },
+    { 13948, "Gloves", "Minor Haste", 11178, 1, 8153, 1 },
+    { 13868, "Gloves", "Advanced Herbalism", 11137, 2, 8838, 1 },
+    { 13841, "Gloves", "Advanced Mining", 11137, 2, 6037, 1 },
+    { 13698, "Gloves", "Skinning", 11137, 1, 7392, 1 },
+    { 13815, "Gloves", "Agility", 11137, 1 },
+    { 13620, "Gloves", "Fishing", 11083, 1, 6370, 1 },
+    { 13617, "Gloves", "Herbalism", 11083, 1, 3356, 1 },
+    { 13612, "Gloves", "Mining", 11083, 1, 2772, 1 },
+    { 20023, "Boots", "Greater Agility", 16203, 8 },
+    { 20024, "Boots", "Spirit", 16203, 2, 16202, 1 },
+    { 1328948, "Boots", "Speed", 11178, 2, 11176, 8, 11175, 2, 12361, 1 },
+    { 20020, "Boots", "Greater Stamina", 11176, 6 },
+    { 13890, "Boots", "Minor Speed", 11177, 1, 7909, 1, 11174, 1 },
+    { 13935, "Boots", "Agility", 11175, 1 },
+    { 13687, "Boots", "Lesser Spirit", 11134, 2 },
+    { 13836, "Boots", "Stamina", 11137, 2 },
+    { 7867, "Boots", "Minor Agility", 10940, 3, 10998, 1 },
+    { 13644, "Boots", "Lesser Stamina", 11083, 2 },
+    { 13637, "Boots", "Lesser Agility", 11083, 1 },
+    { 7863, "Boots", "Minor Stamina", 10940, 4 },
+}
+E.BY_ID, E.BY_SLOT = {}, {}
+for i, e in ipairs(E.LIST) do
+    local row = { id = e[1], slot = e[2], name = e[3], bit = i, mats = {} }
+    for n = 4, #e, 2 do row.mats[#row.mats + 1] = { id = e[n], n = e[n + 1] } end
+    E.LIST[i] = row
+    E.BY_ID[row.id] = row
+    E.BY_SLOT[row.slot] = E.BY_SLOT[row.slot] or {}
+    table.insert(E.BY_SLOT[row.slot], row)
+end
+
+-- Suggestions: one enchant per slot for a kind of character. Our own picks for
+-- level 60 raiding, a starting point only: every row can be changed in the tab.
+local STR = { Weapon = 20034, ["2H Weapon"] = 1248668, Necklace = 1249019, Cloak = 1219587, Chest = 20025,
+    Bracer = 20010, Gloves = 1248640, Boots = 1328948 }
+local AGI = { Weapon = 23800, ["2H Weapon"] = 27837, Necklace = 1249059, Cloak = 1219587, Chest = 20025,
+    Bracer = 1248599, Gloves = 25080, Boots = 1328948 }
+local TANK = { Weapon = 20034, Shield = 1219581, Necklace = 1249060, Cloak = 25086, Chest = 20025,
+    Bracer = 20011, Gloves = 25072, Boots = 1328948 }
+local CAST = { Weapon = 22749, ["2H Weapon"] = 1219580, ["Off-Hand"] = 1219577, Necklace = 1249057, Cloak = 25084,
+    Chest = 20025, Bracer = 1220624, Gloves = 25073, Boots = 1328948 }
+local HEAL = { Weapon = 22750, ["2H Weapon"] = 1248636, ["Off-Hand"] = 1219579, Necklace = 1249058, Cloak = 25084,
+    Chest = 20025, Bracer = 23802, Gloves = 25079, Boots = 1328948 }
+-- base table, then what differs: a spell for a slot, or false for a slot the spec has no use for
+local function Mix(base, diff)
+    local t = {}
+    for k, v in pairs(base) do t[k] = v end
+    for k, v in pairs(diff or {}) do t[k] = v or nil end
+    return t
+end
+local SHIELD_CRIT = 1220623
+E.SUGGEST = {
+    ["WARRIOR:arms"] = STR, ["WARRIOR:fury"] = STR, ["WARRIOR:prot"] = TANK,
+    ["PALADIN:holy"] = Mix(HEAL, { ["Off-Hand"] = false, Shield = SHIELD_CRIT }),
+    ["PALADIN:prot"] = Mix(TANK, { Weapon = 22749 }),
+    ["PALADIN:ret"] = STR,
+    ["PRIEST:disc"] = HEAL, ["PRIEST:holy"] = HEAL, ["PRIEST:shadow"] = CAST,
+    ["DRUID:balance"] = Mix(CAST, { Gloves = 1248645 }),
+    ["DRUID:cat"] = AGI,
+    ["DRUID:bear"] = Mix(AGI, { Cloak = 25086, Bracer = 20011, Gloves = 25072 }),
+    ["DRUID:resto"] = HEAL,
+    ["HUNTER:bm"] = AGI, ["HUNTER:mm"] = AGI, ["HUNTER:surv"] = AGI,
+    ["MAGE:arcane"] = Mix(CAST, { Gloves = 1213626 }),
+    ["MAGE:fire"] = Mix(CAST, { Gloves = 25078 }),
+    ["MAGE:frost"] = Mix(CAST, { Gloves = 25074 }),
+    ["ROGUE:assa"] = Mix(AGI, { Weapon = 20034, ["2H Weapon"] = false }),
+    ["ROGUE:combat"] = Mix(AGI, { Weapon = 20034, ["2H Weapon"] = false }),
+    ["ROGUE:sub"] = Mix(AGI, { Weapon = 20034, ["2H Weapon"] = false }),
+    ["SHAMAN:ele"] = Mix(CAST, { Gloves = 1248645, Shield = SHIELD_CRIT }),
+    ["SHAMAN:enh"] = STR,
+    ["SHAMAN:resto"] = Mix(HEAL, { Shield = SHIELD_CRIT }),
+    ["WARLOCK:affli"] = CAST, ["WARLOCK:demo"] = CAST, ["WARLOCK:destro"] = CAST,
+}
+
+-- Per character: which enchants are ticked, and the pick per spec and slot.
+function E.My()
+    local my = C.My()
+    my.ench = my.ench or {}
+    local e = my.ench
+    e.want = e.want or {}     -- [spellID] = true: on the list to buy materials for
+    e.pick = e.pick or {}     -- [spec key] = { [slot] = spellID } where it differs from the suggestion
+    e.view = e.view or "sug"  -- "sug" = suggested for my spec, "all" = every enchant
+    return e
+end
+
+-- The suggested rows of a spec: { { slot, e (the enchant), suggested (spellID) }, ... }
+function E.Suggested(specKey)
+    local sug = E.SUGGEST[specKey] or {}
+    local pick = E.My().pick[specKey] or {}
+    local rows = {}
+    for _, slot in ipairs(E.SLOTS) do
+        if sug[slot] then
+            local e = E.BY_ID[pick[slot] or sug[slot]] or E.BY_ID[sug[slot]]
+            if e then rows[#rows + 1] = { slot = slot, e = e, suggested = sug[slot] } end
+        end
+    end
+    return rows
+end
+
+-- Pick another enchant for a slot of a spec. A tick on the old one moves along.
+function E.Pick(specKey, slot, spell)
+    local my = E.My()
+    local sug = (E.SUGGEST[specKey] or {})[slot]
+    my.pick[specKey] = my.pick[specKey] or {}
+    local old = my.pick[specKey][slot] or sug
+    my.pick[specKey][slot] = (spell ~= sug) and spell or nil
+    if old and old ~= spell and my.want[old] then my.want[old] = nil; my.want[spell] = true end
+end
+
+-- What one enchant takes: { { id, need, vendor = price or nil }, ... }, what it costs
+-- together (nil when no price is known at all), and whether a price is missing.
+function E.Cost(e)
+    local list, total, unknown, any = {}, 0, false, false
+    for _, m in ipairs(e.mats) do
+        local vendor = C.VENDOR and C.VENDOR[m.id]
+        local cost = vendor and vendor * m.n or M.CostFor(m.id, m.n)
+        if cost then total = total + cost; any = true else unknown = true end
+        list[#list + 1] = { id = m.id, need = m.n, vendor = vendor }
+    end
+    return list, any and total or nil, unknown
+end
+
+-- Everything ticked: the materials still to buy { [itemID] = qty } (what you own
+-- already is taken off), what that costs, whether a price is missing, how many enchants.
+function E.Shopping()
+    local need, count = {}, 0
+    for spell in pairs(E.My().want) do
+        local e = E.BY_ID[spell]
+        if e then
+            count = count + 1
+            for _, m in ipairs(e.mats) do
+                if not (C.VENDOR and C.VENDOR[m.id]) then need[m.id] = (need[m.id] or 0) + m.n end
+            end
+        end
+    end
+    local want, total, unknown = {}, 0, false
+    for id, n in pairs(need) do
+        local buy = math.max(0, n - M.Owned(id))
+        if buy > 0 then
+            want[id] = buy
+            local cost = M.CostFor(id, buy)
+            if cost then total = total + cost else unknown = true end
+        end
+    end
+    return want, total, unknown, count
+end
+
+function E.AddToBuyList()
+    local want = E.Shopping()
+    local n = 0
+    for id, qty in pairs(want) do
+        M.ListSet(id, math.max(M.List()[id] or 0, qty))
+        n = n + 1
+    end
+    return n
+end
+
+-- Who knows what ----------------------------------------------------------------
+-- Every enchant is one bit, sent as hex text (4 bits a letter, the first enchant
+-- of the list is the lowest bit of the first letter).
+local HEX = "0123456789abcdef"
+function E.Encode(known)
+    local out = {}
+    for i = 1, #E.LIST, 4 do
+        local v = 0
+        for b = 0, 3 do
+            local e = E.LIST[i + b]
+            if e and known[e.id] then v = v + 2 ^ b end
+        end
+        out[#out + 1] = HEX:sub(v + 1, v + 1)
+    end
+    return table.concat(out)
+end
+
+function E.Decode(text)
+    local known, n = {}, 0
+    for pos = 1, #text do
+        local v = HEX:find(text:sub(pos, pos), 1, true)
+        if not v then return nil end
+        v = v - 1
+        for b = 0, 3 do
+            if v % 2 == 1 then
+                local e = E.LIST[(pos - 1) * 4 + b + 1]
+                if e then known[e.id] = true; n = n + 1 end
+            end
+            v = math.floor(v / 2)
+        end
+    end
+    return known, n
+end
+
+local function Store()
+    ns.db.ench = ns.db.ench or {}
+    local s = ns.db.ench
+    s.known = s.known or {}   -- [full name] = { m = hex text, t = when heard }
+    return s
+end
+
+-- The recipes this character knows. Asked in every way the game may answer, as
+-- it is not certain which one Forever fills in. The profession window gives the
+-- sure answer, so the list is read again whenever that opens.
+function E.ScanMine()
+    local known, n = {}, 0
+    for _, e in ipairs(E.LIST) do
+        local has = (IsPlayerSpell and IsPlayerSpell(e.id)) or (IsSpellKnown and IsSpellKnown(e.id))
+        if not has and C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo then
+            local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, e.id)
+            has = ok and type(info) == "table" and info.learned == true
+        end
+        if has and not (ns.IsSecret and ns.IsSecret(has)) then known[e.id] = true; n = n + 1 end
+    end
+    return known, n
+end
+
+local lastSent
+function E.Announce(force)
+    if not (ns.db and IsInGuild and IsInGuild()) then return end
+    local me = ns.MyName()
+    local mine = me and Store().known[me]
+    if not mine or (not force and lastSent == mine.m) then return end
+    lastSent = mine.m
+    if ns.CommSend then ns.CommSend("K\t" .. mine.m, "GUILD") end
+end
+
+function E.Refresh()
+    if not ns.db then return end
+    local known, n = E.ScanMine()
+    local me = ns.MyName()
+    if not me then return end
+    local s = Store()
+    if n == 0 then return n end    -- nothing readable now: keep what was read before
+    local text = E.Encode(known)
+    if not s.known[me] or s.known[me].m ~= text then
+        s.known[me] = { m = text, t = time() }
+        E.cache = nil
+    end
+    E.Announce()
+    return n
+end
+
+-- From the guild: "K <hex>" = what the sender knows, "Q" = tell me what you know.
+function E.OnMessage(kind, msg, channel, sender)
+    if channel ~= "GUILD" or not ns.db or type(sender) ~= "string" then return end
+    if ns.Key and ns.Key(sender) == ns.Key(ns.MyName()) then return end   -- my own echo
+    if kind == "Q" then
+        if E.answering then return end
+        E.answering = true
+        C_Timer.After(1 + math.random() * 8, function() E.answering = nil; E.Announce(true) end)
+        return
+    end
+    local text = msg:match("^K\t(%x+)$")
+    if not text or #text > 200 then return end
+    local known = E.Decode(text:lower())
+    if not known then return end
+    Store().known[sender] = { m = text:lower(), t = time() }
+    E.cache = nil
+    if ns.RefreshEnch then ns.RefreshEnch() end
+end
+
+local asked = 0
+function E.Ask()
+    if not (IsInGuild and IsInGuild()) then return end
+    local now = (GetTime and GetTime()) or 0
+    if asked > 0 and now - asked < 600 then return end
+    asked = now + 0.001
+    if ns.CommSend then ns.CommSend("Q", "GUILD") end
+end
+
+-- Guild members: [full name] = online (true / false). nil when the roster is not readable.
+local function Roster()
+    if not (IsInGuild and IsInGuild() and GetNumGuildMembers) then return nil end
+    local t, any = {}, false
+    for i = 1, GetNumGuildMembers() do
+        local name, _, _, _, _, _, _, _, online = GetGuildRosterInfo(i)
+        if type(name) == "string" and not (ns.IsSecret and ns.IsSecret(name)) then
+            t[name] = online and true or false
+            t[(name:match("^[^%-]+"))] = t[name]
+            any = true
+        end
+    end
+    return any and t or nil
+end
+
+-- Who knows an enchant: { { name (short), online }, ... }, online first. Only people
+-- who are in the guild now, when the guild list can be read.
+function E.Who(spell)
+    if not ns.db then return {} end
+    if not E.cache or (GetTime() - (E.cacheAt or 0)) > 10 then
+        local roster = Roster()
+        local by = {}
+        for full, rec in pairs(Store().known) do
+            local short = full:match("^[^%-]+") or full
+            local online = roster and (roster[full] or roster[short])
+            if not roster or online ~= nil then
+                local known = E.Decode(rec.m or "") or {}
+                for id in pairs(known) do
+                    by[id] = by[id] or {}
+                    table.insert(by[id], { name = short, online = online and true or false })
+                end
+            end
+        end
+        for _, list in pairs(by) do
+            table.sort(list, function(a, b)
+                if a.online ~= b.online then return a.online end
+                return a.name < b.name
+            end)
+        end
+        E.cache, E.cacheAt = by, GetTime()
+    end
+    return E.cache[spell] or {}
+end
+
+-- Read my own recipes after login, when the profession window opens, and when a
+-- recipe is learned.
+do
+    local f = CreateFrame("Frame")
+    for _, ev in ipairs({ "PLAYER_LOGIN", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "NEW_RECIPE_LEARNED" }) do
+        pcall(f.RegisterEvent, f, ev)
+    end
+    local queued
+    f:SetScript("OnEvent", function(_, event)
+        if queued then return end
+        queued = true
+        C_Timer.After(event == "PLAYER_LOGIN" and 30 or 2, function()
+            queued = false
+            E.Refresh()
+            if event == "PLAYER_LOGIN" then E.Announce(true) end
+        end)
+    end)
+end
