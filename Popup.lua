@@ -161,6 +161,8 @@ end
 local BASE_H, LIST_TOP, ROW_H, ROW_GAP = 96, 94, 22, 2
 local GOLD = { 1, 0.82, 0.2 }
 local GHOST_PASS, GHOST_TIMEOUT = 90, 91      -- sort after every real option
+local GHOST_ANSWERED = 89                     -- hidden roll: answered, nothing more is known yet
+local ANSWERED_COLOR = { 0.55, 0.75, 1 }
 
 local function NewRow()
     local r = table.remove(pop.free)
@@ -205,6 +207,7 @@ local function ClearBoard()
     end
     pop.data, pop.passed, pop.count = {}, {}, 0
     pop.winner, pop.result = nil, nil
+    pop.revealQ, pop.revealQAt, pop.revealed = nil, nil, nil
 end
 
 -- Same order as the master looter's list: option, fewer +1s, higher roll.
@@ -234,6 +237,40 @@ local function MarkTimeouts()
     end
 end
 
+-- A hidden roll closed: the rolls come in one by one, the best one last.
+local function StartReveal()
+    if not pop or pop.revealed then return end
+    pop.revealed = true
+    local q = pop.revealQ or {}
+    pop.revealQ, pop.revealQAt = nil, nil
+    -- hidden rows that got no real line (should not happen) go away
+    for key, d in pairs(pop.data) do
+        if d.idx == GHOST_ANSWERED then
+            d.row:Hide()
+            pop.free[#pop.free + 1] = d.row
+            pop.data[key] = nil
+        end
+    end
+    local rolls = {}
+    for _, e in ipairs(q) do
+        if e[2] == 0 then ns.PopupRoll(e[1], 0) else rolls[#rolls + 1] = e end
+    end
+    table.sort(rolls, function(a, b)    -- worst first
+        if a[2] ~= b[2] then return a[2] > b[2] end
+        if (a[4] or 0) ~= (b[4] or 0) then return (a[4] or 0) > (b[4] or 0) end
+        if a[3] ~= b[3] then return a[3] < b[3] end
+        return a[1] > b[1]
+    end)
+    local step = math.min(0.45, 3.5 / math.max(1, #rolls))
+    local now = GetTime()
+    for i, e in ipairs(rolls) do
+        ns.PopupRoll(e[1], e[2], e[3], e[4])
+        local d = pop.data[ns.Key(e[1])]
+        if d then d.born, d.reveal = now + 0.3 + (i - 1) * step, true end
+    end
+    MarkTimeouts()
+end
+
 local function Status(text)
     for _, b in ipairs(pop.buttons) do b:Hide() end
     pop.status:SetText(text)
@@ -245,7 +282,18 @@ function ns.PopupRoll(name, idx, roll, plus)
     if not pop or not pop.live then return end
     local key = ns.Key(name)
     if not key then return end
+    if pop.hidden and not pop.revealed and idx and idx ~= "h" then
+        -- hidden roll: keep it for the reveal
+        pop.revealQ = pop.revealQ or {}
+        for i = #pop.revealQ, 1, -1 do
+            if ns.Key(pop.revealQ[i][1]) == key then table.remove(pop.revealQ, i) end
+        end
+        pop.revealQ[#pop.revealQ + 1] = { name, idx, roll or 0, plus }
+        pop.revealQAt = pop.revealQAt or GetTime()
+        return
+    end
     local old = pop.data[key]
+    if idx == "h" then idx = GHOST_ANSWERED end
     if idx == 0 then idx = GHOST_PASS end
     if old and (not idx or old.idx ~= idx or old.roll ~= roll) then
         old.row:Hide()
@@ -253,21 +301,22 @@ function ns.PopupRoll(name, idx, roll, plus)
         pop.data[key] = nil
         old = nil
     end
-    if idx == 0 or idx == GHOST_PASS or idx == GHOST_TIMEOUT then
-        -- A pass or a timeout: a grey row under the rolls.
+    if idx == 0 or idx == GHOST_PASS or idx == GHOST_TIMEOUT or idx == GHOST_ANSWERED then
+        -- A pass, a timeout or a hidden answer: a grey row under the rolls.
         local timeout = idx == GHOST_TIMEOUT
-        idx = timeout and GHOST_TIMEOUT or GHOST_PASS
+        local answered = idx == GHOST_ANSWERED
+        idx = timeout and GHOST_TIMEOUT or answered and GHOST_ANSWERED or GHOST_PASS
         if old then
             old.plus = 0
         else
             local row = NewRow()
             local m = ns.FindMember(name)
             local cc = m and m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
-            local c = timeout and { 1, 0.56, 0.38 } or PASS_COLOR
+            local c = timeout and { 1, 0.56, 0.38 } or answered and ANSWERED_COLOR or PASS_COLOR
             row.bg:SetColorTexture(S.PANEL[1], S.PANEL[2], S.PANEL[3], 0.6)
             row.strip:SetColorTexture(c[1], c[2], c[3], 0.7)
             row.pill:SetColorTexture(c[1] * 0.2, c[2] * 0.2, c[3] * 0.2, 1)
-            row.opt:SetText(timeout and "Timed out" or "Passed")
+            row.opt:SetText(timeout and "Timed out" or answered and "Answered" or "Passed")
             row.opt:SetTextColor(c[1], c[2], c[3])
             row.name:SetText(name)
             if cc then row.name:SetTextColor(cc.r * 0.7, cc.g * 0.7, cc.b * 0.7) else row.name:SetTextColor(0.6, 0.6, 0.6) end
@@ -335,18 +384,26 @@ end
 
 -- The master looter closed the roll: no more waiting for the timer.
 function ns.PopupClosed()
-    if not pop or not pop:IsShown() or not pop.ends then return end
+    if not pop or not pop:IsShown() then return end
+    if not pop.demo then ns.ReleaseRolls() end
+    if pop.live and pop.hidden and not pop.revealed then
+        if not pop.ends then StartReveal(); return end   -- my own timer already ran out
+    elseif not pop.ends then
+        return
+    end
     if not pop.live then pop:Hide(); return end
     pop.ends = nil
     pop.bar:SetValue(0)
     if not pop.chosen then Status("Roll closed") end
-    MarkTimeouts()
+    if pop.hidden and not pop.revealed then StartReveal() else MarkTimeouts() end
     pop.deadline = GetTime() + 180
 end
 
 -- The roll is over: show the result a little longer, then fade out.
 function ns.PopupEnd()
+    if pop and not pop.demo then ns.ReleaseRolls() end
     if not pop or not pop:IsShown() then return end
+    if pop.live and pop.hidden and not pop.revealed and pop.revealQ then StartReveal() end
     if pop.live and (pop.winner or pop.result) then
         pop.fadeAt = GetTime() + 6
     else
@@ -370,13 +427,16 @@ function ns.PopupTick(self, elapsed)
         end
     end
     if not self.live then return end
+    -- the rolls of a hidden roll came but the "closed" message did not
+    if self.revealQAt and now > self.revealQAt + 1.5 then StartReveal() end
     local k = math.min(1, elapsed * 10)
     for _, d in pairs(self.data) do
         local row = d.row
         d.y = d.y + (d.ty - d.y) * k
         if math.abs(d.ty - d.y) < 0.3 then d.y = d.ty end
-        local age = now - d.born
+        local age = math.max(0, now - d.born)     -- a row of the reveal waits for its turn
         local a = math.min(1, age / 0.3)
+        local pulse = d.reveal and now >= d.born and math.max(0, 1 - age / 0.8) * 0.45 or 0
         local dim = (self.winner and not d.won) and 0.35 or 1
         d.dim = d.dim + (dim - d.dim) * k
         row:SetAlpha(a * d.dim)
@@ -393,10 +453,11 @@ function ns.PopupTick(self, elapsed)
             row.roll:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         elseif d.rank == 1 and not self.winner then
             row.glow:SetVertexColor(d.color[1], d.color[2], d.color[3])
-            row.glow:SetAlpha(0.08 + 0.05 * math.sin(now * 3))
+            row.glow:SetAlpha(0.08 + 0.05 * math.sin(now * 3) + pulse)
             row.roll:SetTextColor(1, 1, 1)
         else
-            row.glow:SetAlpha(0)
+            row.glow:SetVertexColor(d.color[1], d.color[2], d.color[3])
+            row.glow:SetAlpha(pulse)
             row.roll:SetTextColor(0.75, 0.75, 0.75)
         end
     end
@@ -460,6 +521,11 @@ function ns.ShowPopup(from, link, secs, options, keep)
         pop.shownH = nil
     end
     pop.live, pop.demo, pop.options, pop.chosen = board, ns.popupDemo, options, nil
+    -- Hidden rolls: the one who rolled out said so just before (see "H" in Comm.lua).
+    pop.hidden = ns.hideNext and GetTime() - ns.hideNext < 5 and true or false
+    ns.hideNext = nil
+    if not keep then pop.revealed, pop.revealQ, pop.revealQAt = nil, nil, nil end
+    if pop.hidden and not pop.demo then ns.HoldRolls(secs or 30) end
     pop.fadeAt, pop.deadline = nil, nil
     pop:SetAlpha(1)
     pop.status:Hide()
@@ -473,7 +539,8 @@ function ns.ShowPopup(from, link, secs, options, keep)
         link = ns.session.link
     end
     ShowItem(link)
-    pop.from:SetText("Rolled out by " .. (ns.Clean(from):match("^(%S+)") or from))
+    pop.from:SetText("Rolled out by " .. (ns.Clean(from):match("^(%S+)") or from)
+        .. (pop.hidden and "  |cff8cbfffrolls hidden until it closes|r" or ""))
 
     local count = #options + 1
     local width = math.max(300, count * 74 + 14)
@@ -518,6 +585,7 @@ end
 function ns.TestPopup()
     local link = "|cffff8000|Hitem:19019::::::::60:::::|h[Thunderfury, Blessed Blade of the Windseeker]|h|r"
     ns.popupDemo = true
+    ns.hideNext = ns.db.hideRolls and GetTime() or nil    -- the demo shows the reveal too
     ns.ShowPopup(ns.MyName() or "You", link, 12, ns.db.options)
     ns.popupDemo = nil
     if not pop.live then return end
@@ -531,7 +599,14 @@ function ns.TestPopup()
     }
     for _, f in ipairs(fake) do
         C_Timer.After(f[1], function()
-            if pop.run == run and pop.demo then ns.PopupRoll(f[2], f[3], f[4], f[5]) end
+            if pop.run ~= run or not pop.demo then return end
+            if pop.hidden then ns.PopupRoll(f[2], "h") end     -- shown as "Answered", kept for the reveal
+            ns.PopupRoll(f[2], f[3], f[4], f[5])
+        end)
+    end
+    if pop.hidden then
+        C_Timer.After(8.2, function()
+            if pop.run == run and pop.demo then ns.PopupClosed() end
         end)
     end
     C_Timer.After(13.5, function()

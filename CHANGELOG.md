@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0
+
+- Hidden rolls (Options, Rolling out, on by default): while a roll is open nobody sees what the others rolled or which option they picked, only that they answered. The rolls are still the game's own /roll. When the roll closes they are revealed one by one, the best one last.
+- The game's /roll lines are kept out of your chat while the roll is open and printed word for word when it closes, so everyone can check them. Your own roll always shows.
+- The master looter's roll window shows only "Answered" until the roll closes.
+- Test popup shows the reveal.
+
 ## 0.23.4
 
 - Enchants: the Argent Dawn shoulder mantles now say what they need. A single resistance mantle needs Revered and 10 Argent Dawn Valor Tokens, the Chromatic one needs Exalted and 25. The standing is green when your character has it and red when it does not.

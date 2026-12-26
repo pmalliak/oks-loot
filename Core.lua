@@ -1066,17 +1066,71 @@ function ns.StartRoll(link, simple)
         link = link, itemID = tonumber(link:match("|Hitem:(%d+)")),
         ends = GetTime() + secs, open = true, rolls = {}, ignored = 0, passed = {},
         simple = simple and true or nil,
+        hidden = ns.db.hideRolls and true or nil,   -- nobody sees a roll before the roll closes
     }
+    if ns.session.hidden then ns.HoldRolls(secs) end
     ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
     if ns.SendStart then ns.SendStart(link, secs) end
     if ns.SendTable then ns.SendTable() end
     if ns.ShowRollWindow then ns.ShowRollWindow() end
 end
 
+-- Hidden rolls: the real /roll lines are kept out of chat while a roll is open and
+-- printed, word for word, when it closes. Nobody can pick an option after seeing
+-- what the others rolled, and everyone can still check the game's own lines.
+ns.heldRolls = {}
+function ns.RollsHidden()
+    local s = ns.session
+    return s and s.hidden and not s.revealed and true or false
+end
+
+function ns.ReleaseRolls()
+    ns.holdUntil = nil
+    local q = ns.heldRolls
+    ns.heldRolls = {}
+    if #q == 0 then return end
+    Print("The rolls, as the game sent them:")
+    for _, line in ipairs(q) do DEFAULT_CHAT_FRAME:AddMessage(line, 1, 1, 0) end
+end
+
+function ns.HoldRolls(secs)
+    local untilT = GetTime() + (secs or 30) + 4
+    ns.holdUntil = untilT
+    -- never keep lines for ever if the end of the roll gets lost
+    C_Timer.After((secs or 30) + 4.2, function()
+        if ns.holdUntil == untilT and GetTime() >= untilT - 0.5 then ns.ReleaseRolls() end
+    end)
+end
+
+-- A chat filter: true keeps the line out of the chat window. Your own roll stays.
+function ns.RollFilter(_, _, msg)
+    if not ns.holdUntil or GetTime() >= ns.holdUntil then return false end
+    if IsSecret(msg) or type(msg) ~= "string" then return false end
+    local who = msg:match(ns.RollPattern())
+    if not who then return false end
+    if ns.Key(who) == ns.Key(ns.MyName()) then return false end
+    -- the filter runs once for every chat window that shows the line
+    local last = ns.heldRolls[#ns.heldRolls]
+    if not (last == msg and ns.heldAt == GetTime()) then
+        ns.heldRolls[#ns.heldRolls + 1] = msg
+        ns.heldAt = GetTime()
+    end
+    return true
+end
+do
+    local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+    if add then pcall(add, "CHAT_MSG_SYSTEM", ns.RollFilter) end
+end
+
 function ns.StopRoll()
     local s = ns.session
     if s and s.open then
         s.open, s.only = false, nil
+        if s.hidden and not s.revealed then
+            if ns.RevealBoard then ns.RevealBoard() end
+            s.revealed = true
+        end
+        ns.ReleaseRolls()
         if ns.SendClosed then ns.SendClosed() end
         Changed()
     end
@@ -1097,6 +1151,7 @@ end
 function ns.CancelRoll()
     if ns.session then
         ns.session = nil
+        ns.ReleaseRolls()
         if ns.SendEnd then ns.SendEnd() end
         Changed()
     end
@@ -1438,6 +1493,7 @@ local function LoadDB()
     db.rankFix = true
     if db.minimap == nil then db.minimap = true end
     if db.rollSeconds == nil then db.rollSeconds = 30 end
+    if db.hideRolls == nil then db.hideRolls = true end
     if db.raidWarning == nil then db.raidWarning = true end
     if db.addPlusOne == nil then db.addPlusOne = true end
     if db.popup == nil then db.popup = true end

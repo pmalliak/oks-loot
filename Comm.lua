@@ -120,6 +120,10 @@ function ns.SendStart(link, secs, target)
     elseif ch then
         -- Send the item ID, not the link: links can be long and messages stop at 255 bytes.
         local itemID = link:match("|Hitem:(%d+)") or "0"
+        -- "H" first: the rolls of this roll-out stay hidden until it closes.
+        -- A message of its own, so that older versions still open their popup.
+        local hidden = ns.session and ns.session.hidden
+        if hidden then Send("H", ch) end
         Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), ch)
         local hint = ItemHint(link)
         if hint then Send(hint, ch) end
@@ -128,6 +132,7 @@ function ns.SendStart(link, secs, target)
         if ns.ShowPopup and (ns.db.popup or not ns.CanOptions()) then
             local simple = ns.session and ns.session.simple
             ns.ownStart = { t = Now(), item = tostring(itemID) }
+            ns.hideNext = hidden and GetTime() or nil
             ns.ShowPopup(ns.MyName(), link, secs, simple and { ns.SIMPLE } or ns.db.options)
         end
     elseif ns.ShowPopup then
@@ -173,10 +178,29 @@ end
 -- idx: the option's place in the list, 0 = pass. plus: +1s in that option's pool, nil = no pool.
 function ns.BoardRoll(name, idx, roll, plus)
     name = (ns.Clean(name):gsub("[~\t]", " "))
+    local s = ns.session
+    if s and s.hidden and not s.revealed then
+        -- hidden roll: the group only hears that this player answered
+        s.held = s.held or {}
+        s.held[name] = table.concat({ name, idx or 0, roll or 0, plus or "-" }, "~")
+        QueueBoard(name .. "~h")
+        return
+    end
     QueueBoard(table.concat({ name, idx or 0, roll or 0, plus or "-" }, "~"))
 end
 
+-- The hidden roll closed: now everyone gets every roll and pass.
+function ns.RevealBoard()
+    local s = ns.session
+    if not s or not s.held then return end
+    for _, e in pairs(s.held) do QueueBoard(e) end
+    s.held = nil
+    FlushBoard()
+end
+
 function ns.BoardRemove(name)
+    local s = ns.session
+    if s and s.held then s.held[(ns.Clean(name):gsub("[~\t]", " "))] = nil end
     QueueBoard((ns.Clean(name):gsub("[~\t]", " ")) .. "~x")
 end
 
@@ -444,6 +468,8 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         if #list > 0 and ns.ShowPopup then
             ns.ShowPopup(sender, ns.ItemLink(tonumber(itemID)), tonumber(secs), list, channel == "WHISPER")
         end
+    elseif kind == "H" then
+        if MayRollOut(sender) and ns.Key(sender) ~= me then ns.hideNext = GetTime() end
     elseif kind == "I" then
         -- The item's real name and colour, from whoever rolled it out.
         local id, hex, name = msg:match("^I\t(%d+)\t(%x%x%x%x%x%x)\t(.+)$")
@@ -474,6 +500,8 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
             local name, a, roll, plus = e:match("^([^~]+)~([^~]+)~?([^~]*)~?([^~]*)$")
             if name and a == "x" then
                 ns.PopupRoll(name)
+            elseif name and a == "h" then
+                ns.PopupRoll(name, "h")
             elseif name and tonumber(a) then
                 ns.PopupRoll(name, tonumber(a), tonumber(roll) or 0, tonumber(plus))
             end

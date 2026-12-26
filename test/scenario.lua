@@ -10,7 +10,7 @@ local function has(pat) for _, m in ipairs(CHAT) do if m:find(pat, 1, true) then
 local function lastAddon() return ADDONMSG[#ADDONMSG] end
 
 -- old 0.2.0 data is dropped cleanly
-OKSLootDB = { plusOnes = { ["Nikos Vale"] = { Need = 1 } }, pos = {} }
+OKSLootDB = { plusOnes = { ["Nikos Vale"] = { Need = 1 } }, pos = {}, hideRolls = false }
 FireEvent("ADDON_LOADED", "OKSLoot")
 check(#ns.db.options == 4 and ns.db.options[1].label == "MS Need" and ns.db.options[4].max == 97, "default options")
 check(next(ns.db.plusOnes) == nil, "old data cleared")
@@ -1394,3 +1394,66 @@ do
   ns.ToggleMain("plus")
 end
 print("ALL OK (enchants)")
+
+-- Hidden rolls: nothing about a roll leaves the master looter before the roll closes
+do
+  local pop = OKSLootPopupFrame
+  ns.CancelRoll(); RunTimers()
+  local raid0, loot0 = RAID, LOOTMETHOD
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" }, { "Nikos", "Vale", "MAGE" },
+    { "Eleni", "Forever EU", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Giorgos", "Ash", "MAGE" } }
+  LOOTMETHOD = { "group" }
+  ns.db.hideRolls = true
+  ns.db.popup, ns.db.board = true, true
+  local LINK2 = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
+  local n0 = #ADDONMSG
+  ns.StartRoll(LINK2); RunTimers()
+  check(ns.session and ns.session.hidden and ns.RollsHidden(), "hidden roll started")
+  check(ADDONMSG[n0 + 1].m == "H" and ADDONMSG[n0 + 2].m:sub(1, 1) == "S", "H goes out before the start message")
+  -- chat filter: other players' roll lines are held, mine is not
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", "Nikos Vale rolls 55 (1-100)") == true, "roll line held")
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", "Nikos Vale rolls 55 (1-100)") == true and #ns.heldRolls == 1, "second chat window does not hold it twice")
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", ns.MyName():match("^[^-]+"):gsub("-", " ") .. " rolls 12 (1-100)") == false, "my own roll stays in chat")
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", "You are now away.") == false, "other system lines pass")
+  local m0 = #ADDONMSG
+  ns.OnSystemMessage("Nikos Vale rolls 55 (1-100)")
+  ns.OnSystemMessage("Kostas Dawn rolls 80 (1-99)")
+  ns.OnPass("Giorgos-Ash"); RunTimers()
+  local leaked, answered = false, 0
+  for i = m0 + 1, #ADDONMSG do
+    local m = ADDONMSG[i].m
+    if m:find("55", 1, true) or m:find("80", 1, true) then leaked = true end
+    for _ in m:gmatch("~h") do answered = answered + 1 end
+  end
+  check(not leaked and answered == 3, "only 'answered' goes out while the roll is open")
+  -- a raider's popup (rolled out by Maria): answered rows, then the reveal
+  ns.OnAddonMessage("OKSLoot", "H", "RAID", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
+  check(pop.hidden and pop.live, "raider popup knows the rolls are hidden")
+  ns.OnAddonMessage("OKSLoot", "G\tNikos Vale~h\tKostas Dawn~h", "RAID", "Maria-Stone")
+  local nk, kd = pop.data[ns.Key("Nikos Vale")], pop.data[ns.Key("Kostas Dawn")]
+  check(nk and nk.ghost and nk.row.opt._text == "Answered" and kd and kd.ghost, "answered rows, no option and no number")
+  ns.OnAddonMessage("OKSLoot", "G\tNikos Vale~1~55~0\tKostas Dawn~2~80~-", "RAID", "Maria-Stone")
+  check(pop.data[ns.Key("Nikos Vale")].ghost and pop.revealQ and #pop.revealQ == 2, "real rolls wait for the close")
+  ns.OnAddonMessage("OKSLoot", "C", "RAID", "Maria-Stone")
+  nk, kd = pop.data[ns.Key("Nikos Vale")], pop.data[ns.Key("Kostas Dawn")]
+  check(pop.revealed and nk and not nk.ghost and nk.roll == 55 and nk.idx == 1 and kd.roll == 80, "reveal shows every roll")
+  check(nk.reveal and kd.reveal and nk.born > kd.born, "the best roll is revealed last")
+  check(#ns.heldRolls == 0 and has("Nikos Vale rolls 55 (1-100)"), "held roll lines are printed at the reveal")
+  ns.HidePopup()
+  -- the master looter's side: closing sends the real rolls
+  local c0 = #ADDONMSG
+  ns.StopRoll(); RunTimers()
+  local sawRoll, sawC
+  for i = c0 + 1, #ADDONMSG do
+    local m = ADDONMSG[i].m
+    if m:sub(1, 1) == "G" and m:find("Nikos Vale~1~55", 1, true) and m:find("Kostas Dawn~2~80", 1, true) then sawRoll = true end
+    if m == "C" then sawC = sawRoll end
+  end
+  check(sawRoll and sawC and not ns.RollsHidden(), "closing reveals the rolls, then says closed")
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", "Nikos Vale rolls 55 (1-100)") == false, "nothing is held after the close")
+  ns.CancelRoll(); RunTimers()
+  ns.db.hideRolls = false
+  RAID, LOOTMETHOD = raid0, loot0
+end
+print("ALL OK (hidden rolls)")

@@ -146,6 +146,10 @@ local function RefreshRoll()
     end
 
     local list = ns.SortedRolls()
+    -- Hidden rolls: while the roll is open the master looter sees no more than the raid.
+    local hiding = ns.RollsHidden()
+    local answered = hiding and list or nil
+    if hiding then list = {} end
     roll.list = list
     -- Follow the top roll until the master looter picks someone by hand.
     if not roll.manualSelect or not Selected() then
@@ -157,8 +161,9 @@ local function RefreshRoll()
     -- Under the rolls: who passed, and once the roll is closed who gave no answer.
     local ghosts = {}
     for key, name in pairs(s.passed) do
-        if not s.rolls[key] then ghosts[#ghosts + 1] = { name = name, state = "Passed" } end
+        if not s.rolls[key] then ghosts[#ghosts + 1] = { name = name, state = hiding and "Answered" or "Passed" } end
     end
+    for _, r in ipairs(answered or {}) do ghosts[#ghosts + 1] = { name = r.name, state = "Answered" } end
     if not s.open and not s.only then
         local _, silent = ns.PassInfo(s)
         for _, name in ipairs(silent) do ghosts[#ghosts + 1] = { name = name, state = "Timed out" } end
@@ -194,7 +199,9 @@ local function RefreshRoll()
             row.name:SetText(g.name)
             row.name:SetTextColor(cr * 0.65, cg * 0.65, cb * 0.65)
             row.cat:SetText(g.state)
-            if g.state == "Passed" then row.cat:SetTextColor(0.6, 0.6, 0.6) else row.cat:SetTextColor(1, 0.56, 0.38) end
+            if g.state == "Passed" then row.cat:SetTextColor(0.6, 0.6, 0.6)
+            elseif g.state == "Answered" then row.cat:SetTextColor(0.55, 0.75, 1)
+            else row.cat:SetTextColor(1, 0.56, 0.38) end
             row.plus:SetText("")
             row.roll:SetText("")
             row.flag:SetText("")
@@ -555,6 +562,7 @@ local function RefreshOptions()
     op.key:Refresh()
     op.popup:SetChecked(ns.db.popup)
     op.board:SetChecked(ns.db.board)
+    op.hide:SetChecked(ns.db.hideRolls)
     op.plusDefault:SetChecked(ns.db.addPlusOne)
     if not op.secs:HasFocus() then op.secs:SetText(ns.db.rollSeconds) end
     if not op.de:HasFocus() then op.de:SetText(ns.db.disenchanter or "") end
@@ -1245,6 +1253,7 @@ local function BuildOptionsPane(op)
     end, true)
     op.secs:SetPoint("TOPLEFT", 208, y - 92)
     op.secs.restore = function() return ns.db.rollSeconds end
+    op.hide = Toggle(op, "Hide rolls until the roll closes", 14, y - 118, function(_, on) ns.db.hideRolls = on end)
 
     Section(op, "Roll popup", RX, y, 290)
     op.popup = Toggle(op, "Show the roll popup when someone rolls out", RX + 4, y - 22, function(_, on) ns.db.popup = on end)
