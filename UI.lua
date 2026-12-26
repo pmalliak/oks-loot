@@ -185,7 +185,8 @@ local function RefreshRoll()
             row.cat:SetTextColor(c[1], c[2], c[3])
             row.plus:SetText(r.hasPool and (r.plus > 0 and ("+" .. r.plus) or "0") or "")
             row.roll:SetText(r.roll)
-            row.flag:SetText(r.tie and "|cffff6060tie|r" or (r.rerolled and "|cff999999rerolled|r" or ""))
+            row.flag:SetText(r.tie and "|cffff6060tie|r" or (s.owns and s.owns[r.key] and "|cffffb060has it|r")
+                or (r.rerolled and "|cff999999rerolled|r" or ""))
             if r.tie then anyTie = true end
             local sel = r.key == roll.selectedKey
             S.Fill(row, sel and { 0.2, 0.17, 0.13, 1 } or S.PANEL)
@@ -204,7 +205,7 @@ local function RefreshRoll()
             else row.cat:SetTextColor(1, 0.56, 0.38) end
             row.plus:SetText("")
             row.roll:SetText("")
-            row.flag:SetText("")
+            row.flag:SetText(s.owns and s.owns[row.ghostKey] and "|cffffb060has it|r" or "")
             S.Fill(row, { S.PANEL[1] * 0.7, S.PANEL[2] * 0.7, S.PANEL[3] * 0.7, S.PANEL[4] })
             S.Edge(row, S.EDGE)
             row:Show()

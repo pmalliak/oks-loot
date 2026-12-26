@@ -6,6 +6,7 @@
 - The game's /roll lines are kept out of your chat while the roll is open and printed word for word when it closes, so everyone can check them. Your own roll always shows.
 - The master looter's roll window shows only "Answered" until the roll closes.
 - Test popup shows the reveal.
+- "has it": when an item is rolled out, each player's addon checks whether they already own it (worn, bags or bank) and the popup and the roll window mark their name. Works for tier pieces like any other item.
 
 ## 0.23.4
 

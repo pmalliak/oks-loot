@@ -1457,3 +1457,45 @@ do
   RAID, LOOTMETHOD = raid0, loot0
 end
 print("ALL OK (hidden rolls)")
+
+-- "Has it": a player's addon tells the master looter they already own the item
+do
+  local pop = OKSLootPopupFrame
+  local raid0, loot0 = RAID, LOOTMETHOD
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" }, { "Nikos", "Vale", "MAGE" },
+    { "Eleni", "Forever EU", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Giorgos", "Ash", "MAGE" } }
+  LOOTMETHOD = { "group" }
+  ns.CancelRoll(); RunTimers()
+  local count0 = GetItemCount
+  local have = {}
+  GetItemCount = function(id) return have[id] or 0 end
+  C_Item = C_Item or {}; local ci0 = C_Item.GetItemCount; C_Item.GetItemCount = nil
+  check(ns.OwnsItem(19019) == false, "not owned")
+  have[19019] = 1
+  check(ns.OwnsItem(19019) == true, "owned")
+  -- raider side: the start message makes my addon whisper "O" to the one who rolled out
+  local n0 = #ADDONMSG
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone"); RunTimers()
+  local told
+  for i = n0 + 1, #ADDONMSG do local a = ADDONMSG[i]; if a.m == "O" and a.ch == "WHISPER" and a.target == "Maria-Stone" then told = true end end
+  check(told, "my addon tells the master looter I have it")
+  -- the board marks a name, before or after its row exists
+  ns.OnAddonMessage("OKSLoot", "O\tNikos Vale", "RAID", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "G\tNikos Vale~1~55~0\tKostas Dawn~1~40~0", "RAID", "Maria-Stone")
+  check(pop.data[ns.Key("Nikos Vale")].row.name._text:find("has it") and not pop.data[ns.Key("Kostas Dawn")].row.name._text:find("has it"), "popup marks who has it")
+  ns.OnAddonMessage("OKSLoot", "O\tKostas Dawn", "RAID", "Maria-Stone")
+  check(pop.data[ns.Key("Kostas Dawn")].row.name._text:find("has it"), "mark also lands on an existing row")
+  ns.HidePopup()
+  -- master looter side
+  have[19019] = nil
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"); RunTimers()
+  local m0 = #ADDONMSG
+  ns.OnAddonMessage("OKSLoot", "O", "WHISPER", "Nikos-Vale"); RunTimers()
+  local sent
+  for i = m0 + 1, #ADDONMSG do if ADDONMSG[i].m == "O\tNikos Vale" and ADDONMSG[i].ch == "RAID" then sent = true end end
+  check(ns.session.owns and ns.session.owns[ns.Key("Nikos Vale")] and sent, "master looter records it and tells the raid")
+  ns.CancelRoll(); RunTimers()
+  GetItemCount = count0; C_Item.GetItemCount = ci0
+  RAID, LOOTMETHOD = raid0, loot0
+end
+print("ALL OK (has it)")

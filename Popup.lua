@@ -208,6 +208,22 @@ local function ClearBoard()
     pop.data, pop.passed, pop.count = {}, {}, 0
     pop.winner, pop.result = nil, nil
     pop.revealQ, pop.revealQAt, pop.revealed = nil, nil, nil
+    pop.owns = {}
+end
+
+local HAS_IT = "  |cffffb060has it|r"
+-- This player already has the item (their own addon said so).
+function ns.PopupOwn(name)
+    if not pop or not pop.live then return end
+    local key = ns.Key(name)
+    if not key then return end
+    pop.owns = pop.owns or {}
+    pop.owns[key] = true
+    local d = pop.data[key]
+    if d and not d.owns then
+        d.owns = true
+        d.row.name:SetText(d.name .. HAS_IT)
+    end
 end
 
 -- Same order as the master looter's list: option, fewer +1s, higher roll.
@@ -352,6 +368,11 @@ function ns.PopupRoll(name, idx, roll, plus)
         row:Show()
         pop.data[key] = { key = key, name = name, idx = idx, roll = roll or 0, plus = plus or 0, hasPlus = plus ~= nil,
             row = row, color = c, born = GetTime(), dim = 1, shown = -1 }
+    end
+    local d = pop.data[key]
+    if d and pop.owns and pop.owns[key] and not d.owns then
+        d.owns = true
+        d.row.name:SetText(d.name .. HAS_IT)
     end
     SortBoard()
 end

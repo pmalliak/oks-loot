@@ -1046,6 +1046,28 @@ function ns.RemoveRoll(key)
     Changed()
 end
 
+-- Do I already own this item (worn, in my bags or in my bank)?
+function ns.OwnsItem(itemID)
+    itemID = tonumber(itemID)
+    if not itemID or itemID == 0 then return false end
+    local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+    if not count then return false end
+    local ok, n = pcall(count, itemID, true)
+    return ok and type(n) == "number" and not IsSecret(n) and n > 0 or false
+end
+
+-- A player's addon said they already have the item being rolled.
+function ns.OnOwn(sender)
+    local s = ns.session
+    local m = ns.FindMember(sender)
+    if not s or not m then return end
+    s.owns = s.owns or {}
+    if s.owns[m.key] then return end
+    s.owns[m.key] = m.name
+    if ns.BoardOwn then ns.BoardOwn(m.name) end
+    Changed()
+end
+
 -- simple: a plain Roll / Pass roll instead of the loot options.
 function ns.StartRoll(link, simple)
     if not ns.CanEdit() then
@@ -1069,6 +1091,7 @@ function ns.StartRoll(link, simple)
         hidden = ns.db.hideRolls and true or nil,   -- nobody sees a roll before the roll closes
     }
     if ns.session.hidden then ns.HoldRolls(secs) end
+    if ns.OwnsItem(ns.session.itemID) then ns.OnOwn(ns.MyName()) end
     ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
     if ns.SendStart then ns.SendStart(link, secs) end
     if ns.SendTable then ns.SendTable() end

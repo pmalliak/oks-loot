@@ -189,6 +189,29 @@ function ns.BoardRoll(name, idx, roll, plus)
     QueueBoard(table.concat({ name, idx or 0, roll or 0, plus or "-" }, "~"))
 end
 
+-- Who already has the item: names go to everyone's popup, a few at a time.
+local ownQ, ownTimer = {}, false
+local function FlushOwn()
+    ownTimer = false
+    local q = ownQ
+    ownQ = {}
+    local ch = GroupChannel()
+    if not ch or #q == 0 then return end
+    local msg = "O"
+    for _, n in ipairs(q) do
+        if #msg + 1 + #n > 240 then Send(msg, ch); msg = "O" end
+        msg = msg .. SEP .. n
+    end
+    Send(msg, ch)
+end
+function ns.BoardOwn(name)
+    ownQ[#ownQ + 1] = (ns.Clean(name):gsub("\t", " "))
+    if not ownTimer then
+        ownTimer = true
+        C_Timer.After(1, FlushOwn)
+    end
+end
+
 -- The hidden roll closed: now everyone gets every roll and pass.
 function ns.RevealBoard()
     local s = ns.session
@@ -467,6 +490,14 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         for label, max in opts:gmatch("([^,~]+)~(%d+)") do list[#list + 1] = { label = label, max = tonumber(max) } end
         if #list > 0 and ns.ShowPopup then
             ns.ShowPopup(sender, ns.ItemLink(tonumber(itemID)), tonumber(secs), list, channel == "WHISPER")
+        end
+        -- I already have this item: tell the one who rolled it out.
+        if ns.Key(sender) ~= me and ns.OwnsItem(itemID) then Send("O", "WHISPER", ns.WhisperName(sender)) end
+    elseif kind == "O" then
+        if msg == "O" then
+            if channel == "WHISPER" then ns.OnOwn(sender) end      -- to me, the one rolling out
+        elseif ns.PopupOwn and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) and MayRollOut(sender) then
+            for name in msg:sub(3):gmatch("[^\t]+") do ns.PopupOwn(name) end
         end
     elseif kind == "H" then
         if MayRollOut(sender) and ns.Key(sender) ~= me then ns.hideNext = GetTime() end
