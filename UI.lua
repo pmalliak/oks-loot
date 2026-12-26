@@ -640,6 +640,7 @@ RefreshMain = function()
     elseif main.tab == "history" then RefreshHistory()
     elseif main.tab == "cons" then if ns.RefreshCons then ns.RefreshCons() end
     elseif main.tab == "ench" then if ns.RefreshEnch then ns.RefreshEnch() end
+    elseif main.tab == "bis" then if ns.RefreshBis then ns.RefreshBis() end
     elseif master then RefreshOptions()
     else RefreshRaider() end
 end
@@ -1352,7 +1353,7 @@ local function BuildMain()
 
     main.panes, main.tabs = {}, {}
     local prev
-    for _, t in ipairs({ { "plus", "+1s" }, { "history", "History" }, { "cons", "Consumables" }, { "ench", "Enchants" }, { "options", "Options" } }) do
+    for _, t in ipairs({ { "plus", "+1s" }, { "history", "History" }, { "cons", "Consumables" }, { "ench", "Enchants" }, { "bis", "BiS" }, { "options", "Options" } }) do
         local key = t[1]
         local tab = S.Tab(main, t[2], function() main.tab = key; RefreshMain() end)
         if prev then tab:SetPoint("LEFT", prev, "RIGHT", 4, 0) else tab:SetPoint("TOPLEFT", 8, -28) end
@@ -1374,6 +1375,7 @@ local function BuildMain()
     BuildOptionsPane(main.optPane)
     if ns.BuildConsPane then ns.BuildConsPane(main.panes.cons) end
     if ns.BuildEnchPane then ns.BuildEnchPane(main.panes.ench) end
+    if ns.BuildBisPane then ns.BuildBisPane(main.panes.bis) end
 
     -- Raider settings: only what a raider needs. Loot options come from the officers.
     local rp = CreateFrame("Frame", nil, main)

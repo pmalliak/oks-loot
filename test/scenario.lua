@@ -1499,3 +1499,58 @@ do
   RAID, LOOTMETHOD = raid0, loot0
 end
 print("ALL OK (has it)")
+
+-- BiS list: officers tick specs per item, the popup shows them at the roll-out
+do
+  local B = ns.Bis
+  local pop = OKSLootPopupFrame
+  local raid0, loot0 = RAID, LOOTMETHOD
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" }, { "Nikos", "Vale", "MAGE" },
+    { "Eleni", "Forever EU", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Giorgos", "Ash", "MAGE" } }
+  LOOTMETHOD = { "group" }
+  ns.CancelRoll(); RunTimers()
+  ns.db.bis = nil
+  check(#B.ORDER == 28 or #B.ORDER >= 26, "every spec has a place: " .. #B.ORDER)
+  check(B.Set(19019, "MAGE:fire", true) and B.Set(19019, "PRIEST:shadow", true) and B.Set(19019, "MAGE:frost", true), "officer ticks specs")
+  check(B.Keys(19019) == "PRIEST:shadow,MAGE:fire,MAGE:frost", "keys in class order: " .. B.Keys(19019))
+  local text = B.Text(B.Keys(19019))
+  check(text:find("Shadow Priest") and text:find("Fire/Frost Mage"), "text: " .. text)
+  B.Set(19019, "MAGE:arcane", true)
+  check(B.Text(B.Keys(19019)):find("|cff%x%x%x%x%x%xMage|r"), "all specs of a class read as the class")
+  B.Set(19019, "MAGE:arcane", false)
+  check(not B.Set(19019, "MAGE:nothing", true), "unknown spec refused")
+  -- spec names of the Icy Veins addon
+  check(B.MapSpec("HUNTER", "beast-mastery")[1] == "HUNTER:bm" and #B.MapSpec("DRUID", "feral") == 2 and B.MapSpec("WARRIOR", "protection")[1] == "WARRIOR:prot", "spec names map")
+  -- fill from the Icy Veins addon: Pre-Raid and Raid, not Affordable; adds only
+  check(select(2, B.Import()) ~= nil, "no addon: says why")
+  ClassCodexSource = { icyveins = { data = { MAGE = { fire = { foreverGear = { all = { leveling = { lists = {
+    { name = "Affordable", rows = { { entries = { { itemIds = { 111 } } } } } },
+    { name = "Pre-Raid", rows = { { entries = { { itemIds = { 222, 19019 } } } } } },
+    { name = "Raid", rows = { { entries = { { itemIds = { 333 } }, { itemIds = { 444 } } } } } },
+  } } } } } }, DRUID = { feral = { foreverGear = { all = { leveling = { lists = {
+    { name = "Raid", rows = { { entries = { { itemIds = { 333 } } } } } } } } } } } } } } }
+  local n = B.Import()
+  check(n == 3 and B.Keys(111) == "" and B.Keys(222) == "MAGE:fire" and B.Keys(444) == "MAGE:fire", "import: " .. tostring(n))
+  check(B.Keys(333) == "MAGE:fire,DRUID:cat,DRUID:bear" and B.Keys(19019) == "PRIEST:shadow,MAGE:fire,MAGE:frost", "import adds, keeps own ticks: " .. B.Keys(333))
+  ClassCodexSource = nil
+  -- roll-out: "B" goes to the raid, the popup shows the line
+  local n0 = #ADDONMSG
+  ns.db.popup, ns.db.board = true, true
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"); RunTimers()
+  local sent
+  for i = n0 + 1, #ADDONMSG do if ADDONMSG[i].m == "B\t19019\tPRIEST:shadow,MAGE:fire,MAGE:frost" and ADDONMSG[i].ch == "RAID" then sent = true end end
+  check(sent, "BiS specs go out with the roll-out")
+  check(pop.bis:IsShown() and pop.bis._text:find("Shadow Priest"), "my own popup shows the BiS line")
+  ns.CancelRoll(); RunTimers(); ns.HidePopup()
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
+  check(not pop.bis:IsShown() and pop.extra == 0, "no BiS line until it is sent")
+  ns.OnAddonMessage("OKSLoot", "B\t19019\tWARRIOR:fury", "RAID", "Maria-Stone")
+  check(pop.bis:IsShown() and pop.bis._text:find("Fury Warrior") and pop.extra == 16, "raider popup shows the roller's BiS line")
+  ns.HidePopup()
+  -- the tab builds and refreshes
+  ns.ToggleMain("bis"); ns.RefreshBis()
+  ns.ToggleMain("plus")
+  ns.db.bis = nil
+  RAID, LOOTMETHOD = raid0, loot0
+end
+print("ALL OK (bis)")

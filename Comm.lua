@@ -109,14 +109,30 @@ local function EncodeOptions()
     return table.concat(parts, ",")
 end
 
+-- "B": the specs this item is BiS for, from the list of whoever rolls it out.
+local function BisMessage(itemID)
+    local keys = ns.Bis and ns.Bis.Keys(itemID) or ""
+    if keys == "" then return nil end
+    local msg = "B" .. SEP .. itemID .. SEP
+    local first = true
+    for key in keys:gmatch("[^,]+") do      -- messages stop at 255 bytes
+        if #msg + #key + 1 > 240 then break end
+        msg = msg .. (first and "" or ",") .. key
+        first = false
+    end
+    return msg
+end
+
 -- target: send the popup to one player only (a reroll).
 function ns.SendStart(link, secs, target)
     local ch = GroupChannel()
+    local bis = BisMessage(link:match("|Hitem:(%d+)") or "0")
     if ch and target then
         local itemID = link:match("|Hitem:(%d+)") or "0"
         Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), "WHISPER", ns.WhisperName(target))
         local hint = ItemHint(link)
         if hint then Send(hint, "WHISPER", ns.WhisperName(target)) end
+        if bis then Send(bis, "WHISPER", ns.WhisperName(target)) end
     elseif ch then
         -- Send the item ID, not the link: links can be long and messages stop at 255 bytes.
         local itemID = link:match("|Hitem:(%d+)") or "0"
@@ -127,6 +143,7 @@ function ns.SendStart(link, secs, target)
         Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), ch)
         local hint = ItemHint(link)
         if hint then Send(hint, ch) end
+        if bis then Send(bis, ch) end
         -- Your own popup opens at once. It does not wait for the message to come back
         -- from the server (the copy that does come back is skipped in OnAddonMessage).
         if ns.ShowPopup and (ns.db.popup or not ns.CanOptions()) then
@@ -134,11 +151,13 @@ function ns.SendStart(link, secs, target)
             ns.ownStart = { t = Now(), item = tostring(itemID) }
             ns.hideNext = hidden and GetTime() or nil
             ns.ShowPopup(ns.MyName(), link, secs, simple and { ns.SIMPLE } or ns.db.options)
+            if bis and ns.PopupBis then ns.PopupBis(tonumber(itemID), bis:match("^B\t%d+\t(.+)$")) end
         end
     elseif ns.ShowPopup then
         -- solo: show it to yourself, with the same buttons a group would get
         local simple = ns.session and ns.session.simple
         ns.ShowPopup(ns.MyName(), link, secs, simple and { ns.SIMPLE } or ns.db.options)
+        if bis and ns.PopupBis then ns.PopupBis(tonumber(link:match("|Hitem:(%d+)")), bis:match("^B\t%d+\t(.+)$")) end
     end
 end
 
@@ -493,6 +512,11 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         end
         -- I already have this item: tell the one who rolled it out.
         if ns.Key(sender) ~= me and ns.OwnsItem(itemID) then Send("O", "WHISPER", ns.WhisperName(sender)) end
+    elseif kind == "B" then
+        local id, keys = msg:match("^B\t(%d+)\t(.+)$")
+        if id and ns.PopupBis and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) and MayRollOut(sender) then
+            ns.PopupBis(tonumber(id), keys)
+        end
     elseif kind == "O" then
         if msg == "O" then
             if channel == "WHISPER" then ns.OnOwn(sender) end      -- to me, the one rolling out

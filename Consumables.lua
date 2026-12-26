@@ -1406,3 +1406,152 @@ do
         end)
     end)
 end
+
+---------------------------------------------------------------------------
+-- BiS: for which specs an item is best in slot. The guild's own list: the
+-- addon ships none. Officers tick specs per item on the BiS tab, or fill the
+-- list once from the Icy Veins addon (Class Codex) when they have it installed.
+-- Stored as ns.db.bis[itemID] = "MAGE:fire,PRIEST:shadow".
+---------------------------------------------------------------------------
+local B = {}
+ns.Bis = B
+B.CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+B.ORDER = {}      -- every spec key, classes in the order above
+B.PLACE = {}      -- [spec key] = place in B.ORDER
+for _, class in ipairs(B.CLASSES) do
+    for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+        B.ORDER[#B.ORDER + 1] = spec.key
+        B.PLACE[spec.key] = #B.ORDER
+    end
+end
+
+function B.Store()
+    ns.db.bis = ns.db.bis or {}
+    return ns.db.bis
+end
+
+-- The spec keys of an item as a set.
+function B.Get(itemID)
+    local set = {}
+    local text = itemID and B.Store()[tonumber(itemID)]
+    if type(text) == "string" then
+        for key in text:gmatch("[^,]+") do if B.PLACE[key] then set[key] = true end end
+    end
+    return set
+end
+
+local function Save(itemID, set)
+    local keys = {}
+    for _, key in ipairs(B.ORDER) do if set[key] then keys[#keys + 1] = key end end
+    B.Store()[itemID] = #keys > 0 and table.concat(keys, ",") or nil
+end
+
+function B.Keys(itemID)
+    local text = itemID and B.Store()[tonumber(itemID)]
+    return type(text) == "string" and text or ""
+end
+
+-- Officers only. Returns false and why when it was not changed.
+function B.Set(itemID, key, on)
+    itemID = tonumber(itemID)
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not itemID or not B.PLACE[key] then return false end
+    local set = B.Get(itemID)
+    set[key] = on and true or nil
+    Save(itemID, set)
+    return true
+end
+
+function B.Count()
+    local n = 0
+    for _ in pairs(B.Store()) do n = n + 1 end
+    return n
+end
+
+local function ClassName(class)
+    local names = LOCALIZED_CLASS_NAMES_MALE
+    return names and names[class] or (class:sub(1, 1) .. class:sub(2):lower())
+end
+B.ClassName = ClassName
+
+-- "Fire/Frost Mage, Shadow Priest", each class in its own colour. keys: "MAGE:fire,..."
+function B.Text(keys)
+    local set = {}
+    for key in tostring(keys or ""):gmatch("[^,]+") do set[key] = true end
+    local parts = {}
+    for _, class in ipairs(B.CLASSES) do
+        local labels, all = {}, true
+        for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+            if set[spec.key] then labels[#labels + 1] = spec.label else all = false end
+        end
+        if #labels > 0 then
+            local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+            local col = cc and ("|cff%02x%02x%02x"):format(cc.r * 255, cc.g * 255, cc.b * 255) or "|cffffffff"
+            parts[#parts + 1] = col .. (all and "" or (table.concat(labels, "/") .. " ")) .. ClassName(class) .. "|r"
+        end
+    end
+    return table.concat(parts, ", ")
+end
+
+-- Our spec keys for a class and a spec name of the Icy Veins addon ("beast-mastery").
+function B.MapSpec(class, name)
+    local want = tostring(name or ""):lower():gsub("[^a-z]", "")
+    local out = {}
+    for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+        local label = spec.label:lower():gsub("[^a-z]", "")
+        if label == want or (want == "feral" and label:find("^feral")) then out[#out + 1] = spec.key end
+    end
+    return out
+end
+
+-- Fill the list from the Icy Veins addon on this PC (its Pre-Raid and Raid lists).
+-- Adds to what is there, never unticks. Returns the number of items touched, or nil and why.
+function B.Import()
+    if not ns.CanEdit() then return nil, ns.WhyNoEdit() end
+    local src = ClassCodexSource and ClassCodexSource.icyveins
+    src = type(src) == "table" and src.data
+    if type(src) ~= "table" then
+        return nil, "The Icy Veins addon (Class Codex) is not installed or not switched on for this character."
+    end
+    local touched, sets = {}, {}
+    local function Lists(t, depth, keys)
+        if type(t) ~= "table" or depth > 5 then return end
+        if type(t.lists) == "table" then
+            for _, list in ipairs(t.lists) do
+                if type(list) == "table" and list.name ~= "Affordable" and type(list.rows) == "table" then
+                    for _, row in ipairs(list.rows) do
+                        for _, entry in ipairs(type(row) == "table" and type(row.entries) == "table" and row.entries or {}) do
+                            for _, id in ipairs(type(entry) == "table" and type(entry.itemIds) == "table" and entry.itemIds or {}) do
+                                if type(id) == "number" then
+                                    sets[id] = sets[id] or B.Get(id)
+                                    for _, key in ipairs(keys) do
+                                        if not sets[id][key] then sets[id][key] = true; touched[id] = true end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            return
+        end
+        for _, v in pairs(t) do Lists(v, depth + 1, keys) end
+    end
+    for class, specs in pairs(src) do
+        if C.CLASS_SPECS[class] and type(specs) == "table" then
+            for name, data in pairs(specs) do
+                local keys = B.MapSpec(class, name)
+                if #keys > 0 and type(data) == "table" then Lists(data.foreverGear, 0, keys) end
+            end
+        end
+    end
+    local n = 0
+    for id in pairs(touched) do Save(id, sets[id]); n = n + 1 end
+    return n
+end
+
+function B.Clear()
+    if not ns.CanEdit() then return false end
+    ns.db.bis = {}
+    return true
+end

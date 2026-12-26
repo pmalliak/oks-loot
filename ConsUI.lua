@@ -958,3 +958,136 @@ function ns.RefreshEnch()
             unknown and " |cffff8040+ some without a price|r" or ""))
     end
 end
+
+---------------------------------------------------------------------------
+-- BiS tab: pick an item, tick the specs it is best in slot for (officers).
+-- Everyone can look; the popup shows the specs when the item is rolled out.
+---------------------------------------------------------------------------
+local B = ns.Bis
+local bp
+
+local function BisItemText(id)
+    local name, link
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if getInfo then
+        local ok, n, l = pcall(getInfo, id)
+        if ok then name, link = n, l end
+    end
+    return link or name or ("item " .. id)
+end
+
+local function BuildBis(p)
+    bp = p
+    local label = S.Text(p, "GameFontHighlightSmall"); label:SetPoint("TOPLEFT", 14, -2); label:SetText("Item:")
+    local function Pick(text)
+        local id = C.ItemFromText(text)
+        if not id then
+            if tostring(text or ""):match("%S") then ns.Print("No such item. Shift-click an item, drop it on the box, or type its ID.") end
+            return false
+        end
+        p.itemID = id
+        p.box:SetText("")
+        p.box:ClearFocus()
+        ns.RefreshBis()
+        return true
+    end
+    p.box = ns.EditBox(p, 220, Pick)
+    p.box:SetPoint("TOPLEFT", 52, 0)
+    local function Drop(self)
+        if not GetCursorInfo then return end
+        local kind, id, link = GetCursorInfo()
+        if kind == "item" then
+            if ClearCursor then ClearCursor() end
+            Pick(link or tostring(id))
+        end
+    end
+    p.box:SetScript("OnReceiveDrag", Drop)
+    p.box:HookScript("OnMouseDown", Drop)
+    if hooksecurefunc then
+        local function Insert(link)
+            if p:IsVisible() and p.box:HasFocus() and type(link) == "string" then Pick(link) end
+        end
+        if ChatFrameUtil and ChatFrameUtil.InsertLink then pcall(hooksecurefunc, ChatFrameUtil, "InsertLink", Insert) end
+        if ChatEdit_InsertLink then pcall(hooksecurefunc, "ChatEdit_InsertLink", Insert) end
+    end
+    p.rolled = S.Button(p, "Item being rolled", 120, 20, function()
+        local id = ns.session and ns.session.itemID
+        if id then p.itemID = id; ns.RefreshBis() else ns.Print("No roll is open.") end
+    end, "Show the item of the roll that is open now.")
+    p.rolled:SetPoint("LEFT", p.box, "RIGHT", 8, 0)
+    local hint = S.Text(p, "GameFontDisableSmall"); hint:SetPoint("TOPLEFT", 14, -24); hint:SetWidth(580)
+    hint:SetText("Click the box, then shift-click an item (bags, chat, loot), or drag it onto the box. An item ID works too.")
+
+    p.item = S.Text(p, "GameFontNormal"); p.item:SetPoint("TOPLEFT", 14, -48); p.item:SetWidth(580)
+    p.now = S.Text(p, "GameFontHighlightSmall"); p.now:SetPoint("TOPLEFT", 14, -66); p.now:SetWidth(580)
+    if p.now.SetWordWrap then p.now:SetWordWrap(false) end
+
+    -- one line per class, one button per spec
+    p.chips, p.classLabels = {}, {}
+    for row, class in ipairs(B.CLASSES) do
+        local y = -92 - (row - 1) * 26
+        local cl = S.Text(p, "GameFontHighlightSmall"); cl:SetPoint("TOPLEFT", 14, y - 4)
+        local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        cl:SetText(B.ClassName(class))
+        if cc then cl:SetTextColor(cc.r, cc.g, cc.b) end
+        p.classLabels[class] = cl
+        for i, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+            local b = S.Button(p, spec.label, 112, 20, function(self)
+                if not p.itemID then return ns.Print("Pick an item first.") end
+                local ok, why = B.Set(p.itemID, self.key, not B.Get(p.itemID)[self.key])
+                if not ok and why then ns.Print(why) end
+                ns.RefreshBis()
+            end, "Tick: this item is best in slot for this spec. Only loot officers can change it.")
+            b:SetPoint("TOPLEFT", 100 + (i - 1) * 116, y)
+            b.key, b.label = spec.key, spec.label
+            p.chips[#p.chips + 1] = b
+        end
+    end
+
+    local by = -92 - #B.CLASSES * 26 - 12
+    p.count = S.Text(p, "GameFontHighlightSmall"); p.count:SetPoint("TOPLEFT", 14, by); p.count:SetWidth(580)
+    p.fill = S.Button(p, "Fill from the Icy Veins addon", 190, 20, function()
+        local n, why = B.Import()
+        if not n then ns.Print(why) else ns.Print(("BiS list: %d items added or changed from the Icy Veins addon (its Pre-Raid and Raid lists)."):format(n)) end
+        ns.RefreshBis()
+    end, "Needs the Icy Veins addon (Class Codex) on this PC. Reads its Pre-Raid and Raid gear lists for every spec and ticks those items here. It only adds: what you ticked yourself stays.")
+    p.fill:SetPoint("TOPLEFT", 14, by - 22)
+    p.clear = S.Button(p, "Remove all", 90, 20, function(self)
+        if not self.sure or GetTime() - self.sure > 5 then
+            self.sure = GetTime()
+            self:SetText("Click again")
+            return
+        end
+        self.sure = nil
+        B.Clear()
+        ns.RefreshBis()
+    end, "Empty the whole BiS list. Click twice.")
+    p.clear:SetPoint("LEFT", p.fill, "RIGHT", 8, 0)
+    p.note = S.Text(p, "GameFontDisableSmall"); p.note:SetPoint("TOPLEFT", 14, by - 50); p.note:SetWidth(580)
+    if p.note.SetWordWrap then p.note:SetWordWrap(true) end
+    p.note:SetText("When an item is rolled out, the roll popup shows these specs to everyone, from the list of whoever rolls it out.")
+end
+ns.BuildBisPane = BuildBis
+
+function ns.RefreshBis()
+    local p = bp
+    if not p then return end
+    local edit = ns.CanEdit()
+    local set = p.itemID and B.Get(p.itemID) or {}
+    if p.itemID then
+        p.item:SetText(BisItemText(p.itemID))
+        local text = B.Text(B.Keys(p.itemID))
+        p.now:SetText(text ~= "" and ("|cffffd100BiS:|r " .. text) or "|cff999999Not on the BiS list of any spec.|r")
+    else
+        p.item:SetText("|cff999999No item picked.|r")
+        p.now:SetText("")
+    end
+    for _, b in ipairs(p.chips) do
+        b:SetText(set[b.key] and ("|cff40ff40" .. b.label .. "|r") or b.label)
+    end
+    p.count:SetText(("%d items are on the list."):format(B.Count()))
+    p.fill:SetShown(edit)
+    p.clear:SetShown(edit)
+    p.clear:SetText("Remove all")
+    p.clear.sure = nil
+end

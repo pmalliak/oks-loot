@@ -86,6 +86,13 @@ local function Build()
     bg:SetAllPoints()
     bg:SetColorTexture(0.16, 0.165, 0.18, 1)
 
+    -- For which specs the item is best in slot (the list of whoever rolled it out).
+    pop.bis = S.Text(pop, "GameFontHighlightSmall")
+    pop.bis:SetPoint("TOPLEFT", 10, -91)
+    if pop.bis.SetWordWrap then pop.bis:SetWordWrap(false) end
+    pop.bis:Hide()
+    pop.extra = 0
+
     pop.buttons = {}
 
     -- After your choice (or when time is up) this line takes the place of the buttons.
@@ -243,13 +250,32 @@ local function SortBoard()
         d.row.rank:SetText(d.ghost and "" or i)
     end
     pop.count = #list
-    pop.targetH = BASE_H + (#list > 0 and (#list * (ROW_H + ROW_GAP) + 4) or 0)
+    pop.targetH = BASE_H + (pop.extra or 0) + (#list > 0 and (#list * (ROW_H + ROW_GAP) + 4) or 0)
 end
 
 -- The roll closed: whoever gave no answer shows as timed out (it counts as a pass).
 local function MarkTimeouts()
     for _, m in ipairs(ns.Roster()) do
         if not pop.data[m.key] then ns.PopupRoll(m.name, GHOST_TIMEOUT) end
+    end
+end
+
+-- "BiS: Fire Mage, Shadow Priest" under the buttons. The popup grows by one line.
+function ns.PopupBis(itemID, keys)
+    if not pop or not pop:IsShown() or not ns.Bis then return end
+    if itemID and pop.itemID and itemID ~= pop.itemID then return end
+    local text = ns.Bis.Text(keys)
+    if text == "" then return end
+    pop.bis:SetWidth((pop.w or 300) - 20)
+    pop.bis:SetText("|cffffd100BiS:|r " .. text)
+    pop.bis:Show()
+    if pop.extra ~= 16 then
+        pop.extra = 16
+        SortBoard()
+        if not pop.live then
+            pop.h, pop.shownH = pop.targetH, nil
+            pop:SetHeight(pop.targetH)
+        end
     end
 end
 
@@ -461,7 +487,7 @@ function ns.PopupTick(self, elapsed)
         local dim = (self.winner and not d.won) and 0.35 or 1
         d.dim = d.dim + (dim - d.dim) * k
         row:SetAlpha(a * d.dim)
-        row:SetPoint("TOPLEFT", 8 + (1 - a) * (1 - a) * 50, -(LIST_TOP + d.y))
+        row:SetPoint("TOPLEFT", 8 + (1 - a) * (1 - a) * 50, -(LIST_TOP + (self.extra or 0) + d.y))
         -- the number counts up
         local n = math.floor(d.roll * math.min(1, age / 0.6) + 0.5)
         if n ~= d.shown and not d.ghost then d.shown = n; row.roll:SetText(n) end
@@ -537,6 +563,8 @@ function ns.ShowPopup(from, link, secs, options, keep)
     local board = ns.db.board and (ns.popupDemo or ns.Key(from) ~= me) and true or false
     if not (keep and pop:IsShown() and pop.live and board) then
         ClearBoard()
+        pop.extra = 0
+        pop.bis:Hide()
         pop.h, pop.targetH = BASE_H, BASE_H
         pop:SetHeight(BASE_H)
         pop.shownH = nil
