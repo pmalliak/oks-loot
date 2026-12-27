@@ -12,7 +12,7 @@ local C = {}
 ns.Cons = C
 
 C.KIND_LABEL = {
-    flask = "Flask (one, stays through death)", elixir = "Elixirs and juju (one per row, lost on death)",
+    flask = "Flask (one, stays through death)", elixir = "Elixirs (one per row, lost on death)",
     food = "Food and drink (lost on death)", weapon = "Weapon and mage scrolls", world = "Blasted Lands buff (one)",
     potion = "Potions (one per pull)", protect = "Potions (one per pull)",
     bomb = "Explosives (one per pull, they share a 1 minute cooldown)", util = "Engineering and utility",
@@ -39,11 +39,11 @@ C.ROW = {
     fl_wis = R("flask", "Mana", { 13511, 274274, 274276 }),
     fl_hunt = R("flask", "Ranged", { 274274, 274275, 13511 }),
     fl_res = R("flask", "Magic resistance", { 13513 }),
-    -- Elixirs and juju: one per stat.
-    str = R("elixir", "Strength", { 12451, 9206, 250351 }),
-    str_g = R("elixir", "Strength", { 250351, 12451, 9206 }),
+    -- Elixirs: one per stat.
+    str = R("elixir", "Strength", { 9206, 250351 }),
+    str_g = R("elixir", "Strength", { 250351, 9206 }),
     agi = R("elixir", "Agility", { 13452, 9187, 250328 }),
-    ap = R("elixir", "Attack power", { 12460, 12820, 246948 }),
+    ap = R("elixir", "Attack power", { 12820, 246948 }),
     hparm = R("elixir", "Health and armor", { 250329, 250335, 13445, 250334 }),
     hp = R("elixir", "Health", { 250335, 250329, 250334 }),
     arthas = R("elixir", "Enemy damage taken", { 9088 }),
@@ -108,13 +108,8 @@ C.ROW = {
     -- One row for all schools: pick the school the fight needs.
     protect = R("protect", "Magic protection", { 13457, 13459, 13458, 13456, 13461, 13460 }),
     -- Added 27 December 2026, all unticked at the start. Effects as the Forever item data gives them.
-    -- More juju and crystals.
-    j_guile = R("elixir", "Intellect (juju)", { 12458 }),
-    j_ember = R("elixir", "Fire resistance (juju)", { 12455 }),
-    j_chill = R("elixir", "Frost resistance (juju)", { 12457 }),
+    -- Un'Goro crystal. No juju: those are farmed in Winterspring, not bought (Panos, 27 December 2026).
     crystal = R("elixir", "Spirit (crystal)", { 11563 }),
-    j_flurry = R("potion", "Attack speed (juju)", { 12450 }),
-    j_escape = R("potion", "Dodge (juju)", { 12459 }),
     -- More potions and things with a cooldown.
     p_mana20 = R("potion", "Mana, 20%", { 282013 }),
     p_rejuv = R("potion", "Health and mana", { 18253 }),
@@ -194,9 +189,9 @@ local SPEC = {
         { "destro", "Destruction", CASTER:format("shadow+ fire") },
     },
 }
-local EXTRA_ALL = "j_ember j_chill j_flurry j_escape p_rejuv p_allres p_stone p_elem tuber sugar "
+local EXTRA_ALL = "p_rejuv p_allres p_stone p_elem tuber sugar "
     .. "b_sapper b_bomb b_dyn b_nade b_mana b_holy u_repair u_dummy u_cables u_glider u_tele"
-local EXTRA_MANA = "j_guile crystal p_mana20"
+local EXTRA_MANA = "crystal p_mana20"
 C.SPECS = {}        -- ["WARRIOR:prot"] = { key, class, label, rows = { { key, on } } }
 C.CLASS_SPECS = {}  -- [class] = { spec, ... } in talent order
 for class, list in pairs(SPEC) do
@@ -484,7 +479,7 @@ end
 -- Your own rows and alternatives -----------------------------------------------------
 -- The kinds a row of your own can join, with a short name for the list to pick from.
 C.USER_KINDS = {
-    { "flask", "Flask" }, { "elixir", "Elixirs and juju" }, { "food", "Food and drink" },
+    { "flask", "Flask" }, { "elixir", "Elixirs" }, { "food", "Food and drink" },
     { "weapon", "Weapon and mage scrolls" }, { "world", "Blasted Lands buff" }, { "potion", "Potions" },
 }
 
@@ -773,8 +768,6 @@ local QUEST = {
     [8412] = { 8393, 3, 8396, 2, 8392, 1 },        -- Ground Scorpok Assay: pincers, gizzards, lung
     [8423] = { 8394, 10, 8396, 2 },                -- Cerebral Cortex Compound: brains, gizzards
     [8424] = { 8396, 10, 8391, 2 },                -- Gizzard Gum: gizzards, jowls
-    [12451] = { 12431, 3, made = 3 },              -- Juju Power: Winterfall E'ko
-    [12460] = { 12436, 3, made = 3 },              -- Juju Might: Frostmaul E'ko
 }
 for item, list in pairs(QUEST) do
     list.quest = true

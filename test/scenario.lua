@@ -405,7 +405,10 @@ do
   ITEMS[12451] = { "Juju Power", 46, "Increases Strength by 30 for 30 min." }
   my.wph = 4; my.hours = 4
   local juju = Rows()["str"]
-  check(juju.item.id == 12451 and juju.need == 16 and juju.mats[1].need == 18 and juju.useMats, "juju: 3 e'ko give 3 " .. juju.need .. " " .. juju.mats[1].need)
+  check(not juju or juju.item.id ~= 12451, "no juju in the strength row any more")
+  for key, row in pairs(C.ROW) do
+    for _, id in ipairs(row.items) do check(id < 12450 or id > 12460, "no juju in row " .. key) end
+  end
   my.wph = 0; my.hours = 3; ITEMS[12451] = nil; C.Forget()
   -- oils: 5 charges each
   ITEMS[20750] = { "Wizard Oil", 40, "Use: While applied to target weapon it increases spell damage by up to 24. Lasts for 30 minutes." }
@@ -1751,7 +1754,7 @@ do
   local C = ns.Cons
   local t = C.MADE[13510]
   check(t[1] == 8846 and t[2] == 20 and t[3] == 13423 and t[4] == 6, "Flask of the Titans: 20 Gromsblood, 6 Stonescale Oil")
-  check(C.MADE[13444][2] == 2 and C.MADE[13444][4] == 1 and C.MADE[12451].quest, "Major Mana Potion is cheaper; quest rows kept")
+  check(C.MADE[13444][2] == 2 and C.MADE[13444][4] == 1 and C.MADE[8410].quest and C.MADE[12451] == nil, "Major Mana Potion is cheaper; quest rows kept, no juju")
   check(C.MADE[260817] ~= nil and C.MADE[10646] ~= nil, "explosives have recipes")
   check(C.ROW.u_repair.items[1] == 18232 and C.MADE[18232][2] == 12 and C.NeedFor(C.ROW.u_repair, {}, C.My()) == 1, "repair bot row with its recipe")
   for key, spec in pairs(C.SPECS) do
@@ -1761,7 +1764,7 @@ do
       local at = C.KIND_ORDER[g.kind]
       if at < last then okOrder = false end
       last = at
-      if g.kind == "bomb" or g.kind == "util" or row.key:find("^j_") or row.key == "ammo" then
+      if g.kind == "bomb" or g.kind == "util" or row.key == "crystal" or row.key == "ammo" then
         check(not row.on, key .. ": extra row " .. row.key .. " is off at the start")
       end
       if g.kind == "bomb" then bombs = bombs + 1 end
