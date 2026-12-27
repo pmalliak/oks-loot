@@ -1270,7 +1270,7 @@ local function BuildOptionsPane(op)
     op.lock = Toggle(op, "Lock the windows", RX + 140, y - 112, function(_, on) ns.db.lockWindows = on end)
     op.bisTip = Toggle(op, "Show BiS specs in item tooltips", RX + 4, y - 132, function(_, on) ns.db.bisTooltip = on end)
     op.look = S.Button(op, "Look: Auto", 110, 20, NextLook, LOOK_TIP)
-    op.look:SetPoint("TOPLEFT", RX + 4, y - 132)
+    op.look:SetPoint("LEFT", test, "RIGHT", 8, 0)   -- beside Test popup, as in the raider pane; y - 132 holds the BiS switch
 
     y = y - 160
     Section(op, "Awarding", 10, y, 600)
