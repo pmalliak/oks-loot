@@ -335,7 +335,7 @@ do
   local my = C.My()
   check(my.v4 and my.potions == nil and my.hours == 4 and my.wph == 4, "new defaults")
   check(C.SPECS[my.spec], "spec from class " .. tostring(my.spec))
-  for key, spec in pairs(C.SPECS) do check(#spec.rows >= 30 and #spec.rows <= 50, "rows of " .. key .. " " .. #spec.rows) end
+  for key, spec in pairs(C.SPECS) do check(#spec.rows >= 25 and #spec.rows <= 45, "rows of " .. key .. " " .. #spec.rows) end
   my.spec, my.hours, my.wph = "WARRIOR:arms", 3, 0
   local function Rows()
     local t = {}
@@ -1771,8 +1771,8 @@ do
       if row.key == "p_mana20" then mana = true end
       if row.key == "ammo" then ammo = true end
     end
-    check(okOrder and bombs == 6, key .. ": kinds stay together, six explosive rows")
-    check(mana == (spec.class ~= "WARRIOR" and spec.class ~= "ROGUE") and ammo == (spec.class == "HUNTER"), key .. ": mana and ammo rows by class")
+    check(okOrder and bombs == 5, key .. ": kinds stay together, five explosive rows")
+    check(not mana and ammo == (spec.class == "HUNTER"), key .. ": ammo row for hunters only")
   end
   local my = C.My()
   check(C.NeedFor(C.ROW.ammo, { charges = 1 }, { hours = 3 }) == 3000 and C.NeedFor(C.ROW.u_cables, {}, my) == 1, "ammo per hour, cables one")

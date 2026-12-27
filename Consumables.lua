@@ -103,28 +103,24 @@ C.ROW = {
     p_slay = R("potion", "Demons / beasts", { 9224, 250955 }),
     p_mend = R("potion", "Healing power", { 250949 }),
     p_util = R("potion", "Utility", { 3387, 5634, 20008, 2459 }),
-    rune = R("potion", "Rune", { 20520, 12662 }),
+    rune = R("potion", "Rune", { 20520 }),
     tea = R("potion", "Energy", { 7676 }),
     -- One row for all schools: pick the school the fight needs.
     protect = R("protect", "Magic protection", { 13457, 13459, 13458, 13456, 13461, 13460 }),
     -- Added 27 December 2026, all unticked at the start. Effects as the Forever item data gives them.
-    -- Un'Goro crystal. No juju: those are farmed in Winterspring, not bought (Panos, 27 December 2026).
-    crystal = R("elixir", "Spirit (crystal)", { 11563 }),
+    -- Rule (Panos, 27 December 2026): nothing bind on pickup that cannot be bought. So no juju,
+    -- Crystal Force, Restored Mana Potion, Felwood plants, Tea with Sugar or Stratholme Holy Water.
     -- More potions and things with a cooldown.
-    p_mana20 = R("potion", "Mana, 20%", { 282013 }),
     p_rejuv = R("potion", "Health and mana", { 18253 }),
     p_allres = R("potion", "All resistances", { 9036 }),
     p_stone = R("potion", "Immunity", { 13506 }, true),
     p_elem = R("potion", "Elementals", { 250954 }),
-    tuber = R("potion", "Felwood plants", { 11952, 11951 }),
-    sugar = R("potion", "Tea with Sugar", { 15723 }),
     -- Explosives: the EZ-Thro and SAF-T ones need no Engineering, the others do.
     b_sapper = R("bomb", "Sapper (engineers)", { 10646 }),
     b_bomb = R("bomb", "Bomb with stun", { 260817, 16005 }),
     b_dyn = R("bomb", "Dynamite", { 260814, 18641, 18588 }),
     b_nade = R("bomb", "Grenade with stun", { 260816, 15993 }),
     b_mana = R("bomb", "Mana burn and silence", { 260818, 16040 }),
-    b_holy = R("bomb", "Undead only", { 13180 }),
     -- Engineering and utility.
     u_repair = R("util", "Repair bot (engineers)", { 18232 }, true),
     u_dummy = R("util", "Target dummy (engineers)", { 16023 }),
@@ -189,9 +185,8 @@ local SPEC = {
         { "destro", "Destruction", CASTER:format("shadow+ fire") },
     },
 }
-local EXTRA_ALL = "p_rejuv p_allres p_stone p_elem tuber sugar "
-    .. "b_sapper b_bomb b_dyn b_nade b_mana b_holy u_repair u_dummy u_cables u_glider u_tele"
-local EXTRA_MANA = "crystal p_mana20"
+local EXTRA_ALL = "p_rejuv p_allres p_stone p_elem "
+    .. "b_sapper b_bomb b_dyn b_nade b_mana u_repair u_dummy u_cables u_glider u_tele"
 C.SPECS = {}        -- ["WARRIOR:prot"] = { key, class, label, rows = { { key, on } } }
 C.CLASS_SPECS = {}  -- [class] = { spec, ... } in talent order
 for class, list in pairs(SPEC) do
@@ -201,7 +196,6 @@ for class, list in pairs(SPEC) do
         local seen = {}
         -- every spec also gets the extra rows, unticked: tick what your raid uses
         local words = def[3] .. " " .. EXTRA_ALL
-        if class ~= "WARRIOR" and class ~= "ROGUE" then words = words .. " " .. EXTRA_MANA end
         if class == "HUNTER" then words = words .. " ammo" end
         for word in words:gmatch("%S+") do
             local key, on = word:match("^([%w_]+)(%+?)$")
