@@ -1348,11 +1348,29 @@ end
 -- The recipes this character knows. Asked in every way the game may answer, as
 -- it is not certain which one Forever fills in. The profession window gives the
 -- sure answer, so the list is read again whenever that opens.
+-- The profession window on screen is someone else's (a profession link from chat,
+-- the guild's recipes, an NPC). The game then calls THEIR recipes "learned".
+local function OthersWindow()
+    local T = C_TradeSkillUI
+    if not T then return false end
+    for _, fn in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsTradeSkillGuildMember", "IsNPCCrafting" }) do
+        if T[fn] then
+            local ok, yes = pcall(T[fn])
+            if ok and yes and not (ns.IsSecret and ns.IsSecret(yes)) then return true end
+        end
+    end
+    return false
+end
+
 function E.ScanMine()
     local known, n = {}, 0
+    -- A character with other professions and no Enchanting knows none of these, whatever
+    -- the game answers (Critco Bain was listed without ever having Enchanting).
+    if E.IsEnchanter() == false then return known, n end
+    local window = not OthersWindow()
     for _, e in ipairs(E.LIST) do
         local has = (IsPlayerSpell and IsPlayerSpell(e.id)) or (IsSpellKnown and IsSpellKnown(e.id))
-        if not has and C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo then
+        if not has and window and C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo then
             local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, e.id)
             has = ok and type(info) == "table" and info.learned == true
         end
@@ -1390,7 +1408,10 @@ function E.Forget(name)
     for full in pairs(Store().known) do
         local short = full:match("^[^%-]+") or full
         if full:lower() == want or short:lower() == want then
-            Store().known[full] = nil
+            local st = Store()
+            st.forgot = st.forgot or {}
+            st.forgot[full] = st.known[full].m
+            st.known[full] = nil
             E.cache = nil
             if ns.RefreshEnch then ns.RefreshEnch() end
             return short
@@ -1447,6 +1468,11 @@ function E.OnMessage(kind, msg, channel, sender)
     if not text or #text > 200 then return end
     local known = E.Decode(text:lower())
     if not known then return end
+    local forgot = Store().forgot
+    if forgot and forgot[sender] then
+        if forgot[sender] == text:lower() then return end    -- the list an officer threw out
+        forgot[sender] = nil
+    end
     Store().known[sender] = { m = text:lower(), t = time() }
     E.cache = nil
     if ns.RefreshEnch then ns.RefreshEnch() end

@@ -1797,6 +1797,25 @@ do  -- a character that dropped Enchanting leaves the list; forget by name
   GetProfessions, GetProfessionInfo = nil, nil
   ns.db.ench.known["Critco Bain"] = { m = "f", t = 1 }
   check(E.Forget("critco bain") == "Critco Bain" and ns.db.ench.known["Critco Bain"] == nil and E.Forget("Nobody") == nil, "forget by name")
+  -- a forgotten list is not taken again from that player; a different one is
+  ns.db.ench.known["Critco Bain"] = { m = "f", t = 1 }
+  E.Forget("Critco Bain")
+  E.OnMessage("K", "K\tf", "GUILD", "Critco Bain")
+  check(ns.db.ench.known["Critco Bain"] == nil, "forgotten list refused")
+  E.OnMessage("K", "K\t3", "GUILD", "Critco Bain")
+  check(ns.db.ench.known["Critco Bain"] ~= nil, "another list accepted")
+  ns.db.ench.known["Critco Bain"] = nil
+  -- someone else's profession window: its "learned" recipes are not mine
+  local T = C_TradeSkillUI
+  C_TradeSkillUI = { GetRecipeInfo = function() return { learned = true } end, IsTradeSkillLinked = function() return true end }
+  local _, n1 = E.ScanMine()
+  C_TradeSkillUI.IsTradeSkillLinked = function() return false end
+  local _, n2 = E.ScanMine()
+  GetProfessions = function() return 1, 2 end
+  GetProfessionInfo = function(i) return "x", nil, 300, 300, 0, 0, i == 1 and 186 or 197 end
+  local _, n3 = E.ScanMine()
+  check(n1 == 0 and n2 == #E.LIST and n3 == 0, "linked window and non-enchanter read nothing " .. n1 .. " " .. n2 .. " " .. n3)
+  C_TradeSkillUI = T
   IsPlayerSpell, GetProfessions, GetProfessionInfo = ips, gp, gpi
 end
 print("ALL OK (enchanter list)")

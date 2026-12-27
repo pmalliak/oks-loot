@@ -4,7 +4,7 @@
 
 - Consumables: recipe costs follow the hotfixes of 11 and 17 December. Flasks now take 20 and 6 herbs, and many potions and elixirs take fewer herbs or a Crystal Vial instead of an Imbued Vial (26 recipes changed).
 - Consumables: new rows for every spec, all unticked at the start. Explosives (sapper, bombs, dynamite, grenades, mana bomb; the EZ-Thro and SAF-T ones need no Engineering), more potions (Major Rejuvenation, Magic Resistance, Petrification, Elemental Purging), engineering items (Field Repair Bot 74A, target dummy, jumper cables, glider, SAF-T Teleport) and hunter ammunition.
-- Enchants: a character that dropped Enchanting is taken off "Guild enchanters with the recipe" the next time it logs in with this version, on everyone's list. `/okl ench forget Name` takes a name off your own list at once.
+- Enchants: someone without Enchanting no longer shows under "Guild enchanters with the recipe". Opening another player's Enchanting link made the addon read that player's recipes as your own. `/okl ench forget Name` takes a name off your list at once.
 - Consumables: jujus and Demonic Rune are no longer listed. The tab only lists things you can buy or make from bought materials.
 - Consumables: new alternatives to pick in existing rows: Elixir of Fortitude, Elixir of the Sages, Dirge's Kickin' Chimaerok Chops, Filet o' Flank and Tender Wolf Steak.
 - Hidden rolls (Options, Rolling out, on by default): while a roll is open nobody sees what the others rolled or which option they picked, only that they answered. The rolls are still the game's own /roll. When the roll closes they are revealed one by one, the best one last.
