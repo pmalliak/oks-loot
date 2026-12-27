@@ -997,7 +997,7 @@ local BIS_SLOTS = { "Head", "Neck", "Shoulders", "Back", "Chest", "Wrist", "Hand
     "Rings", "Trinkets", "One-hand", "Two-hand", "Off hand", "Ranged and relic", "Other" }
 local BIS_PLACE = {}
 for i, name in ipairs(BIS_SLOTS) do BIS_PLACE[name] = i end
-local BIS_ROWS, BIS_ROW_H, BIS_COL_W = 19, 20, 306
+local BIS_ROWS, BIS_ROW_H, BIS_COL_W = 19, 20, 296
 -- which side of the character sheet a slot is on
 local BIS_RIGHT = { Hands = true, Waist = true, Legs = true, Feet = true, Rings = true, Trinkets = true,
     ["Off hand"] = true, ["Ranged and relic"] = true, Other = true }
@@ -1116,19 +1116,22 @@ local function BuildBis(p)
     -- a small picture button with a tooltip
     local function IconButton(parent, texture, tip, onClick)
         local b = CreateFrame("Button", nil, parent)
-        b:SetSize(16, 16)
+        b:SetSize(14, 14)
         b.tex = b:CreateTexture(nil, "ARTWORK")
         b.tex:SetAllPoints()
         b.tex:SetTexture(texture)
-        b.tex:SetAlpha(0.75)
+        if b.tex.SetDesaturated then b.tex:SetDesaturated(true) end     -- grey until the mouse is on it
+        b.tex:SetAlpha(0.45)
         b:SetScript("OnEnter", function(self)
             self.tex:SetAlpha(1)
+            if self.tex.SetDesaturated then self.tex:SetDesaturated(false) end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(tip, 1, 1, 1, 1, true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function(self)
-            self.tex:SetAlpha(0.75)
+            self.tex:SetAlpha(0.45)
+            if self.tex.SetDesaturated then self.tex:SetDesaturated(true) end
             GameTooltip:Hide()
         end)
         b:SetScript("OnClick", onClick)
@@ -1154,7 +1157,7 @@ local function BuildBis(p)
         row.head = S.Text(row, "GameFontNormalSmall")
         row.head:SetPoint("LEFT", 4, 0)
         row.rank = S.Text(row, "GameFontHighlightSmall", "RIGHT")
-        row.rank:SetPoint("RIGHT", -42, 0)
+        row.rank:SetPoint("RIGHT", -40, 0)
         row.rank:SetWidth(32)
         row.step = IconButton(row, "Interface\\Buttons\\UI-RefreshButton", "Change the rank: best, 2nd, 3rd.", function()
             if not row.id or not p.spec then return end
@@ -1306,6 +1309,19 @@ function ns.RefreshBis()
     p.keep = {}
     for i, e in ipairs(list) do
         if e.id then p.keep[e.id] = i end
+    end
+    -- the two columns share the real width of the pane
+    local width = p.list.GetWidth and p.list:GetWidth() or 0
+    local col = (width and width > 200) and math.floor((width - 8) / 2) or BIS_COL_W
+    if col ~= p.col then
+        p.col = col
+        for i, row in ipairs(p.rows) do
+            local right = i > BIS_ROWS
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", right and (col + 8) or 0, -((right and (i - BIS_ROWS) or i) - 1) * BIS_ROW_H)
+            row:SetWidth(col)
+            row.name:SetWidth(col - 24 - 74)
+        end
     end
     local left, right = B.Columns(list)
     p.total = math.max(#left, #right)
