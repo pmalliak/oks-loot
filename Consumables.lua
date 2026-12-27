@@ -1361,6 +1361,43 @@ function E.ScanMine()
     return known, n
 end
 
+-- true = this character has Enchanting, false = it does not, nil = cannot tell.
+function E.IsEnchanter()
+    if not (GetProfessions and GetProfessionInfo) then return nil end
+    local ok, a, b = pcall(GetProfessions)
+    if not ok then return nil end
+    local read = false
+    for i = 1, 2 do
+        local index = (i == 1) and a or b
+        if index then
+            local ok2, _, _, _, _, _, _, line = pcall(GetProfessionInfo, index)
+            if ok2 and type(line) == "number" then
+                if line == 333 then return true end
+                read = true
+            end
+        end
+    end
+    -- No profession read at all can also mean "not loaded yet" (right after login),
+    -- so only another profession in the list counts as a sure no.
+    if read then return false end
+    return nil
+end
+
+-- Take someone off the enchanter list on this account. Returns the name removed.
+function E.Forget(name)
+    if not ns.db or type(name) ~= "string" or name == "" then return nil end
+    local want = name:lower()
+    for full in pairs(Store().known) do
+        local short = full:match("^[^%-]+") or full
+        if full:lower() == want or short:lower() == want then
+            Store().known[full] = nil
+            E.cache = nil
+            if ns.RefreshEnch then ns.RefreshEnch() end
+            return short
+        end
+    end
+end
+
 local lastSent
 function E.Announce(force)
     if not (ns.db and IsInGuild and IsInGuild()) then return end
@@ -1377,7 +1414,16 @@ function E.Refresh()
     local me = ns.MyName()
     if not me then return end
     local s = Store()
-    if n == 0 then return n end    -- nothing readable now: keep what was read before
+    if n == 0 then
+        -- Nothing readable now: keep what was read before, unless the character has no
+        -- Enchanting (any more). Then the old list goes, and the guild is told.
+        if E.IsEnchanter() == false and s.known[me] and (s.known[me].m or ""):find("[^0]") then
+            s.known[me] = { m = E.Encode({}), t = time() }
+            E.cache = nil
+            E.Announce(true)
+        end
+        return n
+    end
     local text = E.Encode(known)
     if not s.known[me] or s.known[me].m ~= text then
         s.known[me] = { m = text, t = time() }

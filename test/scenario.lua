@@ -1779,3 +1779,24 @@ do
   check(C.NeedFor(C.ROW.b_sapper, { charges = 1 }, { hours = 3, wph = 0 }) == 6, "explosives count one per pull")
 end
 print("ALL OK (consumables update)")
+
+do  -- a character that dropped Enchanting leaves the list; forget by name
+  local E = ns.Ench
+  local ips, gp, gpi = IsPlayerSpell, GetProfessions, GetProfessionInfo
+  local me = ns.MyName()
+  IsPlayerSpell = function(id) return id == 20034 end
+  check(E.Refresh() == 1 and #E.Who(20034) >= 1, "enchanter listed")
+  IsPlayerSpell = function() return false end
+  GetProfessions = function() return 1, 2 end
+  GetProfessionInfo = function(i) return "x", nil, 300, 300, 0, 0, i == 1 and 333 or 197 end
+  E.Refresh()
+  check(ns.db.ench.known[me].m:find("[^0]"), "still an enchanter, nothing readable: list kept")
+  GetProfessionInfo = function(i) return "x", nil, 300, 300, 0, 0, i == 1 and 186 or 197 end
+  E.Refresh(); E.cache = nil
+  check(not ns.db.ench.known[me].m:find("[^0]"), "no Enchanting any more: list cleared")
+  GetProfessions, GetProfessionInfo = nil, nil
+  ns.db.ench.known["Critco Bain"] = { m = "f", t = 1 }
+  check(E.Forget("critco bain") == "Critco Bain" and ns.db.ench.known["Critco Bain"] == nil and E.Forget("Nobody") == nil, "forget by name")
+  IsPlayerSpell, GetProfessions, GetProfessionInfo = ips, gp, gpi
+end
+print("ALL OK (enchanter list)")

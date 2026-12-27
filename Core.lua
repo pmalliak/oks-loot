@@ -1677,6 +1677,9 @@ SlashCmdList.OKSLOOT = function(input)
     elseif cmd == "ench" or cmd == "enchants" then
         if rest == "scan" and ns.Ench then
             Print(("Enchant recipes read from this character: %d."):format(ns.Ench.Refresh() or 0))
+        elseif rest:lower():find("^forget%s") and ns.Ench then
+            local gone = ns.Ench.Forget(rest:match("^%S+%s+(.-)%s*$"))
+            Print(gone and (gone .. " is off the enchanter list.") or "Nobody with that name is on the enchanter list.")
         elseif ns.ToggleMain then ns.ToggleMain("ench") end
     elseif cmd == "buy" then
         if ns.Market and ns.Market.ToggleBuy then ns.Market.ToggleBuy() end
