@@ -100,6 +100,10 @@ local function Build()
     pop.bisGlow:SetColorTexture(0.25, 1, 0.25, 1)
     pop.bisGlow:SetBlendMode("ADD")
     pop.bisGlow:Hide()
+    -- "for you" has a line of its own, above the specs
+    pop.mine = S.Text(pop, "GameFontNormal")
+    pop.mine:SetPoint("TOPLEFT", 10, -90)
+    pop.mine:Hide()
 
     pop.buttons = {}
 
@@ -268,6 +272,9 @@ local function MarkTimeouts()
     end
 end
 
+local MINE_TEXT = { "Best in slot for you", "2nd best for you", "3rd best for you" }
+local MINE_COLOR = { { 0.25, 1, 0.25 }, { 1, 0.82, 0 }, { 1, 0.6, 0.25 } }
+
 -- "BiS: Fire Mage, Shadow Priest" under the buttons. The popup grows by one line.
 function ns.PopupBis(itemID, keys)
     if not pop or not pop:IsShown() or not ns.Bis then return end
@@ -275,22 +282,27 @@ function ns.PopupBis(itemID, keys)
     local text = ns.Bis.Text(keys)
     if text == "" then return end
     pop.bis:SetWidth((pop.w or 300) - 20)
-    -- on my list: say so first, glow, and a sound the first time
+    -- on my list: a line of its own in the colour of the rank, a glow, and a sound the first time
     local rank, other = ns.Bis.Mine(keys)
-    local mine = ""
     if rank then
-        mine = "|cff40ff40" .. (rank == 1 and "BiS FOR YOU" or (ns.Bis.RANK_NAME[rank] .. " BEST FOR YOU"))
-            .. (other and (" (" .. other .. ")") or "") .. "|r   "
+        local col = MINE_COLOR[rank] or MINE_COLOR[3]
+        pop.mine:SetText(("|cff%02x%02x%02x%s|r"):format(col[1] * 255, col[2] * 255, col[3] * 255,
+            (MINE_TEXT[rank] or MINE_TEXT[3]) .. (other and (" (as " .. other .. ")") or "")))
+        pop.bisGlow:SetColorTexture(col[1], col[2], col[3], 1)
         if not pop.bisMine and not pop.demo and PlaySound and SOUNDKIT then
             pcall(PlaySound, SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK or 8959, "Master")
         end
     end
     pop.bisMine = rank and true or false
+    pop.mine:SetShown(pop.bisMine)
     pop.bisGlow:SetShown(pop.bisMine)
-    pop.bis:SetText(mine .. "|cffffd100BiS:|r " .. text)
+    pop.bis:ClearAllPoints()
+    pop.bis:SetPoint("TOPLEFT", 10, pop.bisMine and -108 or -91)
+    pop.bis:SetText("|cffffd100BiS:|r " .. text)
     pop.bis:Show()
-    if pop.extra ~= 16 then
-        pop.extra = 16
+    local extra = pop.bisMine and 34 or 16
+    if pop.extra ~= extra then
+        pop.extra = extra
         SortBoard()
         if not pop.live then
             pop.h, pop.shownH = pop.targetH, nil
@@ -299,8 +311,7 @@ function ns.PopupBis(itemID, keys)
     end
 end
 
--- A hidden roll closed: the rolls come in one by one, the best one last.
-local function StartReveal()
+function StartReveal()
     if not pop or pop.revealed then return end
     pop.revealed = true
     local q = pop.revealQ or {}
@@ -587,6 +598,7 @@ function ns.ShowPopup(from, link, secs, options, keep)
         pop.extra = 0
         pop.bis:Hide()
         pop.bisGlow:Hide()
+        pop.mine:Hide()
         pop.bisMine = false
         pop.h, pop.targetH = BASE_H, BASE_H
         pop:SetHeight(BASE_H)
