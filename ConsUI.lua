@@ -988,13 +988,13 @@ local BIS_SLOT = {
     INVTYPE_HEAD = "Head", INVTYPE_NECK = "Neck", INVTYPE_SHOULDER = "Shoulders", INVTYPE_CLOAK = "Back",
     INVTYPE_CHEST = "Chest", INVTYPE_ROBE = "Chest", INVTYPE_WRIST = "Wrist", INVTYPE_HAND = "Hands",
     INVTYPE_WAIST = "Waist", INVTYPE_LEGS = "Legs", INVTYPE_FEET = "Feet", INVTYPE_FINGER = "Rings",
-    INVTYPE_TRINKET = "Trinkets", INVTYPE_WEAPON = "Weapons", INVTYPE_WEAPONMAINHAND = "Weapons",
-    INVTYPE_2HWEAPON = "Weapons", INVTYPE_WEAPONOFFHAND = "Off hand", INVTYPE_HOLDABLE = "Off hand",
+    INVTYPE_TRINKET = "Trinkets", INVTYPE_WEAPON = "One-hand", INVTYPE_WEAPONMAINHAND = "One-hand",
+    INVTYPE_2HWEAPON = "Two-hand", INVTYPE_WEAPONOFFHAND = "Off hand", INVTYPE_HOLDABLE = "Off hand",
     INVTYPE_SHIELD = "Off hand", INVTYPE_RANGED = "Ranged and relic", INVTYPE_RANGEDRIGHT = "Ranged and relic",
     INVTYPE_THROWN = "Ranged and relic", INVTYPE_RELIC = "Ranged and relic",
 }
 local BIS_SLOTS = { "Head", "Neck", "Shoulders", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet",
-    "Rings", "Trinkets", "Weapons", "Off hand", "Ranged and relic", "Other" }
+    "Rings", "Trinkets", "One-hand", "Two-hand", "Off hand", "Ranged and relic", "Other" }
 local BIS_PLACE = {}
 for i, name in ipairs(BIS_SLOTS) do BIS_PLACE[name] = i end
 local BIS_ROWS, BIS_ROW_H = 17, 22

@@ -1667,7 +1667,7 @@ do
   local list, n = B.ListFor("MAGE:fire")
   local shape = {}
   for _, e in ipairs(list) do shape[#shape + 1] = e.header or (e.id .. "/" .. e.rank) end
-  check(n == 5 and table.concat(shape, " ") == "Head 101/1 102/2 Rings 103/3 Weapons 104/1 Other 105/1", "list by slot: " .. table.concat(shape, " "))
+  check(n == 5 and table.concat(shape, " ") == "Head 101/1 102/2 Rings 103/3 Two-hand 104/1 Other 105/1", "list by slot: " .. table.concat(shape, " "))
   check(select(2, B.ListFor("MAGE:frost")) == 1 and select(2, B.ListFor("MAGE:arcane")) == 0, "other specs have their own list")
   -- while editing, rows keep their place; a fresh look sorts again
   do
