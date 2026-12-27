@@ -1753,6 +1753,7 @@ do
   check(t[1] == 8846 and t[2] == 20 and t[3] == 13423 and t[4] == 6, "Flask of the Titans: 20 Gromsblood, 6 Stonescale Oil")
   check(C.MADE[13444][2] == 2 and C.MADE[13444][4] == 1 and C.MADE[12451].quest, "Major Mana Potion is cheaper; quest rows kept")
   check(C.MADE[260817] ~= nil and C.MADE[10646] ~= nil, "explosives have recipes")
+  check(C.ROW.u_repair.items[1] == 18232 and C.MADE[18232][2] == 12 and C.NeedFor(C.ROW.u_repair, {}, C.My()) == 1, "repair bot row with its recipe")
   for key, spec in pairs(C.SPECS) do
     local seen, last, okOrder, bombs, mana, ammo = {}, 0, true, 0, false, false
     for _, row in ipairs(spec.rows) do

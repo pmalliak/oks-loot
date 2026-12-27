@@ -131,6 +131,7 @@ C.ROW = {
     b_mana = R("bomb", "Mana burn and silence", { 260818, 16040 }),
     b_holy = R("bomb", "Undead only", { 13180 }),
     -- Engineering and utility.
+    u_repair = R("util", "Repair bot (engineers)", { 18232 }, true),
     u_dummy = R("util", "Target dummy (engineers)", { 16023 }),
     u_cables = R("util", "Jumper cables (engineers)", { 18587 }, true),
     u_glider = R("util", "Glider (engineers)", { 260825 }, true),
@@ -194,7 +195,7 @@ local SPEC = {
     },
 }
 local EXTRA_ALL = "j_ember j_chill j_flurry j_escape p_rejuv p_allres p_stone p_elem tuber sugar "
-    .. "b_sapper b_bomb b_dyn b_nade b_mana b_holy u_dummy u_cables u_glider u_tele"
+    .. "b_sapper b_bomb b_dyn b_nade b_mana b_holy u_repair u_dummy u_cables u_glider u_tele"
 local EXTRA_MANA = "j_guile crystal p_mana20"
 C.SPECS = {}        -- ["WARRIOR:prot"] = { key, class, label, rows = { { key, on } } }
 C.CLASS_SPECS = {}  -- [class] = { spec, ... } in talent order
@@ -691,6 +692,7 @@ C.MADE = {
     [16766] = { 7974, 2, 2692, 1, 1179, 1, made = 2 },
     [17708] = { 3819, 2, 3358, 1, 3372, 1 },
     [18045] = { 12208, 1, 3713, 1 },
+    [18232] = { 12359, 12, 8170, 4, 7191, 1, 7067, 2, 7068, 1 },
     [18253] = { 10286, 1, 13464, 4, 13463, 4, 18256, 1 },
     [18262] = { 7067, 2, 12365, 3 },
     [18587] = { 15994, 2, 18631, 2, 7191, 2, 14227, 2, 7910, 2 },
