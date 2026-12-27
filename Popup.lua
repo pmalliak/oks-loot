@@ -657,11 +657,12 @@ function ns.TestPopup()
         end)
     end
     if pop.hidden then
-        C_Timer.After(8.2, function()
+        -- as in a real roll: nothing shows until the time is up
+        C_Timer.After(12.1, function()
             if pop.run == run and pop.demo then ns.PopupClosed() end
         end)
     end
-    C_Timer.After(13.5, function()
+    C_Timer.After(pop.hidden and 17 or 13.5, function()
         if pop.run ~= run or not pop.demo then return end
         -- the winner: first option, fewest +1s, highest roll
         local best
