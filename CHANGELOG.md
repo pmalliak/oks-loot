@@ -6,6 +6,7 @@
 - The game's /roll lines are kept out of your chat while the roll is open and printed word for word when it closes, so everyone can check them. Your own roll always shows.
 - The master looter's roll window shows only "Answered" until the roll closes.
 - Test popup shows the reveal.
+- Enchants: the Change list of a two-hand weapon also offers the one-hand weapon enchants, which work on a two-hander too.
 - BiS tab: pick an item and tick the specs it is best in slot for (loot officers only, everyone can look). When the item is rolled out, the popup shows "BiS: ..." with those specs, from the list of whoever rolls it out. "Fill from the Icy Veins addon" reads the Pre-Raid and Raid lists of the Class Codex addon on your PC as a start. The addon itself ships no list.
 - The BiS list is shared with the guild by itself: the newest list of a loot officer reaches everyone online, and the others when they log in.
 - "has it": when an item is rolled out, each player's addon checks whether they already own it (worn, bags or bank) and the popup and the roll window mark their name. Works for tier pieces like any other item.

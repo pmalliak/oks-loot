@@ -1598,3 +1598,17 @@ do
   ns.db.bis, ns.db.bisUpdated, ns.db.bisFrom = nil, nil, nil
 end
 print("ALL OK (bis sharing)")
+
+-- Enchants: a two-hander's Change list also offers the one-hand weapon enchants
+do
+  local E = ns.Ench
+  check(#E.AlsoList("2H Weapon") == #E.BY_SLOT.Weapon and #E.AlsoList("2H Weapon") > 5 and #E.AlsoList("Weapon") == 0, "one-hand enchants offered for two-handers")
+  local spec = "WARRIOR:arms"
+  local one = E.BY_SLOT.Weapon[1]
+  E.Pick(spec, "2H Weapon", one.id)
+  local found
+  for _, r in ipairs(E.Suggested(spec)) do if r.slot == "2H Weapon" and r.e.id == one.id then found = true end end
+  check(found, "a one-hand enchant can be picked for the two-hander")
+  E.Pick(spec, "2H Weapon", E.SUGGEST[spec]["2H Weapon"])
+end
+print("ALL OK (2h enchants)")

@@ -657,6 +657,7 @@ local function SlotMenu(owner, row)
     local list = E.BY_SLOT[row.slot] or {}
     local kits = E.KIT_SLOTS[row.slot] and E.KITS or {}
     local libs = E.LIB_SLOTS[row.slot] and E.LIBS or {}
+    local also = E.AlsoList(row.slot)     -- one-hand enchants for a two-hander
     local spec = C.My().spec
     local function set(e) E.Pick(spec, row.slot, e.id); ns.RefreshEnch() end
     if MenuUtil and MenuUtil.CreateContextMenu then
@@ -677,6 +678,11 @@ local function SlotMenu(owner, row)
                 root:CreateTitle(row.slot .. ": Enchanting")
                 for _, e in ipairs(list) do add(e) end
             end
+            if #also > 0 then
+                if #list > 0 then root:CreateDivider() end
+                root:CreateTitle("One-hand weapon enchants (they work on a two-hander too)")
+                for _, e in ipairs(also) do add(e) end
+            end
             if #kits > 0 then
                 if #list > 0 then root:CreateDivider() end
                 root:CreateTitle(row.slot .. ": armor kits (Leatherworking)")
@@ -692,6 +698,7 @@ local function SlotMenu(owner, row)
         -- No menu API: each click steps to the next one of the slot.
         local all = {}
         for _, e in ipairs(list) do all[#all + 1] = e end
+        for _, e in ipairs(also) do all[#all + 1] = e end
         for _, e in ipairs(kits) do all[#all + 1] = e end
         for _, e in ipairs(libs) do all[#all + 1] = e end
         local at = 0

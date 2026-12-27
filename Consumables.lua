@@ -1073,6 +1073,12 @@ function E.My()
 end
 
 -- The suggested rows of a spec: { { slot, e (the enchant), suggested (spellID) }, ... }
+-- One-hand weapon enchants also go on a two-hander: its Change list offers both.
+E.ALSO = { ["2H Weapon"] = "Weapon" }
+function E.AlsoList(slot)
+    return E.ALSO[slot] and E.BY_SLOT[E.ALSO[slot]] or {}
+end
+
 function E.Suggested(specKey)
     local sug = E.SUGGEST[specKey] or {}
     local pick = E.My().pick[specKey] or {}
