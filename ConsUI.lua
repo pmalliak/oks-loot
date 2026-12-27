@@ -997,7 +997,20 @@ local BIS_SLOTS = { "Head", "Neck", "Shoulders", "Back", "Chest", "Wrist", "Hand
     "Rings", "Trinkets", "One-hand", "Two-hand", "Off hand", "Ranged and relic", "Other" }
 local BIS_PLACE = {}
 for i, name in ipairs(BIS_SLOTS) do BIS_PLACE[name] = i end
-local BIS_ROWS, BIS_ROW_H = 17, 22
+local BIS_ROWS, BIS_ROW_H, BIS_COL_W = 19, 20, 306
+-- which side of the character sheet a slot is on
+local BIS_RIGHT = { Hands = true, Waist = true, Legs = true, Feet = true, Rings = true, Trinkets = true,
+    ["Off hand"] = true, ["Ranged and relic"] = true, Other = true }
+
+-- Split a spec's list into the left and the right column.
+function B.Columns(list)
+    local left, right, into = {}, {}, nil
+    for _, e in ipairs(list) do
+        if e.header then into = BIS_RIGHT[e.header] and right or left end
+        into[#into + 1] = e
+    end
+    return left, right
+end
 local RANK_TEXT = { "|cff40ff40Best|r", "|cffffd1002nd|r", "|cffff9a403rd|r" }
 
 local function BisSlot(id)
@@ -1100,41 +1113,64 @@ local function BuildBis(p)
     list:SetHeight(BIS_ROWS * BIS_ROW_H)
     p.list = list
     p.rows = {}
-    for i = 1, BIS_ROWS do
+    -- a small picture button with a tooltip
+    local function IconButton(parent, texture, tip, onClick)
+        local b = CreateFrame("Button", nil, parent)
+        b:SetSize(16, 16)
+        b.tex = b:CreateTexture(nil, "ARTWORK")
+        b.tex:SetAllPoints()
+        b.tex:SetTexture(texture)
+        b.tex:SetAlpha(0.75)
+        b:SetScript("OnEnter", function(self)
+            self.tex:SetAlpha(1)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self)
+            self.tex:SetAlpha(0.75)
+            GameTooltip:Hide()
+        end)
+        b:SetScript("OnClick", onClick)
+        return b
+    end
+    -- two columns, like the two sides of the character sheet
+    for i = 1, BIS_ROWS * 2 do
+        local right = i > BIS_ROWS
+        local line = right and (i - BIS_ROWS) or i
         local row = CreateFrame("Button", nil, list)
-        row:SetHeight(BIS_ROW_H - 2)
-        row:SetPoint("TOPLEFT", 0, -(i - 1) * BIS_ROW_H)
-        row:SetPoint("TOPRIGHT", 0, -(i - 1) * BIS_ROW_H)
+        row:SetSize(BIS_COL_W, BIS_ROW_H - 2)
+        row:SetPoint("TOPLEFT", right and (BIS_COL_W + 8) or 0, -(line - 1) * BIS_ROW_H)
         row.bg = row:CreateTexture(nil, "BACKGROUND")
         row.bg:SetAllPoints()
         row.icon = row:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(18, 18)
-        row.icon:SetPoint("LEFT", 6, 0)
+        row.icon:SetSize(16, 16)
+        row.icon:SetPoint("LEFT", 4, 0)
         row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        row.name = S.Text(row, "GameFontHighlight")
-        row.name:SetPoint("LEFT", 30, 0)
-        row.name:SetWidth(380)
+        row.name = S.Text(row, "GameFontHighlightSmall")
+        row.name:SetPoint("LEFT", 24, 0)
+        row.name:SetWidth(BIS_COL_W - 24 - 78)
         if row.name.SetWordWrap then row.name:SetWordWrap(false) end
-        row.head = S.Text(row, "GameFontNormal")
+        row.head = S.Text(row, "GameFontNormalSmall")
         row.head:SetPoint("LEFT", 4, 0)
         row.rank = S.Text(row, "GameFontHighlightSmall", "RIGHT")
-        row.rank:SetPoint("RIGHT", -150, 0)
-        row.rank:SetWidth(50)
-        row.step = S.Button(row, "Change", 62, 18, function()
+        row.rank:SetPoint("RIGHT", -42, 0)
+        row.rank:SetWidth(32)
+        row.step = IconButton(row, "Interface\\Buttons\\UI-RefreshButton", "Change the rank: best, 2nd, 3rd.", function()
             if not row.id or not p.spec then return end
             local rank = (B.Get(row.id)[p.spec] or 0) % B.RANKS + 1     -- best, 2nd, 3rd, best...
             local ok, why = B.Set(row.id, p.spec, rank)
             if not ok and why then ns.Print(why) end
             ns.RefreshBis()
-        end, "Step this item: best, 2nd, 3rd.")
-        row.step:SetPoint("RIGHT", -76, 0)
-        row.drop = S.Button(row, "Remove", 62, 18, function()
+        end)
+        row.step:SetPoint("RIGHT", -22, 0)
+        row.drop = IconButton(row, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", "Remove from this spec's list. The ones below it in the slot move up.", function()
             if not row.id or not p.spec then return end
             local ok, why = B.Drop(row.id, p.spec)
             if not ok and why then ns.Print(why) end
             ns.RefreshBis()
-        end, "Take this item off the list of this spec. The ones below it in the slot move up.")
-        row.drop:SetPoint("RIGHT", -8, 0)
+        end)
+        row.drop:SetPoint("RIGHT", -4, 0)
         row:SetScript("OnEnter", function(self)
             if not self.id then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1271,13 +1307,15 @@ function ns.RefreshBis()
     for i, e in ipairs(list) do
         if e.id then p.keep[e.id] = i end
     end
-    p.total = #list
-    p.offset = math.max(0, math.min(p.offset or 0, math.max(0, #list - BIS_ROWS)))
+    local left, right = B.Columns(list)
+    p.total = math.max(#left, #right)
+    p.offset = math.max(0, math.min(p.offset or 0, math.max(0, p.total - BIS_ROWS)))
     local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local icon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
     local waiting = false
     for i, row in ipairs(p.rows) do
-        local e = list[i + p.offset]
+        local e
+        if i > BIS_ROWS then e = right[i - BIS_ROWS + p.offset] else e = left[i + p.offset] end
         if not e then
             row.id = nil
             row:Hide()
@@ -1316,8 +1354,8 @@ function ns.RefreshBis()
             row:Show()
         end
     end
-    local below = #list - p.offset - BIS_ROWS
-    p.more:SetText(below > 0 and ("scroll for " .. below .. " more") or (p.offset > 0 and "end of the list" or ""))
+    local below = p.total - p.offset - BIS_ROWS
+    p.more:SetText(below > 0 and ("scroll for " .. below .. " more lines") or (p.offset > 0 and "end of the list" or ""))
     local total = B.Count()
     p.empty:SetShown(#list == 0)
     p.empty:SetText(total == 0 and "The BiS list is empty. A loot officer fills it, and it reaches everyone in the guild by itself."
