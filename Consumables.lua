@@ -1750,3 +1750,34 @@ function B.OnMessage(msg, channel, sender)
         for k, v in pairs(inbox) do if GetTime() - v.t > 300 then inbox[k] = nil end end
     end
 end
+
+-- Item tooltips: one line with the specs the item is on the list for. A setting, off by default.
+function B.TooltipLine(itemID)
+    if not (ns.db and ns.db.bisTooltip) then return nil end
+    if type(itemID) ~= "number" or (issecretvalue and issecretvalue(itemID)) then return nil end
+    local text = B.Text(B.Keys(itemID))
+    if text == "" then return nil end
+    return "|cffffd100BiS:|r " .. text
+end
+
+do
+    local function Add(tooltip, itemID)
+        if not tooltip or not tooltip.AddLine then return end
+        local ok, line = pcall(B.TooltipLine, itemID)
+        if ok and line then
+            tooltip:AddLine(line, 1, 1, 1, true)
+            if tooltip.Show then tooltip:Show() end
+        end
+    end
+    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+        pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(tooltip, data)
+            if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
+            Add(tooltip, data and data.id)
+        end)
+    elseif GameTooltip and GameTooltip.HookScript then
+        pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetItem", function(tooltip)
+            local _, link = tooltip:GetItem()
+            Add(tooltip, link and tonumber(link:match("item:(%d+)")))
+        end)
+    end
+end

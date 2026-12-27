@@ -1730,3 +1730,18 @@ do
   RAID, LOOTMETHOD = raid0, loot0
 end
 print("ALL OK (bis for you)")
+
+-- BiS line in item tooltips: a setting, off by default
+do
+  local B = ns.Bis
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+  B.Set(555, "MAGE:fire", 1)
+  check(ns.db.bisTooltip == nil and B.TooltipLine(555) == nil, "tooltip line is off by default")
+  ns.db.bisTooltip = true
+  check(B.TooltipLine(555):find("Fire") and B.TooltipLine(556) == nil, "tooltip line names the specs, nothing for other items")
+  ns.db.bisTooltip = nil
+  ns.ToggleMain("options"); ns.ToggleMain("plus")
+  TIMERS = {}
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+end
+print("ALL OK (bis tooltip)")

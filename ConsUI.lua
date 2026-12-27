@@ -1179,7 +1179,7 @@ local function BuildBis(p)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink("item:" .. self.id)
             local text = B.Text(B.Keys(self.id))
-            if text ~= "" then GameTooltip:AddLine("|cffffd100BiS:|r " .. text, 1, 1, 1, true) end
+            if text ~= "" and not ns.db.bisTooltip then GameTooltip:AddLine("|cffffd100BiS:|r " .. text, 1, 1, 1, true) end
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", GameTooltip_Hide)
