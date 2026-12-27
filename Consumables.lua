@@ -1523,6 +1523,22 @@ function B.Text(keys)
     return table.concat(out, "   ")
 end
 
+-- Is this item on my list? keys: "MAGE:fire,PRIEST:shadow/2".
+-- Returns the rank for my spec (the one picked on the Consumables or Enchants tab),
+-- or else the best rank among the other specs of my class with that spec's name.
+function B.Mine(keys)
+    local set = B.Parse(keys)
+    local mine = C.My().spec
+    if mine and set[mine] then return set[mine] end
+    local class = mine and mine:match("^(%u+):")
+    local best, label
+    for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+        local rank = set[spec.key]
+        if rank and (not best or rank < best) then best, label = rank, spec.label end
+    end
+    return best, label
+end
+
 -- Our spec keys for a class and a spec name of the Icy Veins addon ("beast-mastery").
 function B.MapSpec(class, name)
     local want = tostring(name or ""):lower():gsub("[^a-z]", "")

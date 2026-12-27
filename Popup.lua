@@ -92,6 +92,14 @@ local function Build()
     if pop.bis.SetWordWrap then pop.bis:SetWordWrap(false) end
     pop.bis:Hide()
     pop.extra = 0
+    -- a soft green band behind the line when the item is on my own list
+    pop.bisGlow = pop:CreateTexture(nil, "BORDER")
+    pop.bisGlow:SetPoint("TOPLEFT", 4, -88)
+    pop.bisGlow:SetPoint("TOPRIGHT", -4, -88)
+    pop.bisGlow:SetHeight(16)
+    pop.bisGlow:SetColorTexture(0.25, 1, 0.25, 1)
+    pop.bisGlow:SetBlendMode("ADD")
+    pop.bisGlow:Hide()
 
     pop.buttons = {}
 
@@ -267,7 +275,19 @@ function ns.PopupBis(itemID, keys)
     local text = ns.Bis.Text(keys)
     if text == "" then return end
     pop.bis:SetWidth((pop.w or 300) - 20)
-    pop.bis:SetText("|cffffd100BiS:|r " .. text)
+    -- on my list: say so first, glow, and a sound the first time
+    local rank, other = ns.Bis.Mine(keys)
+    local mine = ""
+    if rank then
+        mine = "|cff40ff40" .. (rank == 1 and "BiS FOR YOU" or (ns.Bis.RANK_NAME[rank] .. " BEST FOR YOU"))
+            .. (other and (" (" .. other .. ")") or "") .. "|r   "
+        if not pop.bisMine and not pop.demo and PlaySound and SOUNDKIT then
+            pcall(PlaySound, SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK or 8959, "Master")
+        end
+    end
+    pop.bisMine = rank and true or false
+    pop.bisGlow:SetShown(pop.bisMine)
+    pop.bis:SetText(mine .. "|cffffd100BiS:|r " .. text)
     pop.bis:Show()
     if pop.extra ~= 16 then
         pop.extra = 16
@@ -473,6 +493,7 @@ function ns.PopupTick(self, elapsed)
             self.bar:SetValue(left / self.total)
         end
     end
+    if self.bisMine then self.bisGlow:SetAlpha(0.10 + 0.07 * math.sin(now * 4)) end
     if not self.live then return end
     -- the rolls of a hidden roll came but the "closed" message did not
     if self.revealQAt and not self.demo and now > self.revealQAt + 1.5 then StartReveal() end
@@ -565,6 +586,8 @@ function ns.ShowPopup(from, link, secs, options, keep)
         ClearBoard()
         pop.extra = 0
         pop.bis:Hide()
+        pop.bisGlow:Hide()
+        pop.bisMine = false
         pop.h, pop.targetH = BASE_H, BASE_H
         pop:SetHeight(BASE_H)
         pop.shownH = nil
@@ -639,7 +662,8 @@ function ns.TestPopup()
     ns.popupDemo = nil
     -- the BiS line: the item's own specs when it is on the list, else two made-up ones
     local keys = ns.Bis and ns.Bis.Keys(19019) or ""
-    ns.PopupBis(19019, keys ~= "" and keys or "WARRIOR:fury,ROGUE:combat")
+    -- made-up ones include your own spec, so you see the "for you" mark
+    ns.PopupBis(19019, keys ~= "" and keys or ("WARRIOR:fury,ROGUE:combat/2," .. (ns.Cons.My().spec or "MAGE:fire")))
     if not pop.live then return end
     local run = {}
     pop.run = run

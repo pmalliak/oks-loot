@@ -1654,3 +1654,54 @@ do
   ns.db.bis, ns.db.bisUpdated = nil, nil
 end
 print("ALL OK (bis ranks)")
+
+-- BiS tab: one spec's list by slot
+do
+  local B = ns.Bis
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+  local instant0 = C_Item and C_Item.GetItemInfoInstant
+  C_Item = C_Item or {}
+  local LOC = { [101] = "INVTYPE_HEAD", [102] = "INVTYPE_HEAD", [103] = "INVTYPE_FINGER", [104] = "INVTYPE_2HWEAPON" }
+  C_Item.GetItemInfoInstant = function(id) return id, "Armor", "Cloth", LOC[id] or "" end
+  B.Set(102, "MAGE:fire", 2); B.Set(101, "MAGE:fire", 1); B.Set(103, "MAGE:fire", 3); B.Set(104, "MAGE:fire", 1); B.Set(105, "MAGE:fire", 1); B.Set(101, "MAGE:frost", 1)
+  local list, n = B.ListFor("MAGE:fire")
+  local shape = {}
+  for _, e in ipairs(list) do shape[#shape + 1] = e.header or (e.id .. "/" .. e.rank) end
+  check(n == 5 and table.concat(shape, " ") == "Head 101/1 102/2 Rings 103/3 Weapons 104/1 Other 105/1", "list by slot: " .. table.concat(shape, " "))
+  check(select(2, B.ListFor("MAGE:frost")) == 1 and select(2, B.ListFor("MAGE:arcane")) == 0, "other specs have their own list")
+  ns.ToggleMain("bis"); ns.RefreshBis()
+  ns.ToggleMain("plus")
+  C_Item.GetItemInfoInstant = instant0
+  TIMERS = {}
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+end
+print("ALL OK (bis tab)")
+
+-- Popup: the BiS line says when the item is on my own list
+do
+  local B = ns.Bis
+  local pop = OKSLootPopupFrame
+  local raid0, loot0 = RAID, LOOTMETHOD
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" }, { "Nikos", "Vale", "MAGE" },
+    { "Eleni", "Forever EU", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Giorgos", "Ash", "MAGE" } }
+  local my = ns.Cons.My()
+  local spec0 = my.spec
+  local class = my.spec:match("^(%u+):")
+  local specs = ns.Cons.CLASS_SPECS[class]
+  my.spec = specs[1].key
+  check(B.Mine(specs[1].key .. "/2") == 2 and B.Mine("") == nil, "my spec's rank")
+  local r, label = B.Mine(specs[2].key)
+  check(r == 1 and label == specs[2].label, "another spec of my class counts, with its name")
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "B\t19019\t" .. specs[1].key, "RAID", "Maria-Stone")
+  check(pop.bisMine and pop.bis._text:find("BiS FOR YOU"), "popup says BiS for you")
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
+  check(not pop.bisMine, "a new roll starts clean")
+  local otherClass = class == "WARRIOR" and "ROGUE:combat" or "WARRIOR:fury"
+  ns.OnAddonMessage("OKSLoot", "B\t19019\t" .. otherClass, "RAID", "Maria-Stone")
+  check(not pop.bisMine and not pop.bis._text:find("FOR YOU"), "not mine: no mark")
+  ns.HidePopup()
+  my.spec = spec0
+  RAID, LOOTMETHOD = raid0, loot0
+end
+print("ALL OK (bis for you)")
