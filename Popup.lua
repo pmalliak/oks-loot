@@ -92,18 +92,18 @@ local function Build()
     if pop.bis.SetWordWrap then pop.bis:SetWordWrap(false) end
     pop.bis:Hide()
     pop.extra = 0
-    -- a soft green band behind the line when the item is on my own list
-    pop.bisGlow = pop:CreateTexture(nil, "BORDER")
-    pop.bisGlow:SetPoint("TOPLEFT", 4, -88)
-    pop.bisGlow:SetPoint("TOPRIGHT", -4, -88)
-    pop.bisGlow:SetHeight(16)
-    pop.bisGlow:SetColorTexture(0.25, 1, 0.25, 1)
-    pop.bisGlow:SetBlendMode("ADD")
-    pop.bisGlow:Hide()
-    -- "for you" has a line of its own, above the specs
-    pop.mine = S.Text(pop, "GameFontNormal")
-    pop.mine:SetPoint("TOPLEFT", 10, -90)
-    pop.mine:Hide()
+    -- on my own list: a small tag on the corner of the item icon, in the colour of the rank
+    pop.badge = CreateFrame("Frame", nil, pop)
+    pop.badge:SetPoint("BOTTOMLEFT", pop.icon, "BOTTOMLEFT", 0, 0)
+    pop.badge:SetPoint("BOTTOMRIGHT", pop.icon, "BOTTOMRIGHT", 0, 0)
+    pop.badge:SetHeight(12)
+    if pop.badge.SetFrameLevel and pop.GetFrameLevel then pop.badge:SetFrameLevel((pop:GetFrameLevel() or 1) + 5) end
+    pop.badge.bg = pop.badge:CreateTexture(nil, "BACKGROUND")
+    pop.badge.bg:SetAllPoints()
+    pop.badge.bg:SetColorTexture(0, 0, 0, 0.8)
+    pop.mine = S.Text(pop.badge, "GameFontNormalSmall", "CENTER")
+    pop.mine:SetPoint("CENTER", 0, 0)
+    pop.badge:Hide()
 
     pop.buttons = {}
 
@@ -272,7 +272,7 @@ local function MarkTimeouts()
     end
 end
 
-local MINE_TEXT = { "Best in slot for you", "2nd best for you", "3rd best for you" }
+local MINE_TEXT = { "BiS", "2nd", "3rd" }
 local MINE_COLOR = { { 0.25, 1, 0.25 }, { 1, 0.82, 0 }, { 1, 0.6, 0.25 } }
 
 -- "BiS: Fire Mage, Shadow Priest" under the buttons. The popup grows by one line.
@@ -282,25 +282,21 @@ function ns.PopupBis(itemID, keys)
     local text = ns.Bis.Text(keys)
     if text == "" then return end
     pop.bis:SetWidth((pop.w or 300) - 20)
-    -- on my list: a line of its own in the colour of the rank, a glow, and a sound the first time
-    local rank, other = ns.Bis.Mine(keys)
+    -- on my list: a tag on the item icon in the colour of the rank, and a sound the first time
+    local rank = ns.Bis.Mine(keys)
     if rank then
         local col = MINE_COLOR[rank] or MINE_COLOR[3]
-        pop.mine:SetText(("|cff%02x%02x%02x%s|r"):format(col[1] * 255, col[2] * 255, col[3] * 255,
-            (MINE_TEXT[rank] or MINE_TEXT[3]) .. (other and (" (as " .. other .. ")") or "")))
-        pop.bisGlow:SetColorTexture(col[1], col[2], col[3], 1)
+        pop.mine:SetText(("|cff%02x%02x%02x%s|r"):format(col[1] * 255, col[2] * 255, col[3] * 255, MINE_TEXT[rank] or MINE_TEXT[3]))
+        pop.iconBorder:SetColor(col[1], col[2], col[3])
         if not pop.bisMine and not pop.demo and PlaySound and SOUNDKIT then
             pcall(PlaySound, SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK or 8959, "Master")
         end
     end
     pop.bisMine = rank and true or false
-    pop.mine:SetShown(pop.bisMine)
-    pop.bisGlow:SetShown(pop.bisMine)
-    pop.bis:ClearAllPoints()
-    pop.bis:SetPoint("TOPLEFT", 10, pop.bisMine and -108 or -91)
+    pop.badge:SetShown(pop.bisMine)
     pop.bis:SetText("|cffffd100BiS:|r " .. text)
     pop.bis:Show()
-    local extra = pop.bisMine and 34 or 16
+    local extra = 16
     if pop.extra ~= extra then
         pop.extra = extra
         SortBoard()
@@ -504,7 +500,6 @@ function ns.PopupTick(self, elapsed)
             self.bar:SetValue(left / self.total)
         end
     end
-    if self.bisMine then self.bisGlow:SetAlpha(0.10 + 0.07 * math.sin(now * 4)) end
     if not self.live then return end
     -- the rolls of a hidden roll came but the "closed" message did not
     if self.revealQAt and not self.demo and now > self.revealQAt + 1.5 then StartReveal() end
@@ -597,8 +592,7 @@ function ns.ShowPopup(from, link, secs, options, keep)
         ClearBoard()
         pop.extra = 0
         pop.bis:Hide()
-        pop.bisGlow:Hide()
-        pop.mine:Hide()
+        pop.badge:Hide()
         pop.bisMine = false
         pop.h, pop.targetH = BASE_H, BASE_H
         pop:SetHeight(BASE_H)

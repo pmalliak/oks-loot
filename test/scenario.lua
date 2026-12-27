@@ -1716,15 +1716,15 @@ do
   check(r == 1 and label == specs[2].label, "another spec of my class counts, with its name")
   ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
   ns.OnAddonMessage("OKSLoot", "B\t19019\t" .. specs[1].key, "RAID", "Maria-Stone")
-  check(pop.bisMine and pop.mine._text:find("Best in slot for you") and not pop.bis._text:find("for you") and pop.extra == 34, "popup says best for you on its own line")
+  check(pop.bisMine and pop.badge:IsShown() and pop.mine._text:find("BiS") and pop.extra == 16, "popup shows a BiS tag on the icon")
   ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
   ns.OnAddonMessage("OKSLoot", "B\t19019\t" .. specs[1].key .. "/3", "RAID", "Maria-Stone")
-  check(pop.mine._text:find("3rd best for you"), "third best says so")
+  check(pop.mine._text:find("3rd"), "third best says so")
   ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
   check(not pop.bisMine, "a new roll starts clean")
   local otherClass = class == "WARRIOR" and "ROGUE:combat" or "WARRIOR:fury"
   ns.OnAddonMessage("OKSLoot", "B\t19019\t" .. otherClass, "RAID", "Maria-Stone")
-  check(not pop.bisMine and not pop.mine:IsShown() and pop.extra == 16, "not mine: no mark")
+  check(not pop.bisMine and not pop.badge:IsShown() and pop.extra == 16, "not mine: no mark")
   ns.HidePopup()
   my.spec = spec0
   RAID, LOOTMETHOD = raid0, loot0
