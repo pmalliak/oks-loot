@@ -475,7 +475,7 @@ function ns.PopupTick(self, elapsed)
     end
     if not self.live then return end
     -- the rolls of a hidden roll came but the "closed" message did not
-    if self.revealQAt and now > self.revealQAt + 1.5 then StartReveal() end
+    if self.revealQAt and not self.demo and now > self.revealQAt + 1.5 then StartReveal() end
     local k = math.min(1, elapsed * 10)
     for _, d in pairs(self.data) do
         local row = d.row

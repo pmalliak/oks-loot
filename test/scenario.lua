@@ -1612,3 +1612,23 @@ do
   E.Pick(spec, "2H Weapon", E.SUGGEST[spec]["2H Weapon"])
 end
 print("ALL OK (2h enchants)")
+
+-- Test popup with hidden rolls: nothing is revealed while its timer runs
+do
+  local pop = OKSLootPopupFrame
+  ns.db.hideRolls, ns.db.board = true, true
+  ns.TestPopup()
+  local n = 0
+  while #TIMERS > 0 and n < 6 do local t = table.remove(TIMERS, 1); t(); n = n + 1 end   -- the six made-up rolls
+  local t0 = NOW
+  NOW = NOW + 5
+  ns.PopupTick(pop, 0.02)
+  local anyNumber = false
+  for _, d in pairs(pop.data) do if not d.ghost then anyNumber = true end end
+  check(pop.hidden and not pop.revealed and not anyNumber, "test popup keeps the rolls hidden while it is open")
+  NOW = t0
+  TIMERS = {}
+  ns.HidePopup()
+  ns.db.hideRolls = false
+end
+print("ALL OK (test popup hidden)")
