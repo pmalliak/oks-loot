@@ -637,6 +637,9 @@ function ns.TestPopup()
     ns.hideNext = ns.db.hideRolls and GetTime() or nil    -- the demo shows the reveal too
     ns.ShowPopup(ns.MyName() or "You", link, 12, ns.db.options)
     ns.popupDemo = nil
+    -- the BiS line: the item's own specs when it is on the list, else two made-up ones
+    local keys = ns.Bis and ns.Bis.Keys(19019) or ""
+    ns.PopupBis(19019, keys ~= "" and keys or "WARRIOR:fury,ROGUE:combat")
     if not pop.live then return end
     local run = {}
     pop.run = run
