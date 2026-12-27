@@ -1557,6 +1557,7 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
         C_Timer.After(20, function()
             if ns.RequestSync and IsInGuild and IsInGuild() then ns.RequestSync(true) end
         end)
+        C_Timer.After(28, function() if ns.Bis then ns.Bis.Announce() end end)
     elseif (event == "LOOT_OPENED" or event == "LOOT_CLOSED" or event == "LOOT_SLOT_CLEARED") and ns.db then
         if event == "LOOT_OPENED" then ns.AutoLoot() end
         if ns.session then Changed() end      -- the Award button shows whether it can hand the item over

@@ -1554,3 +1554,47 @@ do
   RAID, LOOTMETHOD = raid0, loot0
 end
 print("ALL OK (bis)")
+
+-- BiS list sharing with the guild
+do
+  local B = ns.Bis
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+  B.Set(19019, "MAGE:fire", true); B.Set(19019, "DRUID:bear", true); B.Set(222, "WARRIOR:prot", true)
+  check(ns.db.bisUpdated == time(), "an edit stamps the list")
+  local enc = B.Encode()
+  local dec = B.Decode(enc)
+  check(dec[19019] == B.Keys(19019) and dec[222] == "WARRIOR:prot", "encode and decode: " .. enc)
+  RunTimers()
+  local last = ADDONMSG[#ADDONMSG]
+  check(last.m == "J\tv\t" .. time() and last.ch == "GUILD", "the guild hears the new stamp")
+  -- someone asks: the officer sends the list to the guild, once
+  local n0 = #ADDONMSG
+  ns.OnAddonMessage("OKSLoot", "J\tq", "WHISPER", "Nikos-Vale"); RunTimers()
+  local data = {}
+  for i = n0 + 1, #ADDONMSG do if ADDONMSG[i].m:sub(1, 4) == "J\td\t" then data[#data + 1] = ADDONMSG[i] end end
+  check(#data == 1 and data[1].ch == "GUILD" and data[1].m:find(enc, 1, true), "list goes to the guild")
+  local n1 = #ADDONMSG
+  ns.OnAddonMessage("OKSLoot", "J\tq", "WHISPER", "Maria-Stone"); RunTimers()
+  check(#ADDONMSG == n1, "not sent twice in a row")
+  -- an older list announced: the officer whispers back the newer stamp
+  ns.OnAddonMessage("OKSLoot", "J\tv\t5", "GUILD", "Nikos-Vale"); RunTimers()
+  check(ADDONMSG[#ADDONMSG].m == "J\tv\t" .. time() and ADDONMSG[#ADDONMSG].ch == "WHISPER", "older list is told about the newer one")
+  -- receiving: a newer list from an officer replaces mine; from a raider it is ignored
+  local newer = time() + 50
+  ns.OnAddonMessage("OKSLoot", "J\tv\t" .. newer, "GUILD", "Panos-Malliak2"); RunTimers()
+  local officer = "Maria-Stone"
+  local wasOfficers = ns.db.officers
+  ns.db.officers = { "Maria Stone" }
+  ns.OnAddonMessage("OKSLoot", "J\tv\t" .. newer, "GUILD", officer); RunTimers()
+  check(ADDONMSG[#ADDONMSG].m == "J\tq" and ADDONMSG[#ADDONMSG].target == "Maria-Stone", "asks the officer with the newer list")
+  ns.OnAddonMessage("OKSLoot", ("J\td\t%d\t1\t2\t333:1,"):format(newer), "GUILD", "Nikos-Vale")
+  ns.OnAddonMessage("OKSLoot", ("J\td\t%d\t2\t2\t444:3"):format(newer), "GUILD", "Nikos-Vale")
+  check(B.Keys(19019) ~= "" and ns.db.bisUpdated == time(), "a raider cannot replace the list")
+  ns.OnAddonMessage("OKSLoot", ("J\td\t%d\t1\t2\t333:1,"):format(newer), "GUILD", officer)
+  check(B.Keys(19019) ~= "", "half a list changes nothing")
+  ns.OnAddonMessage("OKSLoot", ("J\td\t%d\t2\t2\t444:3"):format(newer), "GUILD", officer)
+  check(B.Keys(19019) == "" and B.Keys(333) == B.ORDER[1] and B.Keys(444) == B.ORDER[1] .. "," .. B.ORDER[2] and ns.db.bisUpdated == newer, "the officer's newer list replaces mine")
+  ns.db.officers = wasOfficers
+  ns.db.bis, ns.db.bisUpdated, ns.db.bisFrom = nil, nil, nil
+end
+print("ALL OK (bis sharing)")

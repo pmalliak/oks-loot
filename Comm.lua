@@ -495,6 +495,10 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         if ns.Ench then ns.Ench.OnMessage(kind, msg, channel, sender) end
         return
     end
+    if kind == "J" then   -- the guild's BiS list
+        if ns.Bis then ns.Bis.OnMessage(msg, channel, sender) end
+        return
+    end
     if kind == "S" then
         local secs, opts, itemID = msg:match("^S\t(%d+)\t(.-)\t(%d+)$")
         if not secs or not MayRollOut(sender) then return end

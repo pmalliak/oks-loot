@@ -1065,7 +1065,7 @@ local function BuildBis(p)
     p.clear:SetPoint("LEFT", p.fill, "RIGHT", 8, 0)
     p.note = S.Text(p, "GameFontDisableSmall"); p.note:SetPoint("TOPLEFT", 14, by - 50); p.note:SetWidth(580)
     if p.note.SetWordWrap then p.note:SetWordWrap(true) end
-    p.note:SetText("When an item is rolled out, the roll popup shows these specs to everyone, from the list of whoever rolls it out.")
+    p.note:SetText("The list is shared with the guild by itself: the newest list of a loot officer reaches everyone who is online, and the rest when they log in. When an item is rolled out, the roll popup shows these specs to everyone.")
 end
 ns.BuildBisPane = BuildBis
 
@@ -1085,7 +1085,9 @@ function ns.RefreshBis()
     for _, b in ipairs(p.chips) do
         b:SetText(set[b.key] and ("|cff40ff40" .. b.label .. "|r") or b.label)
     end
-    p.count:SetText(("%d items are on the list."):format(B.Count()))
+    local stamp = ns.db.bisUpdated or 0
+    p.count:SetText(("%d items are on the list.%s"):format(B.Count(),
+        stamp > 0 and ("  Last changed " .. date("%d/%m %H:%M", stamp) .. (ns.db.bisFrom and (", from " .. ns.db.bisFrom) or "") .. ".") or ""))
     p.fill:SetShown(edit)
     p.clear:SetShown(edit)
     p.clear:SetText("Remove all")

@@ -1459,6 +1459,7 @@ function B.Set(itemID, key, on)
     local set = B.Get(itemID)
     set[key] = on and true or nil
     Save(itemID, set)
+    B.Touch()
     return true
 end
 
@@ -1547,11 +1548,127 @@ function B.Import()
     end
     local n = 0
     for id in pairs(touched) do Save(id, sets[id]); n = n + 1 end
+    if n > 0 then B.Touch() end
     return n
 end
 
 function B.Clear()
     if not ns.CanEdit() then return false end
     ns.db.bis = {}
+    B.Touch()
     return true
+end
+
+---------------------------------------------------------------------------
+-- Sharing the list with the guild. The newest list wins, whole.
+--   J v <stamp>                 "my list is from <stamp>" (guild, or a whisper back)
+--   J q                         "send me yours" (whisper to an officer)
+--   J d <stamp> <i> <n> <part>  the list in pieces (guild), from an officer
+-- A piece is "itemID:hex,itemID:hex": hex = the specs as bits, bit = place in
+-- B.ORDER. So B.ORDER is APPEND ONLY: a new spec goes at the end of its use here.
+---------------------------------------------------------------------------
+local function InGuild() return IsInGuild and IsInGuild() end
+
+function B.Encode()
+    local parts = {}
+    for id, text in pairs(B.Store()) do
+        local mask = 0
+        for key in text:gmatch("[^,]+") do
+            if B.PLACE[key] then mask = mask + 2 ^ (B.PLACE[key] - 1) end
+        end
+        if mask > 0 then parts[#parts + 1] = ("%d:%x"):format(id, mask) end
+    end
+    table.sort(parts)
+    return table.concat(parts, ",")
+end
+
+function B.Decode(text)
+    local out = {}
+    for id, hex in tostring(text or ""):gmatch("(%d+):(%x+)") do
+        local mask, keys = tonumber(hex, 16), {}
+        for i, key in ipairs(B.ORDER) do
+            if mask and mask % 2 ^ i >= 2 ^ (i - 1) then keys[#keys + 1] = key end
+        end
+        if #keys > 0 then out[tonumber(id)] = table.concat(keys, ",") end
+    end
+    return out
+end
+
+local announceQueued = false
+function B.Announce()
+    if not InGuild() or not ns.CommSend then return end
+    ns.CommSend("J\tv\t" .. (ns.db.bisUpdated or 0), "GUILD")
+end
+
+-- An officer changed the list: stamp it and tell the guild a little later.
+function B.Touch()
+    ns.db.bisUpdated = time()
+    if announceQueued then return end
+    announceQueued = true
+    C_Timer.After(8, function()
+        announceQueued = false
+        B.Announce()
+    end)
+end
+
+local lastBroadcast, lastTold, lastAsked = nil, {}, {}
+function B.Broadcast()
+    if not InGuild() or not ns.AmOfficerReal() or (ns.db.bisUpdated or 0) == 0 then return false end
+    local stamp = ns.db.bisUpdated
+    if lastBroadcast and lastBroadcast.stamp == stamp and GetTime() - lastBroadcast.t < 120 then return false end
+    lastBroadcast = { stamp = stamp, t = GetTime() }
+    local text = B.Encode()
+    local pieces = {}
+    while #text > 0 do
+        local cut = #text <= 200 and #text or (text:sub(1, 200):match("^.*(),") or 200)
+        pieces[#pieces + 1] = text:sub(1, cut)
+        text = text:sub(cut + 1)
+    end
+    if #pieces == 0 then pieces[1] = "" end
+    for i, part in ipairs(pieces) do
+        ns.CommSend(("J\td\t%d\t%d\t%d\t%s"):format(stamp, i, #pieces, part), "GUILD")
+    end
+    return true
+end
+
+local inbox = {}
+function B.OnMessage(msg, channel, sender)
+    local me = ns.Key(ns.MyName())
+    local who = ns.Key(sender)
+    if not who or who == me then return end
+    local mine = ns.db.bisUpdated or 0
+    local kind = msg:sub(3, 3)
+    if kind == "v" then
+        local stamp = tonumber(msg:match("^J\tv\t(%d+)$") or "")
+        if not stamp then return end
+        if stamp > mine and ns.IsOfficer(sender) then
+            if not lastAsked[who] or GetTime() - lastAsked[who] > 60 then
+                lastAsked[who] = GetTime()
+                ns.CommSend("J\tq", "WHISPER", ns.WhisperName(sender))
+            end
+        elseif stamp < mine and channel == "GUILD" and ns.AmOfficerReal() then
+            if not lastTold[who] or GetTime() - lastTold[who] > 60 then
+                lastTold[who] = GetTime()
+                ns.CommSend("J\tv\t" .. mine, "WHISPER", ns.WhisperName(sender))
+            end
+        end
+    elseif kind == "q" then
+        if channel == "WHISPER" then B.Broadcast() end
+    elseif kind == "d" then
+        local stamp, i, n, part = msg:match("^J\td\t(%d+)\t(%d+)\t(%d+)\t(.*)$")
+        stamp, i, n = tonumber(stamp), tonumber(i), tonumber(n)
+        if not stamp or not i or not n or n > 400 or stamp <= mine or not ns.IsOfficer(sender) then return end
+        local id = who .. "#" .. stamp
+        local b = inbox[id] or { n = n, parts = {}, got = 0, t = GetTime() }
+        inbox[id] = b
+        if not b.parts[i] then b.parts[i] = part; b.got = b.got + 1 end
+        if b.got == b.n then
+            inbox[id] = nil
+            ns.db.bis = B.Decode(table.concat(b.parts))
+            ns.db.bisUpdated = stamp
+            ns.db.bisFrom = ns.Clean(sender)
+            if ns.RefreshBis then ns.RefreshBis() end
+        end
+        for k, v in pairs(inbox) do if GetTime() - v.t > 300 then inbox[k] = nil end end
+    end
 end
