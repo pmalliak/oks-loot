@@ -1041,10 +1041,12 @@ local function BuildBis(p)
         for i, spec in ipairs(C.CLASS_SPECS[class] or {}) do
             local b = S.Button(p, spec.label, 112, 20, function(self)
                 if not p.itemID then return ns.Print("Pick an item first.") end
-                local ok, why = B.Set(p.itemID, self.key, not B.Get(p.itemID)[self.key])
+                -- each click: best, 2nd, 3rd, off
+                local rank = (B.Get(p.itemID)[self.key] or 0) + 1
+                local ok, why = B.Set(p.itemID, self.key, rank <= B.RANKS and rank or false)
                 if not ok and why then ns.Print(why) end
                 ns.RefreshBis()
-            end, "Tick: this item is best in slot for this spec. Only loot officers can change it.")
+            end, "Click: best in slot for this spec. Click again: 2nd best, then 3rd, then off. Only loot officers can change it.")
             b:SetPoint("TOPLEFT", 100 + (i - 1) * 116, y)
             b.key, b.label = spec.key, spec.label
             p.chips[#p.chips + 1] = b
@@ -1070,6 +1072,20 @@ local function BuildBis(p)
         ns.RefreshBis()
     end, "Empty the whole BiS list. Click twice.")
     p.clear:SetPoint("LEFT", p.fill, "RIGHT", 8, 0)
+    -- A list made outside the game: paste it and press Import.
+    local il = S.Text(p, "GameFontHighlightSmall"); il:SetPoint("TOPLEFT", 14, by - 96); il:SetText("Paste a list:")
+    p.paste = ns.EditBox(p, 300, function() return true end)
+    p.paste:SetPoint("TOPLEFT", 90, by - 94)
+    if p.paste.SetMaxLetters then p.paste:SetMaxLetters(0) end
+    p.import = S.Button(p, "Import", 70, 20, function()
+        local n, why = B.ImportText(p.paste:GetText(), false)
+        if not n then ns.Print(why) else ns.Print(("BiS list: %d items imported."):format(n)) end
+        p.paste:SetText("")
+        p.paste:ClearFocus()
+        ns.RefreshBis()
+    end, "Adds the pasted list to yours. To start clean, press Remove all first.")
+    p.import:SetPoint("LEFT", p.paste, "RIGHT", 8, 0)
+    p.officerOnly = { il, p.paste, p.import }
     p.note = S.Text(p, "GameFontDisableSmall"); p.note:SetPoint("TOPLEFT", 14, by - 50); p.note:SetWidth(580)
     if p.note.SetWordWrap then p.note:SetWordWrap(true) end
     p.note:SetText("The list is shared with the guild by itself: the newest list of a loot officer reaches everyone who is online, and the rest when they log in. When an item is rolled out, the roll popup shows these specs to everyone.")
@@ -1090,13 +1106,15 @@ function ns.RefreshBis()
         p.now:SetText("")
     end
     for _, b in ipairs(p.chips) do
-        b:SetText(set[b.key] and ("|cff40ff40" .. b.label .. "|r") or b.label)
+        local rank = set[b.key]
+        b:SetText(rank == 1 and ("|cff40ff40" .. b.label .. "|r") or rank and ("|cffffd100" .. b.label .. " " .. B.RANK_NAME[rank] .. "|r") or b.label)
     end
     local stamp = ns.db.bisUpdated or 0
     p.count:SetText(("%d items are on the list.%s"):format(B.Count(),
         stamp > 0 and ("  Last changed " .. date("%d/%m %H:%M", stamp) .. (ns.db.bisFrom and (", from " .. ns.db.bisFrom) or "") .. ".") or ""))
     p.fill:SetShown(edit)
     p.clear:SetShown(edit)
+    for _, w in ipairs(p.officerOnly) do w:SetShown(edit) end
     p.clear:SetText("Remove all")
     p.clear.sure = nil
 end

@@ -1632,3 +1632,25 @@ do
   ns.db.hideRolls = false
 end
 print("ALL OK (test popup hidden)")
+
+-- BiS ranks: best, 2nd, 3rd
+do
+  local B = ns.Bis
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+  B.Set(19019, "MAGE:fire", true); B.Set(19019, "WARRIOR:fury", 2); B.Set(19019, "ROGUE:combat", 3); B.Set(19019, "MAGE:frost", 2)
+  check(B.Keys(19019) == "WARRIOR:fury/2,ROGUE:combat/3,MAGE:fire,MAGE:frost/2", "ranked keys: " .. B.Keys(19019))
+  local t = B.Text(B.Keys(19019))
+  check(t:find("Fire Mage") and t:find("2nd:") and t:find("3rd:") and t:find("Fire Mage") < t:find("2nd:") and t:find("Fury Warrior") > t:find("2nd:") and t:find("Combat Rogue") > t:find("3rd:"), "ranked text: " .. t)
+  local enc = B.Encode()
+  check(B.Decode(enc)[19019] == B.Keys(19019), "ranks survive sharing: " .. enc)
+  check(B.Decode("333:1")[333] == B.ORDER[1], "a list without ranks still reads")
+  B.Set(19019, "MAGE:fire", false)
+  check(not B.Get(19019)["MAGE:fire"] and B.Get(19019)["WARRIOR:fury"] == 2, "a spec can be taken off")
+  -- paste import: adds on top, pasted ranks win
+  local n = B.ImportText("19019:0:0:" .. ("%x"):format(2 ^ (B.PLACE["WARRIOR:fury"] - 1)) .. ", 555:1", false)
+  check(n == 2 and B.Get(19019)["WARRIOR:fury"] == 3 and B.Get(19019)["MAGE:frost"] == 2 and B.Keys(555) == B.ORDER[1], "pasted list is added: " .. B.Keys(19019))
+  check(B.ImportText("hello", false) == nil, "nonsense is refused")
+  ns.ToggleMain("bis"); ns.RefreshBis(); ns.ToggleMain("plus")
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+end
+print("ALL OK (bis ranks)")

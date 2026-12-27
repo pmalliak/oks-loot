@@ -1436,20 +1436,35 @@ function B.Store()
     return ns.db.bis
 end
 
--- The spec keys of an item as a set.
-function B.Get(itemID)
+-- "MAGE:fire,PRIEST:shadow/2" as a table: [spec key] = rank (1 = best, 2 and 3 = the next picks).
+B.RANKS = 3
+function B.Parse(text)
     local set = {}
-    local text = itemID and B.Store()[tonumber(itemID)]
-    if type(text) == "string" then
-        for key in text:gmatch("[^,]+") do if B.PLACE[key] then set[key] = true end end
+    for word in tostring(text or ""):gmatch("[^,]+") do
+        local key, rank = word:match("^([^/]+)/?(%d*)$")
+        rank = tonumber(rank) or 1
+        if key and B.PLACE[key] and rank >= 1 and rank <= B.RANKS then set[key] = rank end
     end
     return set
 end
 
-local function Save(itemID, set)
+-- The specs of an item: [spec key] = rank.
+function B.Get(itemID)
+    return B.Parse(itemID and B.Store()[tonumber(itemID)])
+end
+
+local function Join(set)
     local keys = {}
-    for _, key in ipairs(B.ORDER) do if set[key] then keys[#keys + 1] = key end end
-    B.Store()[itemID] = #keys > 0 and table.concat(keys, ",") or nil
+    for _, key in ipairs(B.ORDER) do
+        local rank = set[key]
+        if rank then keys[#keys + 1] = key .. (rank > 1 and ("/" .. rank) or "") end
+    end
+    return table.concat(keys, ",")
+end
+
+local function Save(itemID, set)
+    local text = Join(set)
+    B.Store()[itemID] = text ~= "" and text or nil
 end
 
 function B.Keys(itemID)
@@ -1463,7 +1478,8 @@ function B.Set(itemID, key, on)
     if not ns.CanEdit() then return false, ns.WhyNoEdit() end
     if not itemID or not B.PLACE[key] then return false end
     local set = B.Get(itemID)
-    set[key] = on and true or nil
+    -- on: true = best, a number = that rank, false = off the list
+    set[key] = on and (tonumber(on) or 1) or nil
     Save(itemID, set)
     B.Touch()
     return true
@@ -1481,23 +1497,30 @@ local function ClassName(class)
 end
 B.ClassName = ClassName
 
--- "Fire/Frost Mage, Shadow Priest", each class in its own colour. keys: "MAGE:fire,..."
+-- "Fire/Frost Mage, Shadow Priest  2nd: Fury Warrior", each class in its own colour.
+-- keys: "MAGE:fire,PRIEST:shadow,WARRIOR:fury/2"
+B.RANK_NAME = { "", "2nd", "3rd" }
 function B.Text(keys)
-    local set = {}
-    for key in tostring(keys or ""):gmatch("[^,]+") do set[key] = true end
-    local parts = {}
-    for _, class in ipairs(B.CLASSES) do
-        local labels, all = {}, true
-        for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
-            if set[spec.key] then labels[#labels + 1] = spec.label else all = false end
+    local set = B.Parse(keys)
+    local out = {}
+    for rank = 1, B.RANKS do
+        local parts = {}
+        for _, class in ipairs(B.CLASSES) do
+            local labels, all = {}, true
+            for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+                if set[spec.key] == rank then labels[#labels + 1] = spec.label else all = false end
+            end
+            if #labels > 0 then
+                local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+                local col = cc and ("|cff%02x%02x%02x"):format(cc.r * 255, cc.g * 255, cc.b * 255) or "|cffffffff"
+                parts[#parts + 1] = col .. (all and "" or (table.concat(labels, "/") .. " ")) .. ClassName(class) .. "|r"
+            end
         end
-        if #labels > 0 then
-            local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-            local col = cc and ("|cff%02x%02x%02x"):format(cc.r * 255, cc.g * 255, cc.b * 255) or "|cffffffff"
-            parts[#parts + 1] = col .. (all and "" or (table.concat(labels, "/") .. " ")) .. ClassName(class) .. "|r"
+        if #parts > 0 then
+            out[#out + 1] = (rank > 1 and ("|cffaaaaaa" .. B.RANK_NAME[rank] .. ":|r ") or "") .. table.concat(parts, ", ")
         end
     end
-    return table.concat(parts, ", ")
+    return table.concat(out, "   ")
 end
 
 -- Our spec keys for a class and a spec name of the Icy Veins addon ("beast-mastery").
@@ -1532,7 +1555,7 @@ function B.Import()
                                 if type(id) == "number" then
                                     sets[id] = sets[id] or B.Get(id)
                                     for _, key in ipairs(keys) do
-                                        if not sets[id][key] then sets[id][key] = true; touched[id] = true end
+                                        if not sets[id][key] then sets[id][key] = 1; touched[id] = true end
                                     end
                                 end
                             end
@@ -1575,14 +1598,20 @@ end
 ---------------------------------------------------------------------------
 local function InGuild() return IsInGuild and IsInGuild() end
 
+-- "itemID:hex:hex:hex": one group of bits per rank (best, 2nd, 3rd); empty ranks at the end are left out.
 function B.Encode()
     local parts = {}
     for id, text in pairs(B.Store()) do
-        local mask = 0
-        for key in text:gmatch("[^,]+") do
-            if B.PLACE[key] then mask = mask + 2 ^ (B.PLACE[key] - 1) end
+        local masks, last = { 0, 0, 0 }, 0
+        for key, rank in pairs(B.Parse(text)) do
+            masks[rank] = masks[rank] + 2 ^ (B.PLACE[key] - 1)
+            if rank > last then last = rank end
         end
-        if mask > 0 then parts[#parts + 1] = ("%d:%x"):format(id, mask) end
+        if last > 0 then
+            local hex = {}
+            for rank = 1, last do hex[rank] = ("%x"):format(masks[rank]) end
+            parts[#parts + 1] = id .. ":" .. table.concat(hex, ":")
+        end
     end
     table.sort(parts)
     return table.concat(parts, ",")
@@ -1590,14 +1619,41 @@ end
 
 function B.Decode(text)
     local out = {}
-    for id, hex in tostring(text or ""):gmatch("(%d+):(%x+)") do
-        local mask, keys = tonumber(hex, 16), {}
-        for i, key in ipairs(B.ORDER) do
-            if mask and mask % 2 ^ i >= 2 ^ (i - 1) then keys[#keys + 1] = key end
+    for entry in tostring(text or ""):gmatch("[^,%s]+") do
+        local id, rest = entry:match("^(%d+):([%x:]+)$")
+        if id then
+            local set, rank = {}, 0
+            for hex in rest:gmatch("%x+") do
+                rank = rank + 1
+                local mask = tonumber(hex, 16)
+                for i, key in ipairs(B.ORDER) do
+                    if rank <= B.RANKS and mask and mask % 2 ^ i >= 2 ^ (i - 1) and not set[key] then set[key] = rank end
+                end
+            end
+            local joined = Join(set)
+            if joined ~= "" then out[tonumber(id)] = joined end
         end
-        if #keys > 0 then out[tonumber(id)] = table.concat(keys, ",") end
     end
     return out
+end
+
+-- Officers: take a list from text (the same form the guild sharing uses), as made
+-- outside the game. replace = throw the old list away first; else it is added on top.
+function B.ImportText(text, replace)
+    if not ns.CanEdit() then return nil, ns.WhyNoEdit() end
+    local new = B.Decode(text)
+    local n = 0
+    for _ in pairs(new) do n = n + 1 end
+    if n == 0 then return nil, "No BiS list found in that text." end
+    if replace then ns.db.bis = {} end
+    local store = B.Store()
+    for id, keys in pairs(new) do
+        local set = B.Parse(store[id])
+        for key, rank in pairs(B.Parse(keys)) do set[key] = rank end
+        store[id] = Join(set)
+    end
+    B.Touch()
+    return n
 end
 
 local announceQueued = false
