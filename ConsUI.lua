@@ -1032,6 +1032,27 @@ function B.ListFor(specKey)
     return list, #items
 end
 
+-- Take an item off a spec's list. When nothing else in its slot holds its rank,
+-- the items below it in that slot move up one (2nd becomes best, 3rd becomes 2nd).
+function B.Drop(itemID, specKey)
+    local rank = B.Get(itemID)[specKey]
+    if not rank then return false end
+    local slot = BisSlot(itemID)
+    local ok, why = B.Set(itemID, specKey, false)
+    if not ok then return false, why end
+    local below, taken = {}, false
+    for id, text in pairs(B.Store()) do
+        local r = B.Parse(text)[specKey]
+        if r and BisSlot(id) == slot then
+            if r == rank then taken = true elseif r > rank then below[#below + 1] = { id = id, rank = r } end
+        end
+    end
+    if not taken and slot ~= "Other" then
+        for _, e in ipairs(below) do B.Set(e.id, specKey, e.rank - 1) end
+    end
+    return true
+end
+
 local function BuildBis(p)
     bp = p
     -- classes, then the specs of the class
@@ -1101,10 +1122,10 @@ local function BuildBis(p)
         row.step:SetPoint("RIGHT", -76, 0)
         row.drop = S.Button(row, "Remove", 62, 18, function()
             if not row.id or not p.spec then return end
-            local ok, why = B.Set(row.id, p.spec, false)
+            local ok, why = B.Drop(row.id, p.spec)
             if not ok and why then ns.Print(why) end
             ns.RefreshBis()
-        end, "Take this item off the list of this spec.")
+        end, "Take this item off the list of this spec. The ones below it in the slot move up.")
         row.drop:SetPoint("RIGHT", -8, 0)
         row:SetScript("OnEnter", function(self)
             if not self.id then return end

@@ -1669,6 +1669,13 @@ do
   for _, e in ipairs(list) do shape[#shape + 1] = e.header or (e.id .. "/" .. e.rank) end
   check(n == 5 and table.concat(shape, " ") == "Head 101/1 102/2 Rings 103/3 Weapons 104/1 Other 105/1", "list by slot: " .. table.concat(shape, " "))
   check(select(2, B.ListFor("MAGE:frost")) == 1 and select(2, B.ListFor("MAGE:arcane")) == 0, "other specs have their own list")
+  -- removing the best of a slot moves the rest up; a slot with two bests keeps its ranks
+  LOC[106] = "INVTYPE_HEAD"; B.Set(106, "MAGE:fire", 3)
+  B.Drop(101, "MAGE:fire")
+  check(B.Get(102)["MAGE:fire"] == 1 and B.Get(106)["MAGE:fire"] == 2 and B.Get(103)["MAGE:fire"] == 3 and B.Get(101)["MAGE:frost"] == 1, "removing the best moves the slot up")
+  LOC[107] = "INVTYPE_HEAD"; B.Set(107, "MAGE:fire", 1)
+  B.Drop(107, "MAGE:fire")
+  check(B.Get(102)["MAGE:fire"] == 1 and B.Get(106)["MAGE:fire"] == 2, "another best stays: nothing moves")
   ns.ToggleMain("bis"); ns.RefreshBis()
   ns.ToggleMain("plus")
   C_Item.GetItemInfoInstant = instant0
