@@ -1010,7 +1010,10 @@ local function BisSlot(id)
 end
 
 -- The list of one spec: slot headings, and under each its items, best first.
-function B.ListFor(specKey)
+-- keep: [itemID] = place on the list as it was last shown. Items in it stay in
+-- that order inside their slot while an officer edits; new ones go under them.
+function B.ListFor(specKey, keep)
+    keep = keep or {}
     local items = {}
     for id, text in pairs(B.Store()) do
         local rank = B.Parse(text)[specKey]
@@ -1018,6 +1021,9 @@ function B.ListFor(specKey)
     end
     table.sort(items, function(a, b)
         if a.slot ~= b.slot then return BIS_PLACE[a.slot] < BIS_PLACE[b.slot] end
+        local ka, kb = keep[a.id], keep[b.id]
+        if ka and kb then return ka < kb end
+        if ka or kb then return ka ~= nil end
         if a.rank ~= b.rank then return a.rank < b.rank end
         return a.id < b.id
     end)
@@ -1063,6 +1069,7 @@ local function BuildBis(p)
             p.class = self.class
             p.spec = (C.CLASS_SPECS[self.class][1] or {}).key
             p.offset = 0
+            p.keep = nil
             ns.RefreshBis()
         end)
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 3, 0) else b:SetPoint("TOPLEFT", 10, 2) end
@@ -1077,6 +1084,7 @@ local function BuildBis(p)
             if not self.spec then return end
             p.spec = self.spec
             p.offset = 0
+            p.keep = nil
             ns.RefreshBis()
         end)
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 10, -24) end
@@ -1151,6 +1159,11 @@ local function BuildBis(p)
     end
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", Wheel)
+    -- coming back to the tab or reopening the window sorts the list again
+    p:HookScript("OnShow", function()
+        p.keep = nil
+        ns.RefreshBis()
+    end)
     p.more = S.Text(p, "GameFontDisableSmall", "RIGHT")
     p.more:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", -4, -2)
     p.empty = S.Text(p, "GameFontDisable", "CENTER")
@@ -1253,7 +1266,11 @@ function ns.RefreshBis()
         if spec then b:SetText((spec.key == p.spec and "|cff40ff40" or "") .. spec.label .. "|r") end
     end
 
-    local list, count = B.ListFor(p.spec)
+    local list, count = B.ListFor(p.spec, p.keep)
+    p.keep = {}
+    for i, e in ipairs(list) do
+        if e.id then p.keep[e.id] = i end
+    end
     p.total = #list
     p.offset = math.max(0, math.min(p.offset or 0, math.max(0, #list - BIS_ROWS)))
     local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo

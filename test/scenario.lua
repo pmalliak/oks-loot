@@ -1669,6 +1669,17 @@ do
   for _, e in ipairs(list) do shape[#shape + 1] = e.header or (e.id .. "/" .. e.rank) end
   check(n == 5 and table.concat(shape, " ") == "Head 101/1 102/2 Rings 103/3 Weapons 104/1 Other 105/1", "list by slot: " .. table.concat(shape, " "))
   check(select(2, B.ListFor("MAGE:frost")) == 1 and select(2, B.ListFor("MAGE:arcane")) == 0, "other specs have their own list")
+  -- while editing, rows keep their place; a fresh look sorts again
+  do
+    local keep = {}
+    for i, e in ipairs(list) do if e.id then keep[e.id] = i end end
+    B.Set(101, "MAGE:fire", 3)
+    local kept, fresh = {}, {}
+    for _, e in ipairs(B.ListFor("MAGE:fire", keep)) do kept[#kept + 1] = e.header or (e.id .. "/" .. e.rank) end
+    for _, e in ipairs(B.ListFor("MAGE:fire")) do fresh[#fresh + 1] = e.header or (e.id .. "/" .. e.rank) end
+    check(table.concat(kept, " "):find("Head 101/3 102/2", 1, true) and table.concat(fresh, " "):find("Head 102/2 101/3", 1, true), "edited rows keep their place until a fresh look")
+    B.Set(101, "MAGE:fire", 1)
+  end
   -- removing the best of a slot moves the rest up; a slot with two bests keeps its ranks
   LOC[106] = "INVTYPE_HEAD"; B.Set(106, "MAGE:fire", 3)
   B.Drop(101, "MAGE:fire")
