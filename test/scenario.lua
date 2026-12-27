@@ -335,7 +335,7 @@ do
   local my = C.My()
   check(my.v4 and my.potions == nil and my.hours == 4 and my.wph == 4, "new defaults")
   check(C.SPECS[my.spec], "spec from class " .. tostring(my.spec))
-  for key, spec in pairs(C.SPECS) do check(#spec.rows >= 10 and #spec.rows <= 24, "rows of " .. key .. " " .. #spec.rows) end
+  for key, spec in pairs(C.SPECS) do check(#spec.rows >= 30 and #spec.rows <= 50, "rows of " .. key .. " " .. #spec.rows) end
   my.spec, my.hours, my.wph = "WARRIOR:arms", 3, 0
   local function Rows()
     local t = {}
@@ -1745,3 +1745,33 @@ do
   ns.db.bis, ns.db.bisUpdated = nil, nil
 end
 print("ALL OK (bis tooltip)")
+
+-- Consumables: hotfixed recipes and the extra rows
+do
+  local C = ns.Cons
+  local t = C.MADE[13510]
+  check(t[1] == 8846 and t[2] == 20 and t[3] == 13423 and t[4] == 6, "Flask of the Titans: 20 Gromsblood, 6 Stonescale Oil")
+  check(C.MADE[13444][2] == 2 and C.MADE[13444][4] == 1 and C.MADE[12451].quest, "Major Mana Potion is cheaper; quest rows kept")
+  check(C.MADE[260817] ~= nil and C.MADE[10646] ~= nil, "explosives have recipes")
+  for key, spec in pairs(C.SPECS) do
+    local seen, last, okOrder, bombs, mana, ammo = {}, 0, true, 0, false, false
+    for _, row in ipairs(spec.rows) do
+      local g = C.ROW[row.key]
+      local at = C.KIND_ORDER[g.kind]
+      if at < last then okOrder = false end
+      last = at
+      if g.kind == "bomb" or g.kind == "util" or row.key:find("^j_") or row.key == "ammo" then
+        check(not row.on, key .. ": extra row " .. row.key .. " is off at the start")
+      end
+      if g.kind == "bomb" then bombs = bombs + 1 end
+      if row.key == "p_mana20" then mana = true end
+      if row.key == "ammo" then ammo = true end
+    end
+    check(okOrder and bombs == 6, key .. ": kinds stay together, six explosive rows")
+    check(mana == (spec.class ~= "WARRIOR" and spec.class ~= "ROGUE") and ammo == (spec.class == "HUNTER"), key .. ": mana and ammo rows by class")
+  end
+  local my = C.My()
+  check(C.NeedFor(C.ROW.ammo, { charges = 1 }, { hours = 3 }) == 3000 and C.NeedFor(C.ROW.u_cables, {}, my) == 1, "ammo per hour, cables one")
+  check(C.NeedFor(C.ROW.b_sapper, { charges = 1 }, { hours = 3, wph = 0 }) == 6, "explosives count one per pull")
+end
+print("ALL OK (consumables update)")

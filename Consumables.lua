@@ -15,7 +15,11 @@ C.KIND_LABEL = {
     flask = "Flask (one, stays through death)", elixir = "Elixirs and juju (one per row, lost on death)",
     food = "Food and drink (lost on death)", weapon = "Weapon and mage scrolls", world = "Blasted Lands buff (one)",
     potion = "Potions (one per pull)", protect = "Potions (one per pull)",
+    bomb = "Explosives (one per pull, they share a 1 minute cooldown)", util = "Engineering and utility",
+    ammo = "Ammunition",
 }
+-- The order of the kinds on the tab.
+C.KIND_ORDER = { flask = 1, elixir = 2, food = 3, weapon = 4, world = 5, potion = 6, protect = 6, bomb = 7, util = 8, ammo = 9 }
 -- Minutes a buff lasts when the tooltip does not say.
 C.DEFAULT_MINUTES = { flask = 120, elixir = 60, food = 30, weapon = 30, world = 60 }
 
@@ -40,8 +44,8 @@ C.ROW = {
     str_g = R("elixir", "Strength", { 250351, 12451, 9206 }),
     agi = R("elixir", "Agility", { 13452, 9187, 250328 }),
     ap = R("elixir", "Attack power", { 12460, 12820, 246948 }),
-    hparm = R("elixir", "Health and armor", { 250329, 250335, 13445 }),
-    hp = R("elixir", "Health", { 250335, 250329 }),
+    hparm = R("elixir", "Health and armor", { 250329, 250335, 13445, 250334 }),
+    hp = R("elixir", "Health", { 250335, 250329, 250334 }),
     arthas = R("elixir", "Enemy damage taken", { 9088 }),
     phys = R("elixir", "Physical damage", { 247755, 5206 }),
     regen = R("elixir", "Health regen", { 3826, 250336 }),
@@ -54,15 +58,15 @@ C.ROW = {
     crit_i = R("elixir", "2% crit", { 250337, 250338, 250348 }),
     crit_s = R("elixir", "2% crit", { 250348, 250338, 250337 }),
     mp5 = R("elixir", "Mana regen", { 250341, 20007, 250340 }),
-    int = R("elixir", "Intellect", { 9179, 250354, 250353 }),
-    spi = R("elixir", "Spirit", { 250347 }),
+    int = R("elixir", "Intellect", { 9179, 250354, 250353, 13447 }),
+    spi = R("elixir", "Spirit", { 250347, 13447 }),
     heal = R("elixir", "Healing", { 250333 }),
     -- Food: one Well Fed, plus chili, plus one alcohol.
-    f_tank = R("food", "Well Fed", { 250081, 250068, 250070, 250071, 16766 }),
-    f_ptank = R("food", "Well Fed", { 250081, 250068, 13933, 13935 }),
+    f_tank = R("food", "Well Fed", { 250081, 250068, 250070, 250071, 16766, 21023 }),
+    f_ptank = R("food", "Well Fed", { 250081, 250068, 13933, 13935, 21023 }),
     f_str = R("food", "Well Fed", { 20452, 250070, 250071, 250065, 13810 }),
-    f_agi = R("food", "Well Fed", { 250072, 250069, 250070, 250071 }),
-    f_rogue = R("food", "Well Fed", { 250069, 250072, 13934, 13932 }),
+    f_agi = R("food", "Well Fed", { 250072, 250069, 250070, 250071, 238638, 18045 }),
+    f_rogue = R("food", "Well Fed", { 250069, 250072, 13934, 13932, 238638, 18045 }),
     f_sp = R("food", "Well Fed", { 13933, 13935, 13931, 274971 }),
     f_heal = R("food", "Well Fed", { 249870, 249876, 250066 }),
     f_enh = R("food", "Well Fed", { 13928, 250067 }),
@@ -103,7 +107,38 @@ C.ROW = {
     tea = R("potion", "Energy", { 7676 }),
     -- One row for all schools: pick the school the fight needs.
     protect = R("protect", "Magic protection", { 13457, 13459, 13458, 13456, 13461, 13460 }),
+    -- Added 27 December 2026, all unticked at the start. Effects as the Forever item data gives them.
+    -- More juju and crystals.
+    j_guile = R("elixir", "Intellect (juju)", { 12458 }),
+    j_ember = R("elixir", "Fire resistance (juju)", { 12455 }),
+    j_chill = R("elixir", "Frost resistance (juju)", { 12457 }),
+    crystal = R("elixir", "Spirit (crystal)", { 11563 }),
+    j_flurry = R("potion", "Attack speed (juju)", { 12450 }),
+    j_escape = R("potion", "Dodge (juju)", { 12459 }),
+    -- More potions and things with a cooldown.
+    p_mana20 = R("potion", "Mana, 20%", { 282013 }),
+    p_rejuv = R("potion", "Health and mana", { 18253 }),
+    p_allres = R("potion", "All resistances", { 9036 }),
+    p_stone = R("potion", "Immunity", { 13506 }, true),
+    p_elem = R("potion", "Elementals", { 250954 }),
+    tuber = R("potion", "Felwood plants", { 11952, 11951 }),
+    sugar = R("potion", "Tea with Sugar", { 15723 }),
+    -- Explosives: the EZ-Thro and SAF-T ones need no Engineering, the others do.
+    b_sapper = R("bomb", "Sapper (engineers)", { 10646 }),
+    b_bomb = R("bomb", "Bomb with stun", { 260817, 16005 }),
+    b_dyn = R("bomb", "Dynamite", { 260814, 18641, 18588 }),
+    b_nade = R("bomb", "Grenade with stun", { 260816, 15993 }),
+    b_mana = R("bomb", "Mana burn and silence", { 260818, 16040 }),
+    b_holy = R("bomb", "Undead only", { 13180 }),
+    -- Engineering and utility.
+    u_dummy = R("util", "Target dummy (engineers)", { 16023 }),
+    u_cables = R("util", "Jumper cables (engineers)", { 18587 }, true),
+    u_glider = R("util", "Glider (engineers)", { 260825 }, true),
+    u_tele = R("util", "Teleport", { 260830 }, true),
+    -- Hunters: arrows or bullets, in stacks of 200.
+    ammo = R("ammo", "Arrows or bullets", { 274387, 274388 }),
 }
+C.ROW.ammo.perHour = 1000
 
 -- What each spec brings: row keys in list order. "+" = ticked at the start
 -- (what the guides call highly important); the rest is there to tick.
@@ -158,6 +193,9 @@ local SPEC = {
         { "destro", "Destruction", CASTER:format("shadow+ fire") },
     },
 }
+local EXTRA_ALL = "j_ember j_chill j_flurry j_escape p_rejuv p_allres p_stone p_elem tuber sugar "
+    .. "b_sapper b_bomb b_dyn b_nade b_mana b_holy u_dummy u_cables u_glider u_tele"
+local EXTRA_MANA = "j_guile crystal p_mana20"
 C.SPECS = {}        -- ["WARRIOR:prot"] = { key, class, label, rows = { { key, on } } }
 C.CLASS_SPECS = {}  -- [class] = { spec, ... } in talent order
 for class, list in pairs(SPEC) do
@@ -165,13 +203,24 @@ for class, list in pairs(SPEC) do
     for _, def in ipairs(list) do
         local spec = { key = class .. ":" .. def[1], class = class, label = def[2], rows = {} }
         local seen = {}
-        for word in def[3]:gmatch("%S+") do
+        -- every spec also gets the extra rows, unticked: tick what your raid uses
+        local words = def[3] .. " " .. EXTRA_ALL
+        if class ~= "WARRIOR" and class ~= "ROGUE" then words = words .. " " .. EXTRA_MANA end
+        if class == "HUNTER" then words = words .. " ammo" end
+        for word in words:gmatch("%S+") do
             local key, on = word:match("^([%w_]+)(%+?)$")
             if key and C.ROW[key] and not seen[key] then
                 seen[key] = true
                 spec.rows[#spec.rows + 1] = { key = key, on = on == "+" }
             end
         end
+        -- rows of one kind stay together, in the order they were written
+        for i, row in ipairs(spec.rows) do row.at = i end
+        table.sort(spec.rows, function(x, y)
+            local kx, ky = C.KIND_ORDER[C.ROW[x.key].kind] or 99, C.KIND_ORDER[C.ROW[y.key].kind] or 99
+            if kx ~= ky then return kx < ky end
+            return x.at < y.at
+        end)
         C.SPECS[spec.key] = spec
         table.insert(C.CLASS_SPECS[class], spec)
     end
@@ -319,7 +368,7 @@ end
 
 -- Rows ----------------------------------------------------------------------------
 local function Minutes(kind, info)
-    if kind == "potion" or kind == "protect" then return nil end
+    if kind == "potion" or kind == "protect" or kind == "bomb" or kind == "util" or kind == "ammo" then return nil end
     if kind == "flask" then return C.DEFAULT_MINUTES.flask end   -- always 2 hours, whatever else the tooltip mentions
     if info.minutes and info.minutes >= 1 then return info.minutes end
     return C.DEFAULT_MINUTES[kind]
@@ -327,6 +376,7 @@ end
 
 function C.NeedFor(g, info, my)
     if g.one then return 1 end
+    if g.perHour then return math.ceil(my.hours * g.perHour) end      -- ammunition
     local minutes = Minutes(g.kind, info)
     -- A row in a category of your own: by how long it lasts when the tooltip says so, else one.
     if g.kind == "custom" and not minutes then return 1 end
@@ -584,8 +634,9 @@ end
 -- What each consumable is made from, so the tab can compare buying the item
 -- with buying its materials.
 --   C.MADE[item] = { material, count, material, count, ..., made = how many one craft makes }
--- Game facts for WoW: Forever 1.60.1, taken from the recipe list of the
--- NaowhForever professions data. Items that drop or come from vendors are not here.
+-- Game facts for WoW: Forever 1.60.1: the recipe list of the NaowhForever
+-- professions data, with the counts as the game has them since the hotfixes
+-- of 11 and 17 December 2026 (checked against Wowhead's spell data on 27 December). Items that drop or come from vendors are not here.
 C.MADE = {
     [2459] = { 2452, 1, 2450, 1, 3371, 1 },
     [3387] = { 8839, 2, 8845, 1, 8925, 1 },
@@ -596,42 +647,55 @@ C.MADE = {
     [5634] = { 6370, 2, 3820, 1, 3372, 1 },
     [6373] = { 6371, 2, 3356, 1, 3372, 1 },
     [7676] = { 2452, 1, 159, 1 },
+    [9036] = { 3358, 1, 8831, 1, 8925, 1 },
     [9088] = { 8836, 1, 8839, 1, 8925, 1 },
     [9155] = { 8839, 1, 3821, 1, 8925, 1 },
     [9179] = { 8839, 1, 3358, 1, 8925, 1 },
     [9187] = { 8838, 1, 3821, 1, 8925, 1 },
     [9206] = { 8838, 1, 8846, 1, 8925, 1 },
     [9224] = { 8846, 1, 8845, 1, 8925, 1 },
-    [9264] = { 8845, 3, 8925, 1 },
+    [9264] = { 8845, 2, 8925, 1 },
+    [10646] = { 4338, 1, 10505, 3, 10560, 1 },
     [12217] = { 12037, 1, 4402, 1, 2692, 1 },
     [12404] = { 12365, 1 },
     [12643] = { 12365, 1 },
-    [13442] = { 8846, 3, 8925, 1 },
-    [13443] = { 8838, 2, 8839, 2, 8925, 1 },
-    [13444] = { 13463, 3, 13467, 2, 8925, 1 },
+    [13442] = { 8846, 2, 8925, 1 },
+    [13443] = { 8838, 1, 8839, 1, 8925, 1 },
+    [13444] = { 13463, 2, 13467, 1, 8925, 1 },
     [13445] = { 13423, 2, 8838, 1, 8925, 1 },
     [13446] = { 8925, 1, 3713, 3, 13464, 1 },
+    [13447] = { 13463, 1, 13466, 2, 8925, 1 },
     [13452] = { 13465, 2, 13466, 2, 8925, 1 },
-    [13454] = { 13463, 3, 13465, 1, 8925, 1 },
+    [13454] = { 13463, 2, 13465, 1, 8925, 1 },
     [13455] = { 13423, 3, 10620, 1, 8925, 1 },
     [13456] = { 7070, 1, 13463, 1, 8925, 1 },
     [13457] = { 7068, 1, 13463, 1, 8925, 1 },
     [13458] = { 7067, 1, 13463, 1, 8925, 1 },
     [13459] = { 3824, 1, 13463, 1, 8925, 1 },
     [13461] = { 11176, 1, 13463, 1, 8925, 1 },
-    [13510] = { 8846, 30, 13423, 10, 13468, 1, 8925, 1 },
-    [13511] = { 13463, 30, 13467, 10, 13468, 1, 8925, 1 },
-    [13512] = { 13463, 30, 13465, 10, 13468, 1, 8925, 1 },
-    [13513] = { 13467, 30, 13465, 10, 13468, 1, 8925, 1 },
+    [13506] = { 13423, 30, 13465, 10, 13468, 1, 8925, 1 },
+    [13510] = { 8846, 20, 13423, 6, 13468, 1, 8925, 1 },
+    [13511] = { 13463, 20, 13467, 6, 13468, 1, 8925, 1 },
+    [13512] = { 13463, 20, 13465, 6, 13468, 1, 8925, 1 },
+    [13513] = { 13467, 20, 13465, 6, 13468, 1, 8925, 1 },
     [13928] = { 13755, 1, 3713, 1 },
     [13931] = { 13759, 1, 159, 1 },
     [13932] = { 13760, 1 },
     [13933] = { 13888, 1, 159, 1 },
     [13934] = { 13893, 1, 2692, 1, 3713, 1 },
     [13935] = { 13889, 1, 3713, 1 },
+    [15993] = { 15994, 1, 12359, 3, 15992, 3, 14047, 3, made = 3 },
+    [16005] = { 15994, 2, 11371, 1, 15992, 3, 14047, 3, made = 3 },
+    [16023] = { 10561, 1, 16000, 1, 15994, 2, 6037, 1, 8170, 2, 14047, 4 },
+    [16040] = { 16006, 1, 12359, 3, 14047, 1, made = 3 },
     [16766] = { 7974, 2, 2692, 1, 1179, 1, made = 2 },
     [17708] = { 3819, 2, 3358, 1, 3372, 1 },
+    [18045] = { 12208, 1, 3713, 1 },
+    [18253] = { 10286, 1, 13464, 4, 13463, 4, 18256, 1 },
     [18262] = { 7067, 2, 12365, 3 },
+    [18587] = { 15994, 2, 18631, 2, 7191, 2, 14227, 2, 7910, 2 },
+    [18588] = { 10505, 1, 4306, 1, 260801, 1 },
+    [18641] = { 15992, 2, 14047, 3, made = 2 },
     [20007] = { 13463, 1, 13466, 2, 8925, 1 },
     [20008] = { 13467, 2, 13465, 2, 10286, 2, 8925, 1 },
     [20452] = { 20424, 1, 3713, 1 },
@@ -640,9 +704,11 @@ C.MADE = {
     [20747] = { 11176, 1, 8831, 1, 8925, 1 },
     [20749] = { 14344, 2, 4625, 3, 18256, 1 },
     [20750] = { 16204, 3, 4625, 2, 8925, 1 },
+    [21023] = { 2692, 1, 9061, 1, 8150, 1, 21024, 1, made = 5 },
     [21546] = { 6371, 3, 4625, 3, 8925, 1 },
+    [238638] = { 12203, 2, 239016, 1, made = 2 },
     [241650] = { 8925, 1, 13466, 1, 730, 1 },
-    [246948] = { 3819, 4, 8846, 2, 3372, 1 },
+    [246948] = { 3819, 4, 8846, 1, 3372, 1 },
     [247755] = { 765, 1, 3371, 1 },
     [249870] = { 8766, 1, 13465, 2 },
     [249876] = { 8766, 1, 3713, 4, 8146, 1 },
@@ -655,34 +721,44 @@ C.MADE = {
     [250071] = { 5471, 3, 3713, 4 },
     [250072] = { 12202, 3, 3713, 2 },
     [250081] = { 7974, 3, 3713, 4 },
-    [250328] = { 13463, 3, 8846, 2, 8925, 1 },
-    [250329] = { 13464, 2, 8838, 4, 8925, 1 },
-    [250333] = { 8836, 3, 8831, 1, 8925, 1 },
-    [250335] = { 8838, 4, 8925, 1 },
-    [250336] = { 13464, 3, 13463, 2, 8925, 1 },
-    [250337] = { 13463, 4, 13465, 2, 18256, 1 },
-    [250338] = { 13463, 4, 13464, 2, 18256, 1 },
+    [250328] = { 13463, 3, 8846, 1, 8925, 1 },
+    [250329] = { 13464, 2, 8838, 2, 8925, 1 },
+    [250333] = { 8836, 2, 8831, 1, 8925, 1 },
+    [250334] = { 3821, 4, 3372, 1 },
+    [250335] = { 8838, 3, 8925, 1 },
+    [250336] = { 13464, 3, 13463, 1, 8925, 1 },
+    [250337] = { 13463, 3, 13465, 2, 8925, 1 },
+    [250338] = { 13463, 3, 13464, 2, 8925, 1 },
     [250340] = { 3356, 3, 3371, 1 },
-    [250341] = { 8839, 3, 8836, 2, 8925, 1 },
+    [250341] = { 8839, 2, 8836, 1, 8925, 1 },
     [250342] = { 3356, 4, 3372, 1 },
-    [250343] = { 13464, 4, 8838, 2, 8925, 1 },
-    [250347] = { 8836, 3, 8831, 2, 8925, 1 },
-    [250348] = { 13463, 3, 8846, 1, 8925, 1 },
-    [250351] = { 8846, 3, 8839, 1, 8925, 1 },
+    [250343] = { 13464, 3, 8838, 1, 8925, 1 },
+    [250347] = { 8836, 2, 8831, 2, 8925, 1 },
+    [250348] = { 13463, 2, 8846, 1, 8925, 1 },
+    [250351] = { 8846, 2, 8839, 1, 8925, 1 },
     [250353] = { 3356, 3, 3372, 1 },
     [250354] = { 3358, 3, 3372, 1 },
     [250936] = { 3819, 2, 3358, 2, 3372, 1 },
-    [250937] = { 13463, 2, 13465, 1, 18256, 1 },
-    [250943] = { 13466, 3, 8839, 2, 18256, 1 },
-    [250949] = { 13463, 3, 8838, 1, 18256, 1 },
+    [250937] = { 13463, 2, 13465, 1, 8925, 1 },
+    [250943] = { 13466, 2, 8839, 2, 8925, 1 },
+    [250949] = { 13463, 2, 8838, 1, 8925, 1 },
     [250950] = { 8846, 3, 13466, 2, 8925, 1 },
     [250951] = { 8845, 2, 3369, 2, 8925, 1 },
     [250953] = { 13465, 2, 4625, 2, 8925, 1 },
+    [250954] = { 4625, 2, 3819, 2, 8925, 1 },
     [250955] = { 8846, 2, 13466, 2, 18256, 1 },
+    [260814] = { 15992, 2, 14047, 3, 260813, 1 },
+    [260816] = { 15994, 1, 12359, 3, 15992, 3, 14047, 3, 260815, 1 },
+    [260817] = { 15994, 2, 11371, 1, 15992, 3, 14047, 3, 260815, 1 },
+    [260818] = { 16006, 1, 12359, 3, 14047, 1, 260815, 1 },
+    [260825] = { 249431, 2, 249726, 2, 249429, 8, 12359, 6 },
+    [260830] = { 238786, 1, 260813, 2 },
     [274273] = { 248822, 1, 248821, 12, 13464, 9, 18256, 1 },
     [274274] = { 248822, 1, 248821, 18, 13465, 6, 18256, 1 },
     [274275] = { 248822, 1, 248823, 12, 13463, 9, 18256, 1 },
     [274276] = { 248822, 1, 248823, 18, 13467, 6, 18256, 1 },
+    [274387] = { 251291, 8, 17056, 5, 7069, 1, made = 200 },
+    [274388] = { 251291, 8, 12365, 8, 7067, 1, made = 200 },
     [274971] = { 730, 2, 12206, 1, 2692, 1 },
 }
 
