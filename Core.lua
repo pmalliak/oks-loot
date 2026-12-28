@@ -1046,6 +1046,28 @@ function ns.RemoveRoll(key)
     Changed()
 end
 
+-- Do I already own this item (worn, in my bags or in my bank)?
+function ns.OwnsItem(itemID)
+    itemID = tonumber(itemID)
+    if not itemID or itemID == 0 then return false end
+    local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+    if not count then return false end
+    local ok, n = pcall(count, itemID, true)
+    return ok and type(n) == "number" and not IsSecret(n) and n > 0 or false
+end
+
+-- A player's addon said they already have the item being rolled.
+function ns.OnOwn(sender)
+    local s = ns.session
+    local m = ns.FindMember(sender)
+    if not s or not m then return end
+    s.owns = s.owns or {}
+    if s.owns[m.key] then return end
+    s.owns[m.key] = m.name
+    if ns.BoardOwn then ns.BoardOwn(m.name) end
+    Changed()
+end
+
 -- simple: a plain Roll / Pass roll instead of the loot options.
 function ns.StartRoll(link, simple)
     if not ns.CanEdit() then
@@ -1066,17 +1088,72 @@ function ns.StartRoll(link, simple)
         link = link, itemID = tonumber(link:match("|Hitem:(%d+)")),
         ends = GetTime() + secs, open = true, rolls = {}, ignored = 0, passed = {},
         simple = simple and true or nil,
+        hidden = ns.db.hideRolls and true or nil,   -- nobody sees a roll before the roll closes
     }
+    if ns.session.hidden then ns.HoldRolls(secs) end
+    if ns.OwnsItem(ns.session.itemID) then ns.OnOwn(ns.MyName()) end
     ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
     if ns.SendStart then ns.SendStart(link, secs) end
     if ns.SendTable then ns.SendTable() end
     if ns.ShowRollWindow then ns.ShowRollWindow() end
 end
 
+-- Hidden rolls: the real /roll lines are kept out of chat while a roll is open and
+-- printed, word for word, when it closes. Nobody can pick an option after seeing
+-- what the others rolled, and everyone can still check the game's own lines.
+ns.heldRolls = {}
+function ns.RollsHidden()
+    local s = ns.session
+    return s and s.hidden and not s.revealed and true or false
+end
+
+function ns.ReleaseRolls()
+    ns.holdUntil = nil
+    local q = ns.heldRolls
+    ns.heldRolls = {}
+    if #q == 0 then return end
+    Print("The rolls, as the game sent them:")
+    for _, line in ipairs(q) do DEFAULT_CHAT_FRAME:AddMessage(line, 1, 1, 0) end
+end
+
+function ns.HoldRolls(secs)
+    local untilT = GetTime() + (secs or 30) + 4
+    ns.holdUntil = untilT
+    -- never keep lines for ever if the end of the roll gets lost
+    C_Timer.After((secs or 30) + 4.2, function()
+        if ns.holdUntil == untilT and GetTime() >= untilT - 0.5 then ns.ReleaseRolls() end
+    end)
+end
+
+-- A chat filter: true keeps the line out of the chat window. Your own roll stays.
+function ns.RollFilter(_, _, msg)
+    if not ns.holdUntil or GetTime() >= ns.holdUntil then return false end
+    if IsSecret(msg) or type(msg) ~= "string" then return false end
+    local who = msg:match(ns.RollPattern())
+    if not who then return false end
+    if ns.Key(who) == ns.Key(ns.MyName()) then return false end
+    -- the filter runs once for every chat window that shows the line
+    local last = ns.heldRolls[#ns.heldRolls]
+    if not (last == msg and ns.heldAt == GetTime()) then
+        ns.heldRolls[#ns.heldRolls + 1] = msg
+        ns.heldAt = GetTime()
+    end
+    return true
+end
+do
+    local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+    if add then pcall(add, "CHAT_MSG_SYSTEM", ns.RollFilter) end
+end
+
 function ns.StopRoll()
     local s = ns.session
     if s and s.open then
         s.open, s.only = false, nil
+        if s.hidden and not s.revealed then
+            if ns.RevealBoard then ns.RevealBoard() end
+            s.revealed = true
+        end
+        ns.ReleaseRolls()
         if ns.SendClosed then ns.SendClosed() end
         Changed()
     end
@@ -1097,6 +1174,7 @@ end
 function ns.CancelRoll()
     if ns.session then
         ns.session = nil
+        ns.ReleaseRolls()
         if ns.SendEnd then ns.SendEnd() end
         Changed()
     end
@@ -1438,6 +1516,7 @@ local function LoadDB()
     db.rankFix = true
     if db.minimap == nil then db.minimap = true end
     if db.rollSeconds == nil then db.rollSeconds = 30 end
+    if db.hideRolls == nil then db.hideRolls = true end
     if db.raidWarning == nil then db.raidWarning = true end
     if db.addPlusOne == nil then db.addPlusOne = true end
     if db.popup == nil then db.popup = true end
@@ -1478,6 +1557,7 @@ f:SetScript("OnEvent", function(_, event, a1, ...)
         C_Timer.After(20, function()
             if ns.RequestSync and IsInGuild and IsInGuild() then ns.RequestSync(true) end
         end)
+        C_Timer.After(28, function() if ns.Bis then ns.Bis.Announce() end end)
     elseif (event == "LOOT_OPENED" or event == "LOOT_CLOSED" or event == "LOOT_SLOT_CLEARED") and ns.db then
         if event == "LOOT_OPENED" then ns.AutoLoot() end
         if ns.session then Changed() end      -- the Award button shows whether it can hand the item over
@@ -1597,6 +1677,9 @@ SlashCmdList.OKSLOOT = function(input)
     elseif cmd == "ench" or cmd == "enchants" then
         if rest == "scan" and ns.Ench then
             Print(("Enchant recipes read from this character: %d."):format(ns.Ench.Refresh() or 0))
+        elseif rest:lower():find("^forget%s") and ns.Ench then
+            local gone = ns.Ench.Forget(rest:match("^%S+%s+(.-)%s*$"))
+            Print(gone and (gone .. " is off the enchanter list.") or "Nobody with that name is on the enchanter list.")
         elseif ns.ToggleMain then ns.ToggleMain("ench") end
     elseif cmd == "buy" then
         if ns.Market and ns.Market.ToggleBuy then ns.Market.ToggleBuy() end

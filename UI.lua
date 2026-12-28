@@ -146,6 +146,10 @@ local function RefreshRoll()
     end
 
     local list = ns.SortedRolls()
+    -- Hidden rolls: while the roll is open the master looter sees no more than the raid.
+    local hiding = ns.RollsHidden()
+    local answered = hiding and list or nil
+    if hiding then list = {} end
     roll.list = list
     -- Follow the top roll until the master looter picks someone by hand.
     if not roll.manualSelect or not Selected() then
@@ -157,8 +161,9 @@ local function RefreshRoll()
     -- Under the rolls: who passed, and once the roll is closed who gave no answer.
     local ghosts = {}
     for key, name in pairs(s.passed) do
-        if not s.rolls[key] then ghosts[#ghosts + 1] = { name = name, state = "Passed" } end
+        if not s.rolls[key] then ghosts[#ghosts + 1] = { name = name, state = hiding and "Answered" or "Passed" } end
     end
+    for _, r in ipairs(answered or {}) do ghosts[#ghosts + 1] = { name = r.name, state = "Answered" } end
     if not s.open and not s.only then
         local _, silent = ns.PassInfo(s)
         for _, name in ipairs(silent) do ghosts[#ghosts + 1] = { name = name, state = "Timed out" } end
@@ -180,7 +185,8 @@ local function RefreshRoll()
             row.cat:SetTextColor(c[1], c[2], c[3])
             row.plus:SetText(r.hasPool and (r.plus > 0 and ("+" .. r.plus) or "0") or "")
             row.roll:SetText(r.roll)
-            row.flag:SetText(r.tie and "|cffff6060tie|r" or (r.rerolled and "|cff999999rerolled|r" or ""))
+            row.flag:SetText(r.tie and "|cffff6060tie|r" or (s.owns and s.owns[r.key] and "|cffffb060has it|r")
+                or (r.rerolled and "|cff999999rerolled|r" or ""))
             if r.tie then anyTie = true end
             local sel = r.key == roll.selectedKey
             S.Fill(row, sel and { 0.2, 0.17, 0.13, 1 } or S.PANEL)
@@ -194,10 +200,12 @@ local function RefreshRoll()
             row.name:SetText(g.name)
             row.name:SetTextColor(cr * 0.65, cg * 0.65, cb * 0.65)
             row.cat:SetText(g.state)
-            if g.state == "Passed" then row.cat:SetTextColor(0.6, 0.6, 0.6) else row.cat:SetTextColor(1, 0.56, 0.38) end
+            if g.state == "Passed" then row.cat:SetTextColor(0.6, 0.6, 0.6)
+            elseif g.state == "Answered" then row.cat:SetTextColor(0.55, 0.75, 1)
+            else row.cat:SetTextColor(1, 0.56, 0.38) end
             row.plus:SetText("")
             row.roll:SetText("")
-            row.flag:SetText("")
+            row.flag:SetText(s.owns and s.owns[row.ghostKey] and "|cffffb060has it|r" or "")
             S.Fill(row, { S.PANEL[1] * 0.7, S.PANEL[2] * 0.7, S.PANEL[3] * 0.7, S.PANEL[4] })
             S.Edge(row, S.EDGE)
             row:Show()
@@ -555,6 +563,8 @@ local function RefreshOptions()
     op.key:Refresh()
     op.popup:SetChecked(ns.db.popup)
     op.board:SetChecked(ns.db.board)
+    op.hide:SetChecked(ns.db.hideRolls)
+    op.bisTip:SetChecked(ns.db.bisTooltip and true or false)
     op.plusDefault:SetChecked(ns.db.addPlusOne)
     if not op.secs:HasFocus() then op.secs:SetText(ns.db.rollSeconds) end
     if not op.de:HasFocus() then op.de:SetText(ns.db.disenchanter or "") end
@@ -585,6 +595,7 @@ local function RefreshRaider()
     rp.minimap:SetChecked(ns.db.minimap)
     rp.lock:SetChecked(ns.db.lockWindows)
     rp.board:SetChecked(ns.db.board)
+    rp.bisTip:SetChecked(ns.db.bisTooltip and true or false)
     rp.look:SetText(ns.LookText())
     local officer = ns.AmOfficer()
     rp.ml:SetShown(officer)
@@ -631,6 +642,7 @@ RefreshMain = function()
     elseif main.tab == "history" then RefreshHistory()
     elseif main.tab == "cons" then if ns.RefreshCons then ns.RefreshCons() end
     elseif main.tab == "ench" then if ns.RefreshEnch then ns.RefreshEnch() end
+    elseif main.tab == "bis" then if ns.RefreshBis then ns.RefreshBis() end
     elseif master then RefreshOptions()
     else RefreshRaider() end
 end
@@ -1245,6 +1257,7 @@ local function BuildOptionsPane(op)
     end, true)
     op.secs:SetPoint("TOPLEFT", 208, y - 92)
     op.secs.restore = function() return ns.db.rollSeconds end
+    op.hide = Toggle(op, "Hide rolls until the roll closes", 14, y - 118, function(_, on) ns.db.hideRolls = on end)
 
     Section(op, "Roll popup", RX, y, 290)
     op.popup = Toggle(op, "Show the roll popup when someone rolls out", RX + 4, y - 22, function(_, on) ns.db.popup = on end)
@@ -1255,8 +1268,9 @@ local function BuildOptionsPane(op)
     Section(op, "Window", RX, y - 90, 290)
     op.minimap = Toggle(op, "Minimap button", RX + 4, y - 112, function(_, on) ns.SetMinimap(on) end)
     op.lock = Toggle(op, "Lock the windows", RX + 140, y - 112, function(_, on) ns.db.lockWindows = on end)
+    op.bisTip = Toggle(op, "Show BiS specs in item tooltips", RX + 4, y - 132, function(_, on) ns.db.bisTooltip = on end)
     op.look = S.Button(op, "Look: Auto", 110, 20, NextLook, LOOK_TIP)
-    op.look:SetPoint("TOPLEFT", RX + 4, y - 132)
+    op.look:SetPoint("LEFT", test, "RIGHT", 8, 0)   -- beside Test popup, as in the raider pane; y - 132 holds the BiS switch
 
     y = y - 160
     Section(op, "Awarding", 10, y, 600)
@@ -1342,7 +1356,7 @@ local function BuildMain()
 
     main.panes, main.tabs = {}, {}
     local prev
-    for _, t in ipairs({ { "plus", "+1s" }, { "history", "History" }, { "cons", "Consumables" }, { "ench", "Enchants" }, { "options", "Options" } }) do
+    for _, t in ipairs({ { "plus", "+1s" }, { "history", "History" }, { "cons", "Consumables" }, { "ench", "Enchants" }, { "bis", "BiS" }, { "options", "Options" } }) do
         local key = t[1]
         local tab = S.Tab(main, t[2], function() main.tab = key; RefreshMain() end)
         if prev then tab:SetPoint("LEFT", prev, "RIGHT", 4, 0) else tab:SetPoint("TOPLEFT", 8, -28) end
@@ -1364,6 +1378,7 @@ local function BuildMain()
     BuildOptionsPane(main.optPane)
     if ns.BuildConsPane then ns.BuildConsPane(main.panes.cons) end
     if ns.BuildEnchPane then ns.BuildEnchPane(main.panes.ench) end
+    if ns.BuildBisPane then ns.BuildBisPane(main.panes.bis) end
 
     -- Raider settings: only what a raider needs. Loot options come from the officers.
     local rp = CreateFrame("Frame", nil, main)
@@ -1379,6 +1394,7 @@ local function BuildMain()
     test:SetPoint("TOPLEFT", 14, -66)
     rp.look = S.Button(rp, "Look: Auto", 90, 20, NextLook, LOOK_TIP)
     rp.look:SetPoint("LEFT", test, "RIGHT", 8, 0)
+    rp.bisTip = Toggle(rp, "Show BiS specs in item tooltips", 210, -69, function(_, on) ns.db.bisTooltip = on end)
     local h2 = S.Text(rp, "GameFontNormal"); h2:SetPoint("TOPLEFT", 10, -104); h2:SetText("Loot options (set by the loot officers)")
     rp.opts = S.Text(rp, "GameFontHighlightSmall"); rp.opts:SetPoint("TOPLEFT", 14, -122); rp.opts:SetWidth(400)
     -- one option per line: let the text run over several lines

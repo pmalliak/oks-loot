@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.24.0
+
+- Consumables: recipe costs follow the hotfixes of 11 and 17 December. Flasks now take 20 and 6 herbs, and many potions and elixirs take fewer herbs or a Crystal Vial instead of an Imbued Vial (26 recipes changed).
+- Consumables: new rows for every spec, all unticked at the start. Explosives (sapper, bombs, dynamite, grenades, mana bomb; the EZ-Thro and SAF-T ones need no Engineering), more potions (Major Rejuvenation, Magic Resistance, Petrification, Elemental Purging), engineering items (Field Repair Bot 74A, target dummy, jumper cables, glider, SAF-T Teleport) and hunter ammunition.
+- Enchants: someone without Enchanting no longer shows under "Guild enchanters with the recipe". Opening another player's Enchanting link made the addon read that player's recipes as your own. `/okl ench forget Name` takes a name off your list at once.
+- Consumables: jujus and Demonic Rune are no longer listed. The tab only lists things you can buy or make from bought materials.
+- Consumables: new alternatives to pick in existing rows: Elixir of Fortitude, Elixir of the Sages, Dirge's Kickin' Chimaerok Chops, Filet o' Flank and Tender Wolf Steak.
+- Hidden rolls (Options, Rolling out, on by default): while a roll is open nobody sees what the others rolled or which option they picked, only that they answered. The rolls are still the game's own /roll. When the roll closes they are revealed one by one, the best one last.
+- The game's /roll lines are kept out of your chat while the roll is open and printed word for word when it closes, so everyone can check them. Your own roll always shows.
+- The master looter's roll window shows only "Answered" until the roll closes.
+- Test popup shows the reveal.
+- Enchants: the Change list of a two-hand weapon also offers the one-hand weapon enchants, which work on a two-hander too.
+- BiS tab: pick an item and tick the specs it is best in slot for (loot officers only, everyone can look). When the item is rolled out, the popup shows "BiS: ..." with those specs, from the list of whoever rolls it out. The addon itself ships no list.
+- The BiS tab is now a list: pick a class and a spec and see its items by slot in two columns like the character sheet, marked Best, 2nd or 3rd, with the item tooltip on hover. Officers step or remove an item in its row and add items at the bottom. Removing an item moves the ones below it in that slot up one. Rows keep their place while you edit, and sort again when you switch spec or tab or reopen the window.
+- New setting "Show BiS specs in item tooltips", off by default: hovering any item shows which specs it is on the list for.
+- The popup tells you when the rolled item is on your own spec's list: a small tag on the item icon reads BiS, 2nd or 3rd in green, yellow or orange, the icon border takes that colour, and a sound plays. Your spec is the one picked on the Consumables or Enchants tab.
+- BiS ranks: a spec button steps through best, 2nd, 3rd and off, and the popup shows them as "BiS: ...   2nd: ...   3rd: ...". The BiS tab has a paste box to import a list made outside the game.
+- The BiS list is shared with the guild by itself: the newest list of a loot officer reaches everyone online, and the others when they log in.
+- "has it": when an item is rolled out, each player's addon checks whether they already own it (worn, bags or bank) and the popup and the roll window mark their name. Works for tier pieces like any other item.
+
 ## 0.23.4
 
 - Enchants: the Argent Dawn shoulder mantles now say what they need. A single resistance mantle needs Revered and 10 Argent Dawn Valor Tokens, the Chromatic one needs Exalted and 25. The standing is green when your character has it and red when it does not.

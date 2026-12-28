@@ -657,6 +657,7 @@ local function SlotMenu(owner, row)
     local list = E.BY_SLOT[row.slot] or {}
     local kits = E.KIT_SLOTS[row.slot] and E.KITS or {}
     local libs = E.LIB_SLOTS[row.slot] and E.LIBS or {}
+    local also = E.AlsoList(row.slot)     -- one-hand enchants for a two-hander
     local spec = C.My().spec
     local function set(e) E.Pick(spec, row.slot, e.id); ns.RefreshEnch() end
     if MenuUtil and MenuUtil.CreateContextMenu then
@@ -677,6 +678,11 @@ local function SlotMenu(owner, row)
                 root:CreateTitle(row.slot .. ": Enchanting")
                 for _, e in ipairs(list) do add(e) end
             end
+            if #also > 0 then
+                if #list > 0 then root:CreateDivider() end
+                root:CreateTitle("One-hand weapon enchants (they work on a two-hander too)")
+                for _, e in ipairs(also) do add(e) end
+            end
             if #kits > 0 then
                 if #list > 0 then root:CreateDivider() end
                 root:CreateTitle(row.slot .. ": armor kits (Leatherworking)")
@@ -692,6 +698,7 @@ local function SlotMenu(owner, row)
         -- No menu API: each click steps to the next one of the slot.
         local all = {}
         for _, e in ipairs(list) do all[#all + 1] = e end
+        for _, e in ipairs(also) do all[#all + 1] = e end
         for _, e in ipairs(kits) do all[#all + 1] = e end
         for _, e in ipairs(libs) do all[#all + 1] = e end
         local at = 0
@@ -956,5 +963,431 @@ function ns.RefreshEnch()
     else
         p.total:SetText(("%d ticked. Materials still to buy: %s%s"):format(count, M.Money(total),
             unknown and " |cffff8040+ some without a price|r" or ""))
+    end
+end
+
+---------------------------------------------------------------------------
+-- BiS tab: pick an item, tick the specs it is best in slot for (officers).
+-- Everyone can look; the popup shows the specs when the item is rolled out.
+---------------------------------------------------------------------------
+local B = ns.Bis
+local bp
+
+local function BisItemText(id)
+    local name, link
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if getInfo then
+        local ok, n, l = pcall(getInfo, id)
+        if ok then name, link = n, l end
+    end
+    return link or name or ("item " .. id)
+end
+
+-- Slots in the order of the character sheet, from the item's own equip place.
+local BIS_SLOT = {
+    INVTYPE_HEAD = "Head", INVTYPE_NECK = "Neck", INVTYPE_SHOULDER = "Shoulders", INVTYPE_CLOAK = "Back",
+    INVTYPE_CHEST = "Chest", INVTYPE_ROBE = "Chest", INVTYPE_WRIST = "Wrist", INVTYPE_HAND = "Hands",
+    INVTYPE_WAIST = "Waist", INVTYPE_LEGS = "Legs", INVTYPE_FEET = "Feet", INVTYPE_FINGER = "Rings",
+    INVTYPE_TRINKET = "Trinkets", INVTYPE_WEAPON = "One-hand", INVTYPE_WEAPONMAINHAND = "One-hand",
+    INVTYPE_2HWEAPON = "Two-hand", INVTYPE_WEAPONOFFHAND = "Off hand", INVTYPE_HOLDABLE = "Off hand",
+    INVTYPE_SHIELD = "Off hand", INVTYPE_RANGED = "Ranged and relic", INVTYPE_RANGEDRIGHT = "Ranged and relic",
+    INVTYPE_THROWN = "Ranged and relic", INVTYPE_RELIC = "Ranged and relic",
+}
+local BIS_SLOTS = { "Head", "Neck", "Shoulders", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet",
+    "Rings", "Trinkets", "One-hand", "Two-hand", "Off hand", "Ranged and relic", "Other" }
+local BIS_PLACE = {}
+for i, name in ipairs(BIS_SLOTS) do BIS_PLACE[name] = i end
+local BIS_ROWS, BIS_ROW_H, BIS_COL_W = 19, 20, 296
+-- which side of the character sheet a slot is on
+local BIS_RIGHT = { Hands = true, Waist = true, Legs = true, Feet = true, Rings = true, Trinkets = true,
+    ["Off hand"] = true, ["Ranged and relic"] = true, Other = true }
+
+-- Split a spec's list into the left and the right column.
+function B.Columns(list)
+    local left, right, into = {}, {}, nil
+    for _, e in ipairs(list) do
+        if e.header then into = BIS_RIGHT[e.header] and right or left end
+        into[#into + 1] = e
+    end
+    return left, right
+end
+local RANK_TEXT = { "|cff40ff40Best|r", "|cffffd1002nd|r", "|cffff9a403rd|r" }
+
+local function BisSlot(id)
+    local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if instant then
+        local ok, _, _, _, loc = pcall(instant, id)
+        if ok and loc and BIS_SLOT[loc] then return BIS_SLOT[loc] end
+    end
+    return "Other"
+end
+
+-- The list of one spec: slot headings, and under each its items, best first.
+-- keep: [itemID] = place on the list as it was last shown. Items in it stay in
+-- that order inside their slot while an officer edits; new ones go under them.
+function B.ListFor(specKey, keep)
+    keep = keep or {}
+    local items = {}
+    for id, text in pairs(B.Store()) do
+        local rank = B.Parse(text)[specKey]
+        if rank then items[#items + 1] = { id = id, rank = rank, slot = BisSlot(id) } end
+    end
+    table.sort(items, function(a, b)
+        if a.slot ~= b.slot then return BIS_PLACE[a.slot] < BIS_PLACE[b.slot] end
+        local ka, kb = keep[a.id], keep[b.id]
+        if ka and kb then return ka < kb end
+        if ka or kb then return ka ~= nil end
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        return a.id < b.id
+    end)
+    local list, slot = {}, nil
+    for _, it in ipairs(items) do
+        if it.slot ~= slot then
+            slot = it.slot
+            list[#list + 1] = { header = slot }
+        end
+        list[#list + 1] = it
+    end
+    return list, #items
+end
+
+-- Take an item off a spec's list. When nothing else in its slot holds its rank,
+-- the items below it in that slot move up one (2nd becomes best, 3rd becomes 2nd).
+function B.Drop(itemID, specKey)
+    local rank = B.Get(itemID)[specKey]
+    if not rank then return false end
+    local slot = BisSlot(itemID)
+    local ok, why = B.Set(itemID, specKey, false)
+    if not ok then return false, why end
+    local below, taken = {}, false
+    for id, text in pairs(B.Store()) do
+        local r = B.Parse(text)[specKey]
+        if r and BisSlot(id) == slot then
+            if r == rank then taken = true elseif r > rank then below[#below + 1] = { id = id, rank = r } end
+        end
+    end
+    if not taken and slot ~= "Other" then
+        for _, e in ipairs(below) do B.Set(e.id, specKey, e.rank - 1) end
+    end
+    return true
+end
+
+local function BuildBis(p)
+    bp = p
+    -- classes, then the specs of the class
+    p.classes = {}
+    local prev
+    for _, class in ipairs(B.CLASSES) do
+        local b = S.Button(p, B.ClassName(class), 64, 20, function(self)
+            p.class = self.class
+            p.spec = (C.CLASS_SPECS[self.class][1] or {}).key
+            p.offset = 0
+            p.keep = nil
+            ns.RefreshBis()
+        end)
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 3, 0) else b:SetPoint("TOPLEFT", 10, 2) end
+        b.class = class
+        prev = b
+        p.classes[#p.classes + 1] = b
+    end
+    p.specs = {}
+    prev = nil
+    for i = 1, 4 do
+        local b = S.Button(p, "", 110, 20, function(self)
+            if not self.spec then return end
+            p.spec = self.spec
+            p.offset = 0
+            p.keep = nil
+            ns.RefreshBis()
+        end)
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 10, -24) end
+        prev = b
+        p.specs[i] = b
+    end
+    p.count = S.Text(p, "GameFontDisableSmall", "RIGHT"); p.count:SetPoint("TOPRIGHT", -14, -28); p.count:SetWidth(150)
+
+    -- the list
+    local list = CreateFrame("Frame", nil, p)
+    list:SetPoint("TOPLEFT", 10, -52)
+    list:SetPoint("TOPRIGHT", -10, -52)
+    list:SetHeight(BIS_ROWS * BIS_ROW_H)
+    p.list = list
+    p.rows = {}
+    -- a small picture button with a tooltip
+    local function IconButton(parent, texture, tip, onClick)
+        local b = CreateFrame("Button", nil, parent)
+        b:SetSize(14, 14)
+        b.tex = b:CreateTexture(nil, "ARTWORK")
+        b.tex:SetAllPoints()
+        b.tex:SetTexture(texture)
+        if b.tex.SetDesaturated then b.tex:SetDesaturated(true) end     -- grey until the mouse is on it
+        b.tex:SetAlpha(0.45)
+        b:SetScript("OnEnter", function(self)
+            self.tex:SetAlpha(1)
+            if self.tex.SetDesaturated then self.tex:SetDesaturated(false) end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self)
+            self.tex:SetAlpha(0.45)
+            if self.tex.SetDesaturated then self.tex:SetDesaturated(true) end
+            GameTooltip:Hide()
+        end)
+        b:SetScript("OnClick", onClick)
+        return b
+    end
+    -- two columns, like the two sides of the character sheet
+    for i = 1, BIS_ROWS * 2 do
+        local right = i > BIS_ROWS
+        local line = right and (i - BIS_ROWS) or i
+        local row = CreateFrame("Button", nil, list)
+        row:SetSize(BIS_COL_W, BIS_ROW_H - 2)
+        row:SetPoint("TOPLEFT", right and (BIS_COL_W + 8) or 0, -(line - 1) * BIS_ROW_H)
+        row.bg = row:CreateTexture(nil, "BACKGROUND")
+        row.bg:SetAllPoints()
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(16, 16)
+        row.icon:SetPoint("LEFT", 4, 0)
+        row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        row.name = S.Text(row, "GameFontHighlightSmall")
+        row.name:SetPoint("LEFT", 24, 0)
+        row.name:SetWidth(BIS_COL_W - 24 - 78)
+        if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+        row.head = S.Text(row, "GameFontNormalSmall")
+        row.head:SetPoint("LEFT", 4, 0)
+        row.rank = S.Text(row, "GameFontHighlightSmall", "RIGHT")
+        row.rank:SetPoint("RIGHT", -40, 0)
+        row.rank:SetWidth(32)
+        row.step = IconButton(row, "Interface\\Buttons\\UI-RefreshButton", "Change the rank: best, 2nd, 3rd.", function()
+            if not row.id or not p.spec then return end
+            local rank = (B.Get(row.id)[p.spec] or 0) % B.RANKS + 1     -- best, 2nd, 3rd, best...
+            local ok, why = B.Set(row.id, p.spec, rank)
+            if not ok and why then ns.Print(why) end
+            ns.RefreshBis()
+        end)
+        row.step:SetPoint("RIGHT", -22, 0)
+        row.drop = IconButton(row, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", "Remove from this spec's list. The ones below it in the slot move up.", function()
+            if not row.id or not p.spec then return end
+            local ok, why = B.Drop(row.id, p.spec)
+            if not ok and why then ns.Print(why) end
+            ns.RefreshBis()
+        end)
+        row.drop:SetPoint("RIGHT", -4, 0)
+        row:SetScript("OnEnter", function(self)
+            if not self.id then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink("item:" .. self.id)
+            local text = B.Text(B.Keys(self.id))
+            if text ~= "" and not ns.db.bisTooltip then GameTooltip:AddLine("|cffffd100BiS:|r " .. text, 1, 1, 1, true) end
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", GameTooltip_Hide)
+        -- a shift-click puts the item's link in chat, as everywhere in the game
+        row:SetScript("OnClick", function(self)
+            if not self.id or not (IsShiftKeyDown and IsShiftKeyDown()) then return end
+            local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+            local ok, _, link = pcall(getInfo, self.id)
+            if ok and link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+        end)
+        p.rows[i] = row
+    end
+    local function Wheel(_, delta)
+        p.offset = math.max(0, math.min((p.offset or 0) - delta * 3, math.max(0, (p.total or 0) - BIS_ROWS)))
+        ns.RefreshBis()
+    end
+    p:EnableMouseWheel(true)
+    p:SetScript("OnMouseWheel", Wheel)
+    -- coming back to the tab or reopening the window sorts the list again
+    p:HookScript("OnShow", function()
+        p.keep = nil
+        ns.RefreshBis()
+    end)
+    p.more = S.Text(p, "GameFontDisableSmall", "RIGHT")
+    p.more:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", -4, -2)
+    p.empty = S.Text(p, "GameFontDisable", "CENTER")
+    p.empty:SetPoint("TOP", list, "TOP", 0, -60)
+    p.empty:SetWidth(460)
+    if p.empty.SetWordWrap then p.empty:SetWordWrap(true) end
+
+    -- officers: add an item to this spec, import a list, empty the list
+    local by = -52 - BIS_ROWS * BIS_ROW_H - 22
+    local al = S.Text(p, "GameFontHighlightSmall"); al:SetPoint("TOPLEFT", 14, by - 2); al:SetText("Add an item to this spec:")
+    local function Add(text)
+        local id = C.ItemFromText(text)
+        if not id then
+            if tostring(text or ""):match("%S") then ns.Print("No such item. Shift-click an item, drop it on the box, or type its ID.") end
+            return false
+        end
+        local ok, why = B.Set(id, p.spec, B.Get(id)[p.spec] or 1)
+        if not ok and why then ns.Print(why) end
+        p.box:SetText("")
+        p.box:ClearFocus()
+        ns.RefreshBis()
+        return true
+    end
+    p.box = ns.EditBox(p, 200, Add)
+    p.box:SetPoint("TOPLEFT", 160, by)
+    local function Drop()
+        if not GetCursorInfo then return end
+        local kind, id, link = GetCursorInfo()
+        if kind == "item" then
+            if ClearCursor then ClearCursor() end
+            Add(link or tostring(id))
+        end
+    end
+    p.box:SetScript("OnReceiveDrag", Drop)
+    p.box:HookScript("OnMouseDown", Drop)
+    if hooksecurefunc then
+        local function Insert(link)
+            if p:IsVisible() and p.box:HasFocus() and type(link) == "string" then Add(link) end
+        end
+        if ChatFrameUtil and ChatFrameUtil.InsertLink then pcall(hooksecurefunc, ChatFrameUtil, "InsertLink", Insert) end
+        if ChatEdit_InsertLink then pcall(hooksecurefunc, "ChatEdit_InsertLink", Insert) end
+    end
+    local ah = S.Text(p, "GameFontDisableSmall"); ah:SetPoint("LEFT", p.box, "RIGHT", 8, 0)
+    ah:SetText("click the box, then shift-click an item or drop it here")
+
+    local il = S.Text(p, "GameFontHighlightSmall"); il:SetPoint("TOPLEFT", 14, by - 28); il:SetText("Paste a whole list:")
+    p.paste = ns.EditBox(p, 200, function() return true end)
+    p.paste:SetPoint("TOPLEFT", 160, by - 26)
+    if p.paste.SetMaxLetters then p.paste:SetMaxLetters(0) end
+    p.import = S.Button(p, "Import", 70, 20, function()
+        local n, why = B.ImportText(p.paste:GetText(), false)
+        if not n then ns.Print(why) else ns.Print(("BiS list: %d items imported."):format(n)) end
+        p.paste:SetText("")
+        p.paste:ClearFocus()
+        ns.RefreshBis()
+    end, "Adds the pasted list to yours. To start clean, press Remove all first.")
+    p.import:SetPoint("LEFT", p.paste, "RIGHT", 8, 0)
+    p.clear = S.Button(p, "Remove all", 90, 20, function(self)
+        if not self.sure or GetTime() - self.sure > 5 then
+            self.sure = GetTime()
+            self:SetText("Click again")
+            return
+        end
+        self.sure = nil
+        B.Clear()
+        ns.RefreshBis()
+    end, "Empty the whole BiS list, for every spec. Click twice.")
+    p.clear:SetPoint("LEFT", p.import, "RIGHT", 8, 0)
+    p.officerOnly = { al, p.box, ah, il, p.paste, p.import, p.clear }
+    p.note = S.Text(p, "GameFontDisableSmall"); p.note:SetPoint("TOPLEFT", 14, by - 54); p.note:SetWidth(600)
+    if p.note.SetWordWrap then p.note:SetWordWrap(true) end
+end
+ns.BuildBisPane = BuildBis
+
+function ns.RefreshBis()
+    local p = bp
+    if not p then return end
+    local edit = ns.CanEdit()
+    -- first look: my own class and spec
+    if not p.spec then
+        local mine = C.My and C.My().spec
+        local class = mine and mine:match("^(%u+):")
+        if not (class and C.CLASS_SPECS[class] and B.PLACE[mine]) then
+            class = select(2, UnitClass("player"))
+            if not C.CLASS_SPECS[class] then class = B.CLASSES[1] end
+            mine = C.CLASS_SPECS[class][1].key
+        end
+        p.class, p.spec = class, mine
+    end
+    for _, b in ipairs(p.classes) do
+        local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[b.class]
+        local col = cc and ("|cff%02x%02x%02x"):format(cc.r * 255, cc.g * 255, cc.b * 255) or "|cffffffff"
+        b:SetText((b.class == p.class and col or "|cff808080") .. B.ClassName(b.class) .. "|r")
+    end
+    local specs = C.CLASS_SPECS[p.class] or {}
+    for i, b in ipairs(p.specs) do
+        local spec = specs[i]
+        b.spec = spec and spec.key
+        b:SetShown(spec ~= nil)
+        if spec then b:SetText((spec.key == p.spec and "|cff40ff40" or "") .. spec.label .. "|r") end
+    end
+
+    local list, count = B.ListFor(p.spec, p.keep)
+    p.keep = {}
+    for i, e in ipairs(list) do
+        if e.id then p.keep[e.id] = i end
+    end
+    -- the two columns share the real width of the pane
+    local width = p.list.GetWidth and p.list:GetWidth() or 0
+    local col = (width and width > 200) and math.floor((width - 8) / 2) or BIS_COL_W
+    if col ~= p.col then
+        p.col = col
+        for i, row in ipairs(p.rows) do
+            local right = i > BIS_ROWS
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", right and (col + 8) or 0, -((right and (i - BIS_ROWS) or i) - 1) * BIS_ROW_H)
+            row:SetWidth(col)
+            row.name:SetWidth(col - 24 - 74)
+        end
+    end
+    local left, right = B.Columns(list)
+    p.total = math.max(#left, #right)
+    p.offset = math.max(0, math.min(p.offset or 0, math.max(0, p.total - BIS_ROWS)))
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local icon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+    local waiting = false
+    for i, row in ipairs(p.rows) do
+        local e
+        if i > BIS_ROWS then e = right[i - BIS_ROWS + p.offset] else e = left[i + p.offset] end
+        if not e then
+            row.id = nil
+            row:Hide()
+        elseif e.header then
+            row.id = nil
+            row.head:SetText(e.header)
+            row.head:Show()
+            row.name:SetText("")
+            row.rank:SetText("")
+            row.icon:Hide()
+            row.step:Hide()
+            row.drop:Hide()
+            row.bg:SetColorTexture(1, 0.82, 0.2, 0.08)
+            row:Show()
+        else
+            row.id = e.id
+            row.head:Hide()
+            local name, link
+            if getInfo then
+                local ok, n, l = pcall(getInfo, e.id)
+                if ok then name, link = n, l end
+            end
+            if not (link or name) then waiting = true end
+            row.name:SetText(link or name or ("|cff999999item " .. e.id .. " (loading)|r"))
+            local tex
+            if icon then
+                local ok, t = pcall(icon, e.id)
+                if ok then tex = t end
+            end
+            row.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+            row.icon:Show()
+            row.rank:SetText(RANK_TEXT[e.rank] or "")
+            row.step:SetShown(edit)
+            row.drop:SetShown(edit)
+            row.bg:SetColorTexture(S.PANEL[1], S.PANEL[2], S.PANEL[3], (i % 2 == 0) and 0.9 or 0.5)
+            row:Show()
+        end
+    end
+    local below = p.total - p.offset - BIS_ROWS
+    p.more:SetText(below > 0 and ("scroll for " .. below .. " more lines") or (p.offset > 0 and "end of the list" or ""))
+    local total = B.Count()
+    p.empty:SetShown(#list == 0)
+    p.empty:SetText(total == 0 and "The BiS list is empty. A loot officer fills it, and it reaches everyone in the guild by itself."
+        or "Nothing on the list for this spec yet.")
+    p.count:SetText(("%d items for this spec"):format(count))
+    for _, w in ipairs(p.officerOnly) do w:SetShown(edit) end
+    p.clear:SetText("Remove all")
+    p.clear.sure = nil
+    local stamp = ns.db.bisUpdated or 0
+    p.note:SetText(("%d items on the whole list.%s  The list is shared with the guild by itself, and the roll popup shows an item's specs when it is rolled out. Put the mouse on an item for its tooltip and every spec it is listed for."):format(total,
+        stamp > 0 and ("  Last changed " .. date("%d/%m %H:%M", stamp) .. (ns.db.bisFrom and (", from " .. ns.db.bisFrom) or "") .. ".") or ""))
+    -- item names the game has not loaded yet: look again shortly, a few times
+    if waiting and p:IsVisible() and (p.retries or 0) < 8 then
+        p.retries = (p.retries or 0) + 1
+        C_Timer.After(0.6, function() if p:IsVisible() then ns.RefreshBis() end end)
+    elseif not waiting then
+        p.retries = 0
     end
 end

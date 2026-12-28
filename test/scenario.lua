@@ -10,7 +10,7 @@ local function has(pat) for _, m in ipairs(CHAT) do if m:find(pat, 1, true) then
 local function lastAddon() return ADDONMSG[#ADDONMSG] end
 
 -- old 0.2.0 data is dropped cleanly
-OKSLootDB = { plusOnes = { ["Nikos Vale"] = { Need = 1 } }, pos = {} }
+OKSLootDB = { plusOnes = { ["Nikos Vale"] = { Need = 1 } }, pos = {}, hideRolls = false }
 FireEvent("ADDON_LOADED", "OKSLoot")
 check(#ns.db.options == 4 and ns.db.options[1].label == "MS Need" and ns.db.options[4].max == 97, "default options")
 check(next(ns.db.plusOnes) == nil, "old data cleared")
@@ -335,7 +335,7 @@ do
   local my = C.My()
   check(my.v4 and my.potions == nil and my.hours == 4 and my.wph == 4, "new defaults")
   check(C.SPECS[my.spec], "spec from class " .. tostring(my.spec))
-  for key, spec in pairs(C.SPECS) do check(#spec.rows >= 10 and #spec.rows <= 24, "rows of " .. key .. " " .. #spec.rows) end
+  for key, spec in pairs(C.SPECS) do check(#spec.rows >= 25 and #spec.rows <= 45, "rows of " .. key .. " " .. #spec.rows) end
   my.spec, my.hours, my.wph = "WARRIOR:arms", 3, 0
   local function Rows()
     local t = {}
@@ -405,7 +405,10 @@ do
   ITEMS[12451] = { "Juju Power", 46, "Increases Strength by 30 for 30 min." }
   my.wph = 4; my.hours = 4
   local juju = Rows()["str"]
-  check(juju.item.id == 12451 and juju.need == 16 and juju.mats[1].need == 18 and juju.useMats, "juju: 3 e'ko give 3 " .. juju.need .. " " .. juju.mats[1].need)
+  check(not juju or juju.item.id ~= 12451, "no juju in the strength row any more")
+  for key, row in pairs(C.ROW) do
+    for _, id in ipairs(row.items) do check(id < 12450 or id > 12460, "no juju in row " .. key) end
+  end
   my.wph = 0; my.hours = 3; ITEMS[12451] = nil; C.Forget()
   -- oils: 5 charges each
   ITEMS[20750] = { "Wizard Oil", 40, "Use: While applied to target weapon it increases spell damage by up to 24. Lasts for 30 minutes." }
@@ -1394,3 +1397,425 @@ do
   ns.ToggleMain("plus")
 end
 print("ALL OK (enchants)")
+
+-- Hidden rolls: nothing about a roll leaves the master looter before the roll closes
+do
+  local pop = OKSLootPopupFrame
+  ns.CancelRoll(); RunTimers()
+  local raid0, loot0 = RAID, LOOTMETHOD
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" }, { "Nikos", "Vale", "MAGE" },
+    { "Eleni", "Forever EU", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Giorgos", "Ash", "MAGE" } }
+  LOOTMETHOD = { "group" }
+  ns.db.hideRolls = true
+  ns.db.popup, ns.db.board = true, true
+  local LINK2 = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
+  local n0 = #ADDONMSG
+  ns.StartRoll(LINK2); RunTimers()
+  check(ns.session and ns.session.hidden and ns.RollsHidden(), "hidden roll started")
+  check(ADDONMSG[n0 + 1].m == "H" and ADDONMSG[n0 + 2].m:sub(1, 1) == "S", "H goes out before the start message")
+  -- chat filter: other players' roll lines are held, mine is not
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", "Nikos Vale rolls 55 (1-100)") == true, "roll line held")
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", "Nikos Vale rolls 55 (1-100)") == true and #ns.heldRolls == 1, "second chat window does not hold it twice")
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", ns.MyName():match("^[^-]+"):gsub("-", " ") .. " rolls 12 (1-100)") == false, "my own roll stays in chat")
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", "You are now away.") == false, "other system lines pass")
+  local m0 = #ADDONMSG
+  ns.OnSystemMessage("Nikos Vale rolls 55 (1-100)")
+  ns.OnSystemMessage("Kostas Dawn rolls 80 (1-99)")
+  ns.OnPass("Giorgos-Ash"); RunTimers()
+  local leaked, answered = false, 0
+  for i = m0 + 1, #ADDONMSG do
+    local m = ADDONMSG[i].m
+    if m:find("55", 1, true) or m:find("80", 1, true) then leaked = true end
+    for _ in m:gmatch("~h") do answered = answered + 1 end
+  end
+  check(not leaked and answered == 3, "only 'answered' goes out while the roll is open")
+  -- a raider's popup (rolled out by Maria): answered rows, then the reveal
+  ns.OnAddonMessage("OKSLoot", "H", "RAID", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
+  check(pop.hidden and pop.live, "raider popup knows the rolls are hidden")
+  ns.OnAddonMessage("OKSLoot", "G\tNikos Vale~h\tKostas Dawn~h", "RAID", "Maria-Stone")
+  local nk, kd = pop.data[ns.Key("Nikos Vale")], pop.data[ns.Key("Kostas Dawn")]
+  check(nk and nk.ghost and nk.row.opt._text == "Answered" and kd and kd.ghost, "answered rows, no option and no number")
+  ns.OnAddonMessage("OKSLoot", "G\tNikos Vale~1~55~0\tKostas Dawn~2~80~-", "RAID", "Maria-Stone")
+  check(pop.data[ns.Key("Nikos Vale")].ghost and pop.revealQ and #pop.revealQ == 2, "real rolls wait for the close")
+  ns.OnAddonMessage("OKSLoot", "C", "RAID", "Maria-Stone")
+  nk, kd = pop.data[ns.Key("Nikos Vale")], pop.data[ns.Key("Kostas Dawn")]
+  check(pop.revealed and nk and not nk.ghost and nk.roll == 55 and nk.idx == 1 and kd.roll == 80, "reveal shows every roll")
+  check(nk.reveal and kd.reveal and nk.born > kd.born, "the best roll is revealed last")
+  check(#ns.heldRolls == 0 and has("Nikos Vale rolls 55 (1-100)"), "held roll lines are printed at the reveal")
+  ns.HidePopup()
+  -- the master looter's side: closing sends the real rolls
+  local c0 = #ADDONMSG
+  ns.StopRoll(); RunTimers()
+  local sawRoll, sawC
+  for i = c0 + 1, #ADDONMSG do
+    local m = ADDONMSG[i].m
+    if m:sub(1, 1) == "G" and m:find("Nikos Vale~1~55", 1, true) and m:find("Kostas Dawn~2~80", 1, true) then sawRoll = true end
+    if m == "C" then sawC = sawRoll end
+  end
+  check(sawRoll and sawC and not ns.RollsHidden(), "closing reveals the rolls, then says closed")
+  check(ns.RollFilter(nil, "CHAT_MSG_SYSTEM", "Nikos Vale rolls 55 (1-100)") == false, "nothing is held after the close")
+  ns.CancelRoll(); RunTimers()
+  ns.db.hideRolls = false
+  RAID, LOOTMETHOD = raid0, loot0
+end
+print("ALL OK (hidden rolls)")
+
+-- "Has it": a player's addon tells the master looter they already own the item
+do
+  local pop = OKSLootPopupFrame
+  local raid0, loot0 = RAID, LOOTMETHOD
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" }, { "Nikos", "Vale", "MAGE" },
+    { "Eleni", "Forever EU", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Giorgos", "Ash", "MAGE" } }
+  LOOTMETHOD = { "group" }
+  ns.CancelRoll(); RunTimers()
+  local count0 = GetItemCount
+  local have = {}
+  GetItemCount = function(id) return have[id] or 0 end
+  C_Item = C_Item or {}; local ci0 = C_Item.GetItemCount; C_Item.GetItemCount = nil
+  check(ns.OwnsItem(19019) == false, "not owned")
+  have[19019] = 1
+  check(ns.OwnsItem(19019) == true, "owned")
+  -- raider side: the start message makes my addon whisper "O" to the one who rolled out
+  local n0 = #ADDONMSG
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone"); RunTimers()
+  local told
+  for i = n0 + 1, #ADDONMSG do local a = ADDONMSG[i]; if a.m == "O" and a.ch == "WHISPER" and a.target == "Maria-Stone" then told = true end end
+  check(told, "my addon tells the master looter I have it")
+  -- the board marks a name, before or after its row exists
+  ns.OnAddonMessage("OKSLoot", "O\tNikos Vale", "RAID", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "G\tNikos Vale~1~55~0\tKostas Dawn~1~40~0", "RAID", "Maria-Stone")
+  check(pop.data[ns.Key("Nikos Vale")].row.name._text:find("has it") and not pop.data[ns.Key("Kostas Dawn")].row.name._text:find("has it"), "popup marks who has it")
+  ns.OnAddonMessage("OKSLoot", "O\tKostas Dawn", "RAID", "Maria-Stone")
+  check(pop.data[ns.Key("Kostas Dawn")].row.name._text:find("has it"), "mark also lands on an existing row")
+  ns.HidePopup()
+  -- master looter side
+  have[19019] = nil
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"); RunTimers()
+  local m0 = #ADDONMSG
+  ns.OnAddonMessage("OKSLoot", "O", "WHISPER", "Nikos-Vale"); RunTimers()
+  local sent
+  for i = m0 + 1, #ADDONMSG do if ADDONMSG[i].m == "O\tNikos Vale" and ADDONMSG[i].ch == "RAID" then sent = true end end
+  check(ns.session.owns and ns.session.owns[ns.Key("Nikos Vale")] and sent, "master looter records it and tells the raid")
+  ns.CancelRoll(); RunTimers()
+  GetItemCount = count0; C_Item.GetItemCount = ci0
+  RAID, LOOTMETHOD = raid0, loot0
+end
+print("ALL OK (has it)")
+
+-- BiS list: officers tick specs per item, the popup shows them at the roll-out
+do
+  local B = ns.Bis
+  local pop = OKSLootPopupFrame
+  local raid0, loot0 = RAID, LOOTMETHOD
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" }, { "Nikos", "Vale", "MAGE" },
+    { "Eleni", "Forever EU", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Giorgos", "Ash", "MAGE" } }
+  LOOTMETHOD = { "group" }
+  ns.CancelRoll(); RunTimers()
+  ns.db.bis = nil
+  check(#B.ORDER == 28 or #B.ORDER >= 26, "every spec has a place: " .. #B.ORDER)
+  check(B.Set(19019, "MAGE:fire", true) and B.Set(19019, "PRIEST:shadow", true) and B.Set(19019, "MAGE:frost", true), "officer ticks specs")
+  check(B.Keys(19019) == "PRIEST:shadow,MAGE:fire,MAGE:frost", "keys in class order: " .. B.Keys(19019))
+  local text = B.Text(B.Keys(19019))
+  check(text:find("Shadow Priest") and text:find("Fire/Frost Mage"), "text: " .. text)
+  B.Set(19019, "MAGE:arcane", true)
+  check(B.Text(B.Keys(19019)):find("|cff%x%x%x%x%x%xMage|r"), "all specs of a class read as the class")
+  B.Set(19019, "MAGE:arcane", false)
+  check(not B.Set(19019, "MAGE:nothing", true), "unknown spec refused")
+  -- spec names of the Icy Veins addon
+  check(B.MapSpec("HUNTER", "beast-mastery")[1] == "HUNTER:bm" and #B.MapSpec("DRUID", "feral") == 2 and B.MapSpec("WARRIOR", "protection")[1] == "WARRIOR:prot", "spec names map")
+  -- fill from the Icy Veins addon: Pre-Raid and Raid, not Affordable; adds only
+  check(select(2, B.Import()) ~= nil, "no addon: says why")
+  ClassCodexSource = { icyveins = { data = { MAGE = { fire = { foreverGear = { all = { leveling = { lists = {
+    { name = "Affordable", rows = { { entries = { { itemIds = { 111 } } } } } },
+    { name = "Pre-Raid", rows = { { entries = { { itemIds = { 222, 19019 } } } } } },
+    { name = "Raid", rows = { { entries = { { itemIds = { 333 } }, { itemIds = { 444 } } } } } },
+  } } } } } }, DRUID = { feral = { foreverGear = { all = { leveling = { lists = {
+    { name = "Raid", rows = { { entries = { { itemIds = { 333 } } } } } } } } } } } } } } }
+  local n = B.Import()
+  check(n == 3 and B.Keys(111) == "" and B.Keys(222) == "MAGE:fire" and B.Keys(444) == "MAGE:fire", "import: " .. tostring(n))
+  check(B.Keys(333) == "MAGE:fire,DRUID:cat,DRUID:bear" and B.Keys(19019) == "PRIEST:shadow,MAGE:fire,MAGE:frost", "import adds, keeps own ticks: " .. B.Keys(333))
+  ClassCodexSource = nil
+  -- roll-out: "B" goes to the raid, the popup shows the line
+  local n0 = #ADDONMSG
+  ns.db.popup, ns.db.board = true, true
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"); RunTimers()
+  local sent
+  for i = n0 + 1, #ADDONMSG do if ADDONMSG[i].m == "B\t19019\tPRIEST:shadow,MAGE:fire,MAGE:frost" and ADDONMSG[i].ch == "RAID" then sent = true end end
+  check(sent, "BiS specs go out with the roll-out")
+  check(pop.bis:IsShown() and pop.bis._text:find("Shadow Priest"), "my own popup shows the BiS line")
+  ns.CancelRoll(); RunTimers(); ns.HidePopup()
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
+  check(not pop.bis:IsShown() and pop.extra == 0, "no BiS line until it is sent")
+  ns.OnAddonMessage("OKSLoot", "B\t19019\tWARRIOR:fury", "RAID", "Maria-Stone")
+  check(pop.bis:IsShown() and pop.bis._text:find("Fury Warrior") and pop.extra == 16, "raider popup shows the roller's BiS line")
+  ns.HidePopup()
+  -- the tab builds and refreshes
+  ns.ToggleMain("bis"); ns.RefreshBis()
+  ns.ToggleMain("plus")
+  ns.db.bis = nil
+  RAID, LOOTMETHOD = raid0, loot0
+end
+print("ALL OK (bis)")
+
+-- BiS list sharing with the guild
+do
+  local B = ns.Bis
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+  B.Set(19019, "MAGE:fire", true); B.Set(19019, "DRUID:bear", true); B.Set(222, "WARRIOR:prot", true)
+  check(ns.db.bisUpdated == time(), "an edit stamps the list")
+  local enc = B.Encode()
+  local dec = B.Decode(enc)
+  check(dec[19019] == B.Keys(19019) and dec[222] == "WARRIOR:prot", "encode and decode: " .. enc)
+  RunTimers()
+  local last = ADDONMSG[#ADDONMSG]
+  check(last.m == "J\tv\t" .. time() and last.ch == "GUILD", "the guild hears the new stamp")
+  -- someone asks: the officer sends the list to the guild, once
+  local n0 = #ADDONMSG
+  ns.OnAddonMessage("OKSLoot", "J\tq", "WHISPER", "Nikos-Vale"); RunTimers()
+  local data = {}
+  for i = n0 + 1, #ADDONMSG do if ADDONMSG[i].m:sub(1, 4) == "J\td\t" then data[#data + 1] = ADDONMSG[i] end end
+  check(#data == 1 and data[1].ch == "GUILD" and data[1].m:find(enc, 1, true), "list goes to the guild")
+  local n1 = #ADDONMSG
+  ns.OnAddonMessage("OKSLoot", "J\tq", "WHISPER", "Maria-Stone"); RunTimers()
+  check(#ADDONMSG == n1, "not sent twice in a row")
+  -- an older list announced: the officer whispers back the newer stamp
+  ns.OnAddonMessage("OKSLoot", "J\tv\t5", "GUILD", "Nikos-Vale"); RunTimers()
+  check(ADDONMSG[#ADDONMSG].m == "J\tv\t" .. time() and ADDONMSG[#ADDONMSG].ch == "WHISPER", "older list is told about the newer one")
+  -- receiving: a newer list from an officer replaces mine; from a raider it is ignored
+  local newer = time() + 50
+  ns.OnAddonMessage("OKSLoot", "J\tv\t" .. newer, "GUILD", "Panos-Malliak2"); RunTimers()
+  local officer = "Maria-Stone"
+  local wasOfficers = ns.db.officers
+  ns.db.officers = { "Maria Stone" }
+  ns.OnAddonMessage("OKSLoot", "J\tv\t" .. newer, "GUILD", officer); RunTimers()
+  check(ADDONMSG[#ADDONMSG].m == "J\tq" and ADDONMSG[#ADDONMSG].target == "Maria-Stone", "asks the officer with the newer list")
+  ns.OnAddonMessage("OKSLoot", ("J\td\t%d\t1\t2\t333:1,"):format(newer), "GUILD", "Nikos-Vale")
+  ns.OnAddonMessage("OKSLoot", ("J\td\t%d\t2\t2\t444:3"):format(newer), "GUILD", "Nikos-Vale")
+  check(B.Keys(19019) ~= "" and ns.db.bisUpdated == time(), "a raider cannot replace the list")
+  ns.OnAddonMessage("OKSLoot", ("J\td\t%d\t1\t2\t333:1,"):format(newer), "GUILD", officer)
+  check(B.Keys(19019) ~= "", "half a list changes nothing")
+  ns.OnAddonMessage("OKSLoot", ("J\td\t%d\t2\t2\t444:3"):format(newer), "GUILD", officer)
+  check(B.Keys(19019) == "" and B.Keys(333) == B.ORDER[1] and B.Keys(444) == B.ORDER[1] .. "," .. B.ORDER[2] and ns.db.bisUpdated == newer, "the officer's newer list replaces mine")
+  ns.db.officers = wasOfficers
+  ns.db.bis, ns.db.bisUpdated, ns.db.bisFrom = nil, nil, nil
+end
+print("ALL OK (bis sharing)")
+
+-- Enchants: a two-hander's Change list also offers the one-hand weapon enchants
+do
+  local E = ns.Ench
+  check(#E.AlsoList("2H Weapon") == #E.BY_SLOT.Weapon and #E.AlsoList("2H Weapon") > 5 and #E.AlsoList("Weapon") == 0, "one-hand enchants offered for two-handers")
+  local spec = "WARRIOR:arms"
+  local one = E.BY_SLOT.Weapon[1]
+  E.Pick(spec, "2H Weapon", one.id)
+  local found
+  for _, r in ipairs(E.Suggested(spec)) do if r.slot == "2H Weapon" and r.e.id == one.id then found = true end end
+  check(found, "a one-hand enchant can be picked for the two-hander")
+  E.Pick(spec, "2H Weapon", E.SUGGEST[spec]["2H Weapon"])
+end
+print("ALL OK (2h enchants)")
+
+-- Test popup with hidden rolls: nothing is revealed while its timer runs
+do
+  local pop = OKSLootPopupFrame
+  ns.db.hideRolls, ns.db.board = true, true
+  ns.TestPopup()
+  local n = 0
+  while #TIMERS > 0 and n < 6 do local t = table.remove(TIMERS, 1); t(); n = n + 1 end   -- the six made-up rolls
+  local t0 = NOW
+  NOW = NOW + 5
+  ns.PopupTick(pop, 0.02)
+  local anyNumber = false
+  for _, d in pairs(pop.data) do if not d.ghost then anyNumber = true end end
+  check(pop.hidden and not pop.revealed and not anyNumber, "test popup keeps the rolls hidden while it is open")
+  NOW = t0
+  TIMERS = {}
+  ns.HidePopup()
+  ns.db.hideRolls = false
+end
+print("ALL OK (test popup hidden)")
+
+-- BiS ranks: best, 2nd, 3rd
+do
+  local B = ns.Bis
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+  B.Set(19019, "MAGE:fire", true); B.Set(19019, "WARRIOR:fury", 2); B.Set(19019, "ROGUE:combat", 3); B.Set(19019, "MAGE:frost", 2)
+  check(B.Keys(19019) == "WARRIOR:fury/2,ROGUE:combat/3,MAGE:fire,MAGE:frost/2", "ranked keys: " .. B.Keys(19019))
+  local t = B.Text(B.Keys(19019))
+  check(t:find("Fire Mage") and t:find("2nd:") and t:find("3rd:") and t:find("Fire Mage") < t:find("2nd:") and t:find("Fury Warrior") > t:find("2nd:") and t:find("Combat Rogue") > t:find("3rd:"), "ranked text: " .. t)
+  local enc = B.Encode()
+  check(B.Decode(enc)[19019] == B.Keys(19019), "ranks survive sharing: " .. enc)
+  check(B.Decode("333:1")[333] == B.ORDER[1], "a list without ranks still reads")
+  B.Set(19019, "MAGE:fire", false)
+  check(not B.Get(19019)["MAGE:fire"] and B.Get(19019)["WARRIOR:fury"] == 2, "a spec can be taken off")
+  -- paste import: adds on top, pasted ranks win
+  local n = B.ImportText("19019:0:0:" .. ("%x"):format(2 ^ (B.PLACE["WARRIOR:fury"] - 1)) .. ", 555:1", false)
+  check(n == 2 and B.Get(19019)["WARRIOR:fury"] == 3 and B.Get(19019)["MAGE:frost"] == 2 and B.Keys(555) == B.ORDER[1], "pasted list is added: " .. B.Keys(19019))
+  check(B.ImportText("hello", false) == nil, "nonsense is refused")
+  ns.ToggleMain("bis"); ns.RefreshBis(); ns.ToggleMain("plus")
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+end
+print("ALL OK (bis ranks)")
+
+-- BiS tab: one spec's list by slot
+do
+  local B = ns.Bis
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+  local instant0 = C_Item and C_Item.GetItemInfoInstant
+  C_Item = C_Item or {}
+  local LOC = { [101] = "INVTYPE_HEAD", [102] = "INVTYPE_HEAD", [103] = "INVTYPE_FINGER", [104] = "INVTYPE_2HWEAPON" }
+  C_Item.GetItemInfoInstant = function(id) return id, "Armor", "Cloth", LOC[id] or "" end
+  B.Set(102, "MAGE:fire", 2); B.Set(101, "MAGE:fire", 1); B.Set(103, "MAGE:fire", 3); B.Set(104, "MAGE:fire", 1); B.Set(105, "MAGE:fire", 1); B.Set(101, "MAGE:frost", 1)
+  local list, n = B.ListFor("MAGE:fire")
+  local shape = {}
+  for _, e in ipairs(list) do shape[#shape + 1] = e.header or (e.id .. "/" .. e.rank) end
+  check(n == 5 and table.concat(shape, " ") == "Head 101/1 102/2 Rings 103/3 Two-hand 104/1 Other 105/1", "list by slot: " .. table.concat(shape, " "))
+  check(select(2, B.ListFor("MAGE:frost")) == 1 and select(2, B.ListFor("MAGE:arcane")) == 0, "other specs have their own list")
+  do
+    local l, r = B.Columns(list)
+    check(l[1].header == "Head" and l[#l].id == 104 and r[1].header == "Rings" and r[#r].id == 105, "two columns: sheet's left side and right side")
+  end
+  -- while editing, rows keep their place; a fresh look sorts again
+  do
+    local keep = {}
+    for i, e in ipairs(list) do if e.id then keep[e.id] = i end end
+    B.Set(101, "MAGE:fire", 3)
+    local kept, fresh = {}, {}
+    for _, e in ipairs(B.ListFor("MAGE:fire", keep)) do kept[#kept + 1] = e.header or (e.id .. "/" .. e.rank) end
+    for _, e in ipairs(B.ListFor("MAGE:fire")) do fresh[#fresh + 1] = e.header or (e.id .. "/" .. e.rank) end
+    check(table.concat(kept, " "):find("Head 101/3 102/2", 1, true) and table.concat(fresh, " "):find("Head 102/2 101/3", 1, true), "edited rows keep their place until a fresh look")
+    B.Set(101, "MAGE:fire", 1)
+  end
+  -- removing the best of a slot moves the rest up; a slot with two bests keeps its ranks
+  LOC[106] = "INVTYPE_HEAD"; B.Set(106, "MAGE:fire", 3)
+  B.Drop(101, "MAGE:fire")
+  check(B.Get(102)["MAGE:fire"] == 1 and B.Get(106)["MAGE:fire"] == 2 and B.Get(103)["MAGE:fire"] == 3 and B.Get(101)["MAGE:frost"] == 1, "removing the best moves the slot up")
+  LOC[107] = "INVTYPE_HEAD"; B.Set(107, "MAGE:fire", 1)
+  B.Drop(107, "MAGE:fire")
+  check(B.Get(102)["MAGE:fire"] == 1 and B.Get(106)["MAGE:fire"] == 2, "another best stays: nothing moves")
+  ns.ToggleMain("bis"); ns.RefreshBis()
+  ns.ToggleMain("plus")
+  C_Item.GetItemInfoInstant = instant0
+  TIMERS = {}
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+end
+print("ALL OK (bis tab)")
+
+-- Popup: the BiS line says when the item is on my own list
+do
+  local B = ns.Bis
+  local pop = OKSLootPopupFrame
+  local raid0, loot0 = RAID, LOOTMETHOD
+  RAID = { RAID[1], { "Maria", "Stone", "WARRIOR" }, { "Nikos", "Vale", "MAGE" },
+    { "Eleni", "Forever EU", "MAGE" }, { "Kostas", "Dawn", "WARRIOR" }, { "Giorgos", "Ash", "MAGE" } }
+  local my = ns.Cons.My()
+  local spec0 = my.spec
+  local class = my.spec:match("^(%u+):")
+  local specs = ns.Cons.CLASS_SPECS[class]
+  my.spec = specs[1].key
+  check(B.Mine(specs[1].key .. "/2") == 2 and B.Mine("") == nil, "my spec's rank")
+  local r, label = B.Mine(specs[2].key)
+  check(r == 1 and label == specs[2].label, "another spec of my class counts, with its name")
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "B\t19019\t" .. specs[1].key, "RAID", "Maria-Stone")
+  check(pop.bisMine and pop.badge:IsShown() and pop.mine._text:find("BiS") and pop.extra == 16, "popup shows a BiS tag on the icon")
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
+  ns.OnAddonMessage("OKSLoot", "B\t19019\t" .. specs[1].key .. "/3", "RAID", "Maria-Stone")
+  check(pop.mine._text:find("3rd"), "third best says so")
+  ns.OnAddonMessage("OKSLoot", "S\t30\tMS Need~100,MS Greed~99\t19019", "RAID", "Maria-Stone")
+  check(not pop.bisMine, "a new roll starts clean")
+  local otherClass = class == "WARRIOR" and "ROGUE:combat" or "WARRIOR:fury"
+  ns.OnAddonMessage("OKSLoot", "B\t19019\t" .. otherClass, "RAID", "Maria-Stone")
+  check(not pop.bisMine and not pop.badge:IsShown() and pop.extra == 16, "not mine: no mark")
+  ns.HidePopup()
+  my.spec = spec0
+  RAID, LOOTMETHOD = raid0, loot0
+end
+print("ALL OK (bis for you)")
+
+-- BiS line in item tooltips: a setting, off by default
+do
+  local B = ns.Bis
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+  B.Set(555, "MAGE:fire", 1)
+  check(ns.db.bisTooltip == nil and B.TooltipLine(555) == nil, "tooltip line is off by default")
+  ns.db.bisTooltip = true
+  check(B.TooltipLine(555):find("Fire") and B.TooltipLine(556) == nil, "tooltip line names the specs, nothing for other items")
+  ns.db.bisTooltip = nil
+  ns.ToggleMain("options"); ns.ToggleMain("plus")
+  TIMERS = {}
+  ns.db.bis, ns.db.bisUpdated = nil, nil
+end
+print("ALL OK (bis tooltip)")
+
+-- Consumables: hotfixed recipes and the extra rows
+do
+  local C = ns.Cons
+  local t = C.MADE[13510]
+  check(t[1] == 8846 and t[2] == 20 and t[3] == 13423 and t[4] == 6, "Flask of the Titans: 20 Gromsblood, 6 Stonescale Oil")
+  check(C.MADE[13444][2] == 2 and C.MADE[13444][4] == 1 and C.MADE[8410].quest and C.MADE[12451] == nil, "Major Mana Potion is cheaper; quest rows kept, no juju")
+  check(C.MADE[260817] ~= nil and C.MADE[10646] ~= nil, "explosives have recipes")
+  check(C.ROW.u_repair.items[1] == 18232 and C.MADE[18232][2] == 12 and C.NeedFor(C.ROW.u_repair, {}, C.My()) == 1, "repair bot row with its recipe")
+  for key, spec in pairs(C.SPECS) do
+    local seen, last, okOrder, bombs, mana, ammo = {}, 0, true, 0, false, false
+    for _, row in ipairs(spec.rows) do
+      local g = C.ROW[row.key]
+      local at = C.KIND_ORDER[g.kind]
+      if at < last then okOrder = false end
+      last = at
+      if g.kind == "bomb" or g.kind == "util" or row.key == "crystal" or row.key == "ammo" then
+        check(not row.on, key .. ": extra row " .. row.key .. " is off at the start")
+      end
+      if g.kind == "bomb" then bombs = bombs + 1 end
+      if row.key == "p_mana20" then mana = true end
+      if row.key == "ammo" then ammo = true end
+    end
+    check(okOrder and bombs == 5, key .. ": kinds stay together, five explosive rows")
+    check(not mana and ammo == (spec.class == "HUNTER"), key .. ": ammo row for hunters only")
+  end
+  local my = C.My()
+  check(C.NeedFor(C.ROW.ammo, { charges = 1 }, { hours = 3 }) == 3000 and C.NeedFor(C.ROW.u_cables, {}, my) == 1, "ammo per hour, cables one")
+  check(C.NeedFor(C.ROW.b_sapper, { charges = 1 }, { hours = 3, wph = 0 }) == 6, "explosives count one per pull")
+end
+print("ALL OK (consumables update)")
+
+do  -- a character that dropped Enchanting leaves the list; forget by name
+  local E = ns.Ench
+  local ips, gp, gpi = IsPlayerSpell, GetProfessions, GetProfessionInfo
+  local me = ns.MyName()
+  IsPlayerSpell = function(id) return id == 20034 end
+  check(E.Refresh() == 1 and #E.Who(20034) >= 1, "enchanter listed")
+  IsPlayerSpell = function() return false end
+  GetProfessions = function() return 1, 2 end
+  GetProfessionInfo = function(i) return "x", nil, 300, 300, 0, 0, i == 1 and 333 or 197 end
+  E.Refresh()
+  check(ns.db.ench.known[me].m:find("[^0]"), "still an enchanter, nothing readable: list kept")
+  GetProfessionInfo = function(i) return "x", nil, 300, 300, 0, 0, i == 1 and 186 or 197 end
+  E.Refresh(); E.cache = nil
+  check(not ns.db.ench.known[me].m:find("[^0]"), "no Enchanting any more: list cleared")
+  GetProfessions, GetProfessionInfo = nil, nil
+  ns.db.ench.known["Critco Bain"] = { m = "f", t = 1 }
+  check(E.Forget("critco bain") == "Critco Bain" and ns.db.ench.known["Critco Bain"] == nil and E.Forget("Nobody") == nil, "forget by name")
+  -- a forgotten list is not taken again from that player; a different one is
+  ns.db.ench.known["Critco Bain"] = { m = "f", t = 1 }
+  E.Forget("Critco Bain")
+  E.OnMessage("K", "K\tf", "GUILD", "Critco Bain")
+  check(ns.db.ench.known["Critco Bain"] == nil, "forgotten list refused")
+  E.OnMessage("K", "K\t3", "GUILD", "Critco Bain")
+  check(ns.db.ench.known["Critco Bain"] ~= nil, "another list accepted")
+  ns.db.ench.known["Critco Bain"] = nil
+  -- someone else's profession window: its "learned" recipes are not mine
+  local T = C_TradeSkillUI
+  C_TradeSkillUI = { GetRecipeInfo = function() return { learned = true } end, IsTradeSkillLinked = function() return true end }
+  local _, n1 = E.ScanMine()
+  C_TradeSkillUI.IsTradeSkillLinked = function() return false end
+  local _, n2 = E.ScanMine()
+  GetProfessions = function() return 1, 2 end
+  GetProfessionInfo = function(i) return "x", nil, 300, 300, 0, 0, i == 1 and 186 or 197 end
+  local _, n3 = E.ScanMine()
+  check(n1 == 0 and n2 == #E.LIST and n3 == 0, "linked window and non-enchanter read nothing " .. n1 .. " " .. n2 .. " " .. n3)
+  C_TradeSkillUI = T
+  IsPlayerSpell, GetProfessions, GetProfessionInfo = ips, gp, gpi
+end
+print("ALL OK (enchanter list)")

@@ -109,31 +109,55 @@ local function EncodeOptions()
     return table.concat(parts, ",")
 end
 
+-- "B": the specs this item is BiS for, from the list of whoever rolls it out.
+local function BisMessage(itemID)
+    local keys = ns.Bis and ns.Bis.Keys(itemID) or ""
+    if keys == "" then return nil end
+    local msg = "B" .. SEP .. itemID .. SEP
+    local first = true
+    for key in keys:gmatch("[^,]+") do      -- messages stop at 255 bytes
+        if #msg + #key + 1 > 240 then break end
+        msg = msg .. (first and "" or ",") .. key
+        first = false
+    end
+    return msg
+end
+
 -- target: send the popup to one player only (a reroll).
 function ns.SendStart(link, secs, target)
     local ch = GroupChannel()
+    local bis = BisMessage(link:match("|Hitem:(%d+)") or "0")
     if ch and target then
         local itemID = link:match("|Hitem:(%d+)") or "0"
         Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), "WHISPER", ns.WhisperName(target))
         local hint = ItemHint(link)
         if hint then Send(hint, "WHISPER", ns.WhisperName(target)) end
+        if bis then Send(bis, "WHISPER", ns.WhisperName(target)) end
     elseif ch then
         -- Send the item ID, not the link: links can be long and messages stop at 255 bytes.
         local itemID = link:match("|Hitem:(%d+)") or "0"
+        -- "H" first: the rolls of this roll-out stay hidden until it closes.
+        -- A message of its own, so that older versions still open their popup.
+        local hidden = ns.session and ns.session.hidden
+        if hidden then Send("H", ch) end
         Send(table.concat({ "S", secs, EncodeOptions(), itemID }, SEP), ch)
         local hint = ItemHint(link)
         if hint then Send(hint, ch) end
+        if bis then Send(bis, ch) end
         -- Your own popup opens at once. It does not wait for the message to come back
         -- from the server (the copy that does come back is skipped in OnAddonMessage).
         if ns.ShowPopup and (ns.db.popup or not ns.CanOptions()) then
             local simple = ns.session and ns.session.simple
             ns.ownStart = { t = Now(), item = tostring(itemID) }
+            ns.hideNext = hidden and GetTime() or nil
             ns.ShowPopup(ns.MyName(), link, secs, simple and { ns.SIMPLE } or ns.db.options)
+            if bis and ns.PopupBis then ns.PopupBis(tonumber(itemID), bis:match("^B\t%d+\t(.+)$")) end
         end
     elseif ns.ShowPopup then
         -- solo: show it to yourself, with the same buttons a group would get
         local simple = ns.session and ns.session.simple
         ns.ShowPopup(ns.MyName(), link, secs, simple and { ns.SIMPLE } or ns.db.options)
+        if bis and ns.PopupBis then ns.PopupBis(tonumber(link:match("|Hitem:(%d+)")), bis:match("^B\t%d+\t(.+)$")) end
     end
 end
 
@@ -173,10 +197,52 @@ end
 -- idx: the option's place in the list, 0 = pass. plus: +1s in that option's pool, nil = no pool.
 function ns.BoardRoll(name, idx, roll, plus)
     name = (ns.Clean(name):gsub("[~\t]", " "))
+    local s = ns.session
+    if s and s.hidden and not s.revealed then
+        -- hidden roll: the group only hears that this player answered
+        s.held = s.held or {}
+        s.held[name] = table.concat({ name, idx or 0, roll or 0, plus or "-" }, "~")
+        QueueBoard(name .. "~h")
+        return
+    end
     QueueBoard(table.concat({ name, idx or 0, roll or 0, plus or "-" }, "~"))
 end
 
+-- Who already has the item: names go to everyone's popup, a few at a time.
+local ownQ, ownTimer = {}, false
+local function FlushOwn()
+    ownTimer = false
+    local q = ownQ
+    ownQ = {}
+    local ch = GroupChannel()
+    if not ch or #q == 0 then return end
+    local msg = "O"
+    for _, n in ipairs(q) do
+        if #msg + 1 + #n > 240 then Send(msg, ch); msg = "O" end
+        msg = msg .. SEP .. n
+    end
+    Send(msg, ch)
+end
+function ns.BoardOwn(name)
+    ownQ[#ownQ + 1] = (ns.Clean(name):gsub("\t", " "))
+    if not ownTimer then
+        ownTimer = true
+        C_Timer.After(1, FlushOwn)
+    end
+end
+
+-- The hidden roll closed: now everyone gets every roll and pass.
+function ns.RevealBoard()
+    local s = ns.session
+    if not s or not s.held then return end
+    for _, e in pairs(s.held) do QueueBoard(e) end
+    s.held = nil
+    FlushBoard()
+end
+
 function ns.BoardRemove(name)
+    local s = ns.session
+    if s and s.held then s.held[(ns.Clean(name):gsub("[~\t]", " "))] = nil end
     QueueBoard((ns.Clean(name):gsub("[~\t]", " ")) .. "~x")
 end
 
@@ -429,6 +495,10 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         if ns.Ench then ns.Ench.OnMessage(kind, msg, channel, sender) end
         return
     end
+    if kind == "J" then   -- the guild's BiS list
+        if ns.Bis then ns.Bis.OnMessage(msg, channel, sender) end
+        return
+    end
     if kind == "S" then
         local secs, opts, itemID = msg:match("^S\t(%d+)\t(.-)\t(%d+)$")
         if not secs or not MayRollOut(sender) then return end
@@ -444,6 +514,21 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
         if #list > 0 and ns.ShowPopup then
             ns.ShowPopup(sender, ns.ItemLink(tonumber(itemID)), tonumber(secs), list, channel == "WHISPER")
         end
+        -- I already have this item: tell the one who rolled it out.
+        if ns.Key(sender) ~= me and ns.OwnsItem(itemID) then Send("O", "WHISPER", ns.WhisperName(sender)) end
+    elseif kind == "B" then
+        local id, keys = msg:match("^B\t(%d+)\t(.+)$")
+        if id and ns.PopupBis and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) and MayRollOut(sender) then
+            ns.PopupBis(tonumber(id), keys)
+        end
+    elseif kind == "O" then
+        if msg == "O" then
+            if channel == "WHISPER" then ns.OnOwn(sender) end      -- to me, the one rolling out
+        elseif ns.PopupOwn and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) and MayRollOut(sender) then
+            for name in msg:sub(3):gmatch("[^\t]+") do ns.PopupOwn(name) end
+        end
+    elseif kind == "H" then
+        if MayRollOut(sender) and ns.Key(sender) ~= me then ns.hideNext = GetTime() end
     elseif kind == "I" then
         -- The item's real name and colour, from whoever rolled it out.
         local id, hex, name = msg:match("^I\t(%d+)\t(%x%x%x%x%x%x)\t(.+)$")
@@ -474,6 +559,8 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
             local name, a, roll, plus = e:match("^([^~]+)~([^~]+)~?([^~]*)~?([^~]*)$")
             if name and a == "x" then
                 ns.PopupRoll(name)
+            elseif name and a == "h" then
+                ns.PopupRoll(name, "h")
             elseif name and tonumber(a) then
                 ns.PopupRoll(name, tonumber(a), tonumber(roll) or 0, tonumber(plus))
             end

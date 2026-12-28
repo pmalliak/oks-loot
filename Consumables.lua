@@ -12,10 +12,14 @@ local C = {}
 ns.Cons = C
 
 C.KIND_LABEL = {
-    flask = "Flask (one, stays through death)", elixir = "Elixirs and juju (one per row, lost on death)",
+    flask = "Flask (one, stays through death)", elixir = "Elixirs (one per row, lost on death)",
     food = "Food and drink (lost on death)", weapon = "Weapon and mage scrolls", world = "Blasted Lands buff (one)",
     potion = "Potions (one per pull)", protect = "Potions (one per pull)",
+    bomb = "Explosives (one per pull, they share a 1 minute cooldown)", util = "Engineering and utility",
+    ammo = "Ammunition",
 }
+-- The order of the kinds on the tab.
+C.KIND_ORDER = { flask = 1, elixir = 2, food = 3, weapon = 4, world = 5, potion = 6, protect = 6, bomb = 7, util = 8, ammo = 9 }
 -- Minutes a buff lasts when the tooltip does not say.
 C.DEFAULT_MINUTES = { flask = 120, elixir = 60, food = 30, weapon = 30, world = 60 }
 
@@ -35,13 +39,13 @@ C.ROW = {
     fl_wis = R("flask", "Mana", { 13511, 274274, 274276 }),
     fl_hunt = R("flask", "Ranged", { 274274, 274275, 13511 }),
     fl_res = R("flask", "Magic resistance", { 13513 }),
-    -- Elixirs and juju: one per stat.
-    str = R("elixir", "Strength", { 12451, 9206, 250351 }),
-    str_g = R("elixir", "Strength", { 250351, 12451, 9206 }),
+    -- Elixirs: one per stat.
+    str = R("elixir", "Strength", { 9206, 250351 }),
+    str_g = R("elixir", "Strength", { 250351, 9206 }),
     agi = R("elixir", "Agility", { 13452, 9187, 250328 }),
-    ap = R("elixir", "Attack power", { 12460, 12820, 246948 }),
-    hparm = R("elixir", "Health and armor", { 250329, 250335, 13445 }),
-    hp = R("elixir", "Health", { 250335, 250329 }),
+    ap = R("elixir", "Attack power", { 12820, 246948 }),
+    hparm = R("elixir", "Health and armor", { 250329, 250335, 13445, 250334 }),
+    hp = R("elixir", "Health", { 250335, 250329, 250334 }),
     arthas = R("elixir", "Enemy damage taken", { 9088 }),
     phys = R("elixir", "Physical damage", { 247755, 5206 }),
     regen = R("elixir", "Health regen", { 3826, 250336 }),
@@ -54,15 +58,15 @@ C.ROW = {
     crit_i = R("elixir", "2% crit", { 250337, 250338, 250348 }),
     crit_s = R("elixir", "2% crit", { 250348, 250338, 250337 }),
     mp5 = R("elixir", "Mana regen", { 250341, 20007, 250340 }),
-    int = R("elixir", "Intellect", { 9179, 250354, 250353 }),
-    spi = R("elixir", "Spirit", { 250347 }),
+    int = R("elixir", "Intellect", { 9179, 250354, 250353, 13447 }),
+    spi = R("elixir", "Spirit", { 250347, 13447 }),
     heal = R("elixir", "Healing", { 250333 }),
     -- Food: one Well Fed, plus chili, plus one alcohol.
-    f_tank = R("food", "Well Fed", { 250081, 250068, 250070, 250071, 16766 }),
-    f_ptank = R("food", "Well Fed", { 250081, 250068, 13933, 13935 }),
+    f_tank = R("food", "Well Fed", { 250081, 250068, 250070, 250071, 16766, 21023 }),
+    f_ptank = R("food", "Well Fed", { 250081, 250068, 13933, 13935, 21023 }),
     f_str = R("food", "Well Fed", { 20452, 250070, 250071, 250065, 13810 }),
-    f_agi = R("food", "Well Fed", { 250072, 250069, 250070, 250071 }),
-    f_rogue = R("food", "Well Fed", { 250069, 250072, 13934, 13932 }),
+    f_agi = R("food", "Well Fed", { 250072, 250069, 250070, 250071, 238638, 18045 }),
+    f_rogue = R("food", "Well Fed", { 250069, 250072, 13934, 13932, 238638, 18045 }),
     f_sp = R("food", "Well Fed", { 13933, 13935, 13931, 274971 }),
     f_heal = R("food", "Well Fed", { 249870, 249876, 250066 }),
     f_enh = R("food", "Well Fed", { 13928, 250067 }),
@@ -99,11 +103,34 @@ C.ROW = {
     p_slay = R("potion", "Demons / beasts", { 9224, 250955 }),
     p_mend = R("potion", "Healing power", { 250949 }),
     p_util = R("potion", "Utility", { 3387, 5634, 20008, 2459 }),
-    rune = R("potion", "Rune", { 20520, 12662 }),
+    rune = R("potion", "Rune", { 20520 }),
     tea = R("potion", "Energy", { 7676 }),
     -- One row for all schools: pick the school the fight needs.
     protect = R("protect", "Magic protection", { 13457, 13459, 13458, 13456, 13461, 13460 }),
+    -- Added 27 December 2026, all unticked at the start. Effects as the Forever item data gives them.
+    -- Rule (Panos, 27 December 2026): nothing bind on pickup that cannot be bought. So no juju,
+    -- Crystal Force, Restored Mana Potion, Felwood plants, Tea with Sugar or Stratholme Holy Water.
+    -- More potions and things with a cooldown.
+    p_rejuv = R("potion", "Health and mana", { 18253 }),
+    p_allres = R("potion", "All resistances", { 9036 }),
+    p_stone = R("potion", "Immunity", { 13506 }, true),
+    p_elem = R("potion", "Elementals", { 250954 }),
+    -- Explosives: the EZ-Thro and SAF-T ones need no Engineering, the others do.
+    b_sapper = R("bomb", "Sapper (engineers)", { 10646 }),
+    b_bomb = R("bomb", "Bomb with stun", { 260817, 16005 }),
+    b_dyn = R("bomb", "Dynamite", { 260814, 18641, 18588 }),
+    b_nade = R("bomb", "Grenade with stun", { 260816, 15993 }),
+    b_mana = R("bomb", "Mana burn and silence", { 260818, 16040 }),
+    -- Engineering and utility.
+    u_repair = R("util", "Repair bot (engineers)", { 18232 }, true),
+    u_dummy = R("util", "Target dummy (engineers)", { 16023 }),
+    u_cables = R("util", "Jumper cables (engineers)", { 18587 }, true),
+    u_glider = R("util", "Glider (engineers)", { 260825 }, true),
+    u_tele = R("util", "Teleport", { 260830 }, true),
+    -- Hunters: arrows or bullets, in stacks of 200.
+    ammo = R("ammo", "Arrows or bullets", { 274387, 274388 }),
 }
+C.ROW.ammo.perHour = 1000
 
 -- What each spec brings: row keys in list order. "+" = ticked at the start
 -- (what the guides call highly important); the rest is there to tick.
@@ -158,6 +185,8 @@ local SPEC = {
         { "destro", "Destruction", CASTER:format("shadow+ fire") },
     },
 }
+local EXTRA_ALL = "p_rejuv p_allres p_stone p_elem "
+    .. "b_sapper b_bomb b_dyn b_nade b_mana u_repair u_dummy u_cables u_glider u_tele"
 C.SPECS = {}        -- ["WARRIOR:prot"] = { key, class, label, rows = { { key, on } } }
 C.CLASS_SPECS = {}  -- [class] = { spec, ... } in talent order
 for class, list in pairs(SPEC) do
@@ -165,13 +194,23 @@ for class, list in pairs(SPEC) do
     for _, def in ipairs(list) do
         local spec = { key = class .. ":" .. def[1], class = class, label = def[2], rows = {} }
         local seen = {}
-        for word in def[3]:gmatch("%S+") do
+        -- every spec also gets the extra rows, unticked: tick what your raid uses
+        local words = def[3] .. " " .. EXTRA_ALL
+        if class == "HUNTER" then words = words .. " ammo" end
+        for word in words:gmatch("%S+") do
             local key, on = word:match("^([%w_]+)(%+?)$")
             if key and C.ROW[key] and not seen[key] then
                 seen[key] = true
                 spec.rows[#spec.rows + 1] = { key = key, on = on == "+" }
             end
         end
+        -- rows of one kind stay together, in the order they were written
+        for i, row in ipairs(spec.rows) do row.at = i end
+        table.sort(spec.rows, function(x, y)
+            local kx, ky = C.KIND_ORDER[C.ROW[x.key].kind] or 99, C.KIND_ORDER[C.ROW[y.key].kind] or 99
+            if kx ~= ky then return kx < ky end
+            return x.at < y.at
+        end)
         C.SPECS[spec.key] = spec
         table.insert(C.CLASS_SPECS[class], spec)
     end
@@ -319,7 +358,7 @@ end
 
 -- Rows ----------------------------------------------------------------------------
 local function Minutes(kind, info)
-    if kind == "potion" or kind == "protect" then return nil end
+    if kind == "potion" or kind == "protect" or kind == "bomb" or kind == "util" or kind == "ammo" then return nil end
     if kind == "flask" then return C.DEFAULT_MINUTES.flask end   -- always 2 hours, whatever else the tooltip mentions
     if info.minutes and info.minutes >= 1 then return info.minutes end
     return C.DEFAULT_MINUTES[kind]
@@ -327,6 +366,7 @@ end
 
 function C.NeedFor(g, info, my)
     if g.one then return 1 end
+    if g.perHour then return math.ceil(my.hours * g.perHour) end      -- ammunition
     local minutes = Minutes(g.kind, info)
     -- A row in a category of your own: by how long it lasts when the tooltip says so, else one.
     if g.kind == "custom" and not minutes then return 1 end
@@ -433,7 +473,7 @@ end
 -- Your own rows and alternatives -----------------------------------------------------
 -- The kinds a row of your own can join, with a short name for the list to pick from.
 C.USER_KINDS = {
-    { "flask", "Flask" }, { "elixir", "Elixirs and juju" }, { "food", "Food and drink" },
+    { "flask", "Flask" }, { "elixir", "Elixirs" }, { "food", "Food and drink" },
     { "weapon", "Weapon and mage scrolls" }, { "world", "Blasted Lands buff" }, { "potion", "Potions" },
 }
 
@@ -584,8 +624,9 @@ end
 -- What each consumable is made from, so the tab can compare buying the item
 -- with buying its materials.
 --   C.MADE[item] = { material, count, material, count, ..., made = how many one craft makes }
--- Game facts for WoW: Forever 1.60.1, taken from the recipe list of the
--- NaowhForever professions data. Items that drop or come from vendors are not here.
+-- Game facts for WoW: Forever 1.60.1: the recipe list of the NaowhForever
+-- professions data, with the counts as the game has them since the hotfixes
+-- of 11 and 17 December 2026 (checked against Wowhead's spell data on 27 December). Items that drop or come from vendors are not here.
 C.MADE = {
     [2459] = { 2452, 1, 2450, 1, 3371, 1 },
     [3387] = { 8839, 2, 8845, 1, 8925, 1 },
@@ -596,42 +637,56 @@ C.MADE = {
     [5634] = { 6370, 2, 3820, 1, 3372, 1 },
     [6373] = { 6371, 2, 3356, 1, 3372, 1 },
     [7676] = { 2452, 1, 159, 1 },
+    [9036] = { 3358, 1, 8831, 1, 8925, 1 },
     [9088] = { 8836, 1, 8839, 1, 8925, 1 },
     [9155] = { 8839, 1, 3821, 1, 8925, 1 },
     [9179] = { 8839, 1, 3358, 1, 8925, 1 },
     [9187] = { 8838, 1, 3821, 1, 8925, 1 },
     [9206] = { 8838, 1, 8846, 1, 8925, 1 },
     [9224] = { 8846, 1, 8845, 1, 8925, 1 },
-    [9264] = { 8845, 3, 8925, 1 },
+    [9264] = { 8845, 2, 8925, 1 },
+    [10646] = { 4338, 1, 10505, 3, 10560, 1 },
     [12217] = { 12037, 1, 4402, 1, 2692, 1 },
     [12404] = { 12365, 1 },
     [12643] = { 12365, 1 },
-    [13442] = { 8846, 3, 8925, 1 },
-    [13443] = { 8838, 2, 8839, 2, 8925, 1 },
-    [13444] = { 13463, 3, 13467, 2, 8925, 1 },
+    [13442] = { 8846, 2, 8925, 1 },
+    [13443] = { 8838, 1, 8839, 1, 8925, 1 },
+    [13444] = { 13463, 2, 13467, 1, 8925, 1 },
     [13445] = { 13423, 2, 8838, 1, 8925, 1 },
     [13446] = { 8925, 1, 3713, 3, 13464, 1 },
+    [13447] = { 13463, 1, 13466, 2, 8925, 1 },
     [13452] = { 13465, 2, 13466, 2, 8925, 1 },
-    [13454] = { 13463, 3, 13465, 1, 8925, 1 },
+    [13454] = { 13463, 2, 13465, 1, 8925, 1 },
     [13455] = { 13423, 3, 10620, 1, 8925, 1 },
     [13456] = { 7070, 1, 13463, 1, 8925, 1 },
     [13457] = { 7068, 1, 13463, 1, 8925, 1 },
     [13458] = { 7067, 1, 13463, 1, 8925, 1 },
     [13459] = { 3824, 1, 13463, 1, 8925, 1 },
     [13461] = { 11176, 1, 13463, 1, 8925, 1 },
-    [13510] = { 8846, 30, 13423, 10, 13468, 1, 8925, 1 },
-    [13511] = { 13463, 30, 13467, 10, 13468, 1, 8925, 1 },
-    [13512] = { 13463, 30, 13465, 10, 13468, 1, 8925, 1 },
-    [13513] = { 13467, 30, 13465, 10, 13468, 1, 8925, 1 },
+    [13506] = { 13423, 30, 13465, 10, 13468, 1, 8925, 1 },
+    [13510] = { 8846, 20, 13423, 6, 13468, 1, 8925, 1 },
+    [13511] = { 13463, 20, 13467, 6, 13468, 1, 8925, 1 },
+    [13512] = { 13463, 20, 13465, 6, 13468, 1, 8925, 1 },
+    [13513] = { 13467, 20, 13465, 6, 13468, 1, 8925, 1 },
     [13928] = { 13755, 1, 3713, 1 },
     [13931] = { 13759, 1, 159, 1 },
     [13932] = { 13760, 1 },
     [13933] = { 13888, 1, 159, 1 },
     [13934] = { 13893, 1, 2692, 1, 3713, 1 },
     [13935] = { 13889, 1, 3713, 1 },
+    [15993] = { 15994, 1, 12359, 3, 15992, 3, 14047, 3, made = 3 },
+    [16005] = { 15994, 2, 11371, 1, 15992, 3, 14047, 3, made = 3 },
+    [16023] = { 10561, 1, 16000, 1, 15994, 2, 6037, 1, 8170, 2, 14047, 4 },
+    [16040] = { 16006, 1, 12359, 3, 14047, 1, made = 3 },
     [16766] = { 7974, 2, 2692, 1, 1179, 1, made = 2 },
     [17708] = { 3819, 2, 3358, 1, 3372, 1 },
+    [18045] = { 12208, 1, 3713, 1 },
+    [18232] = { 12359, 12, 8170, 4, 7191, 1, 7067, 2, 7068, 1 },
+    [18253] = { 10286, 1, 13464, 4, 13463, 4, 18256, 1 },
     [18262] = { 7067, 2, 12365, 3 },
+    [18587] = { 15994, 2, 18631, 2, 7191, 2, 14227, 2, 7910, 2 },
+    [18588] = { 10505, 1, 4306, 1, 260801, 1 },
+    [18641] = { 15992, 2, 14047, 3, made = 2 },
     [20007] = { 13463, 1, 13466, 2, 8925, 1 },
     [20008] = { 13467, 2, 13465, 2, 10286, 2, 8925, 1 },
     [20452] = { 20424, 1, 3713, 1 },
@@ -640,9 +695,11 @@ C.MADE = {
     [20747] = { 11176, 1, 8831, 1, 8925, 1 },
     [20749] = { 14344, 2, 4625, 3, 18256, 1 },
     [20750] = { 16204, 3, 4625, 2, 8925, 1 },
+    [21023] = { 2692, 1, 9061, 1, 8150, 1, 21024, 1, made = 5 },
     [21546] = { 6371, 3, 4625, 3, 8925, 1 },
+    [238638] = { 12203, 2, 239016, 1, made = 2 },
     [241650] = { 8925, 1, 13466, 1, 730, 1 },
-    [246948] = { 3819, 4, 8846, 2, 3372, 1 },
+    [246948] = { 3819, 4, 8846, 1, 3372, 1 },
     [247755] = { 765, 1, 3371, 1 },
     [249870] = { 8766, 1, 13465, 2 },
     [249876] = { 8766, 1, 3713, 4, 8146, 1 },
@@ -655,34 +712,44 @@ C.MADE = {
     [250071] = { 5471, 3, 3713, 4 },
     [250072] = { 12202, 3, 3713, 2 },
     [250081] = { 7974, 3, 3713, 4 },
-    [250328] = { 13463, 3, 8846, 2, 8925, 1 },
-    [250329] = { 13464, 2, 8838, 4, 8925, 1 },
-    [250333] = { 8836, 3, 8831, 1, 8925, 1 },
-    [250335] = { 8838, 4, 8925, 1 },
-    [250336] = { 13464, 3, 13463, 2, 8925, 1 },
-    [250337] = { 13463, 4, 13465, 2, 18256, 1 },
-    [250338] = { 13463, 4, 13464, 2, 18256, 1 },
+    [250328] = { 13463, 3, 8846, 1, 8925, 1 },
+    [250329] = { 13464, 2, 8838, 2, 8925, 1 },
+    [250333] = { 8836, 2, 8831, 1, 8925, 1 },
+    [250334] = { 3821, 4, 3372, 1 },
+    [250335] = { 8838, 3, 8925, 1 },
+    [250336] = { 13464, 3, 13463, 1, 8925, 1 },
+    [250337] = { 13463, 3, 13465, 2, 8925, 1 },
+    [250338] = { 13463, 3, 13464, 2, 8925, 1 },
     [250340] = { 3356, 3, 3371, 1 },
-    [250341] = { 8839, 3, 8836, 2, 8925, 1 },
+    [250341] = { 8839, 2, 8836, 1, 8925, 1 },
     [250342] = { 3356, 4, 3372, 1 },
-    [250343] = { 13464, 4, 8838, 2, 8925, 1 },
-    [250347] = { 8836, 3, 8831, 2, 8925, 1 },
-    [250348] = { 13463, 3, 8846, 1, 8925, 1 },
-    [250351] = { 8846, 3, 8839, 1, 8925, 1 },
+    [250343] = { 13464, 3, 8838, 1, 8925, 1 },
+    [250347] = { 8836, 2, 8831, 2, 8925, 1 },
+    [250348] = { 13463, 2, 8846, 1, 8925, 1 },
+    [250351] = { 8846, 2, 8839, 1, 8925, 1 },
     [250353] = { 3356, 3, 3372, 1 },
     [250354] = { 3358, 3, 3372, 1 },
     [250936] = { 3819, 2, 3358, 2, 3372, 1 },
-    [250937] = { 13463, 2, 13465, 1, 18256, 1 },
-    [250943] = { 13466, 3, 8839, 2, 18256, 1 },
-    [250949] = { 13463, 3, 8838, 1, 18256, 1 },
+    [250937] = { 13463, 2, 13465, 1, 8925, 1 },
+    [250943] = { 13466, 2, 8839, 2, 8925, 1 },
+    [250949] = { 13463, 2, 8838, 1, 8925, 1 },
     [250950] = { 8846, 3, 13466, 2, 8925, 1 },
     [250951] = { 8845, 2, 3369, 2, 8925, 1 },
     [250953] = { 13465, 2, 4625, 2, 8925, 1 },
+    [250954] = { 4625, 2, 3819, 2, 8925, 1 },
     [250955] = { 8846, 2, 13466, 2, 18256, 1 },
+    [260814] = { 15992, 2, 14047, 3, 260813, 1 },
+    [260816] = { 15994, 1, 12359, 3, 15992, 3, 14047, 3, 260815, 1 },
+    [260817] = { 15994, 2, 11371, 1, 15992, 3, 14047, 3, 260815, 1 },
+    [260818] = { 16006, 1, 12359, 3, 14047, 1, 260815, 1 },
+    [260825] = { 249431, 2, 249726, 2, 249429, 8, 12359, 6 },
+    [260830] = { 238786, 1, 260813, 2 },
     [274273] = { 248822, 1, 248821, 12, 13464, 9, 18256, 1 },
     [274274] = { 248822, 1, 248821, 18, 13465, 6, 18256, 1 },
     [274275] = { 248822, 1, 248823, 12, 13463, 9, 18256, 1 },
     [274276] = { 248822, 1, 248823, 18, 13467, 6, 18256, 1 },
+    [274387] = { 251291, 8, 17056, 5, 7069, 1, made = 200 },
+    [274388] = { 251291, 8, 12365, 8, 7067, 1, made = 200 },
     [274971] = { 730, 2, 12206, 1, 2692, 1 },
 }
 
@@ -695,8 +762,6 @@ local QUEST = {
     [8412] = { 8393, 3, 8396, 2, 8392, 1 },        -- Ground Scorpok Assay: pincers, gizzards, lung
     [8423] = { 8394, 10, 8396, 2 },                -- Cerebral Cortex Compound: brains, gizzards
     [8424] = { 8396, 10, 8391, 2 },                -- Gizzard Gum: gizzards, jowls
-    [12451] = { 12431, 3, made = 3 },              -- Juju Power: Winterfall E'ko
-    [12460] = { 12436, 3, made = 3 },              -- Juju Might: Frostmaul E'ko
 }
 for item, list in pairs(QUEST) do
     list.quest = true
@@ -1073,6 +1138,12 @@ function E.My()
 end
 
 -- The suggested rows of a spec: { { slot, e (the enchant), suggested (spellID) }, ... }
+-- One-hand weapon enchants also go on a two-hander: its Change list offers both.
+E.ALSO = { ["2H Weapon"] = "Weapon" }
+function E.AlsoList(slot)
+    return E.ALSO[slot] and E.BY_SLOT[E.ALSO[slot]] or {}
+end
+
 function E.Suggested(specKey)
     local sug = E.SUGGEST[specKey] or {}
     local pick = E.My().pick[specKey] or {}
@@ -1277,17 +1348,75 @@ end
 -- The recipes this character knows. Asked in every way the game may answer, as
 -- it is not certain which one Forever fills in. The profession window gives the
 -- sure answer, so the list is read again whenever that opens.
+-- The profession window on screen is someone else's (a profession link from chat,
+-- the guild's recipes, an NPC). The game then calls THEIR recipes "learned".
+local function OthersWindow()
+    local T = C_TradeSkillUI
+    if not T then return false end
+    for _, fn in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsTradeSkillGuildMember", "IsNPCCrafting" }) do
+        if T[fn] then
+            local ok, yes = pcall(T[fn])
+            if ok and yes and not (ns.IsSecret and ns.IsSecret(yes)) then return true end
+        end
+    end
+    return false
+end
+
 function E.ScanMine()
     local known, n = {}, 0
+    -- A character with other professions and no Enchanting knows none of these, whatever
+    -- the game answers (Critco Bain was listed without ever having Enchanting).
+    if E.IsEnchanter() == false then return known, n end
+    local window = not OthersWindow()
     for _, e in ipairs(E.LIST) do
         local has = (IsPlayerSpell and IsPlayerSpell(e.id)) or (IsSpellKnown and IsSpellKnown(e.id))
-        if not has and C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo then
+        if not has and window and C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo then
             local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, e.id)
             has = ok and type(info) == "table" and info.learned == true
         end
         if has and not (ns.IsSecret and ns.IsSecret(has)) then known[e.id] = true; n = n + 1 end
     end
     return known, n
+end
+
+-- true = this character has Enchanting, false = it does not, nil = cannot tell.
+function E.IsEnchanter()
+    if not (GetProfessions and GetProfessionInfo) then return nil end
+    local ok, a, b = pcall(GetProfessions)
+    if not ok then return nil end
+    local read = false
+    for i = 1, 2 do
+        local index = (i == 1) and a or b
+        if index then
+            local ok2, _, _, _, _, _, _, line = pcall(GetProfessionInfo, index)
+            if ok2 and type(line) == "number" then
+                if line == 333 then return true end
+                read = true
+            end
+        end
+    end
+    -- No profession read at all can also mean "not loaded yet" (right after login),
+    -- so only another profession in the list counts as a sure no.
+    if read then return false end
+    return nil
+end
+
+-- Take someone off the enchanter list on this account. Returns the name removed.
+function E.Forget(name)
+    if not ns.db or type(name) ~= "string" or name == "" then return nil end
+    local want = name:lower()
+    for full in pairs(Store().known) do
+        local short = full:match("^[^%-]+") or full
+        if full:lower() == want or short:lower() == want then
+            local st = Store()
+            st.forgot = st.forgot or {}
+            st.forgot[full] = st.known[full].m
+            st.known[full] = nil
+            E.cache = nil
+            if ns.RefreshEnch then ns.RefreshEnch() end
+            return short
+        end
+    end
 end
 
 local lastSent
@@ -1306,7 +1435,16 @@ function E.Refresh()
     local me = ns.MyName()
     if not me then return end
     local s = Store()
-    if n == 0 then return n end    -- nothing readable now: keep what was read before
+    if n == 0 then
+        -- Nothing readable now: keep what was read before, unless the character has no
+        -- Enchanting (any more). Then the old list goes, and the guild is told.
+        if E.IsEnchanter() == false and s.known[me] and (s.known[me].m or ""):find("[^0]") then
+            s.known[me] = { m = E.Encode({}), t = time() }
+            E.cache = nil
+            E.Announce(true)
+        end
+        return n
+    end
     local text = E.Encode(known)
     if not s.known[me] or s.known[me].m ~= text then
         s.known[me] = { m = text, t = time() }
@@ -1330,6 +1468,11 @@ function E.OnMessage(kind, msg, channel, sender)
     if not text or #text > 200 then return end
     local known = E.Decode(text:lower())
     if not known then return end
+    local forgot = Store().forgot
+    if forgot and forgot[sender] then
+        if forgot[sender] == text:lower() then return end    -- the list an officer threw out
+        forgot[sender] = nil
+    end
     Store().known[sender] = { m = text:lower(), t = time() }
     E.cache = nil
     if ns.RefreshEnch then ns.RefreshEnch() end
@@ -1405,4 +1548,373 @@ do
             if event == "PLAYER_LOGIN" then E.Announce(true) end
         end)
     end)
+end
+
+---------------------------------------------------------------------------
+-- BiS: for which specs an item is best in slot. The guild's own list: the
+-- addon ships none. Officers tick specs per item on the BiS tab, or fill the
+-- list once from the Icy Veins addon (Class Codex) when they have it installed.
+-- Stored as ns.db.bis[itemID] = "MAGE:fire,PRIEST:shadow".
+---------------------------------------------------------------------------
+local B = {}
+ns.Bis = B
+B.CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+B.ORDER = {}      -- every spec key, classes in the order above
+B.PLACE = {}      -- [spec key] = place in B.ORDER
+for _, class in ipairs(B.CLASSES) do
+    for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+        B.ORDER[#B.ORDER + 1] = spec.key
+        B.PLACE[spec.key] = #B.ORDER
+    end
+end
+
+function B.Store()
+    ns.db.bis = ns.db.bis or {}
+    return ns.db.bis
+end
+
+-- "MAGE:fire,PRIEST:shadow/2" as a table: [spec key] = rank (1 = best, 2 and 3 = the next picks).
+B.RANKS = 3
+function B.Parse(text)
+    local set = {}
+    for word in tostring(text or ""):gmatch("[^,]+") do
+        local key, rank = word:match("^([^/]+)/?(%d*)$")
+        rank = tonumber(rank) or 1
+        if key and B.PLACE[key] and rank >= 1 and rank <= B.RANKS then set[key] = rank end
+    end
+    return set
+end
+
+-- The specs of an item: [spec key] = rank.
+function B.Get(itemID)
+    return B.Parse(itemID and B.Store()[tonumber(itemID)])
+end
+
+local function Join(set)
+    local keys = {}
+    for _, key in ipairs(B.ORDER) do
+        local rank = set[key]
+        if rank then keys[#keys + 1] = key .. (rank > 1 and ("/" .. rank) or "") end
+    end
+    return table.concat(keys, ",")
+end
+
+local function Save(itemID, set)
+    local text = Join(set)
+    B.Store()[itemID] = text ~= "" and text or nil
+end
+
+function B.Keys(itemID)
+    local text = itemID and B.Store()[tonumber(itemID)]
+    return type(text) == "string" and text or ""
+end
+
+-- Officers only. Returns false and why when it was not changed.
+function B.Set(itemID, key, on)
+    itemID = tonumber(itemID)
+    if not ns.CanEdit() then return false, ns.WhyNoEdit() end
+    if not itemID or not B.PLACE[key] then return false end
+    local set = B.Get(itemID)
+    -- on: true = best, a number = that rank, false = off the list
+    set[key] = on and (tonumber(on) or 1) or nil
+    Save(itemID, set)
+    B.Touch()
+    return true
+end
+
+function B.Count()
+    local n = 0
+    for _ in pairs(B.Store()) do n = n + 1 end
+    return n
+end
+
+local function ClassName(class)
+    local names = LOCALIZED_CLASS_NAMES_MALE
+    return names and names[class] or (class:sub(1, 1) .. class:sub(2):lower())
+end
+B.ClassName = ClassName
+
+-- "Fire/Frost Mage, Shadow Priest  2nd: Fury Warrior", each class in its own colour.
+-- keys: "MAGE:fire,PRIEST:shadow,WARRIOR:fury/2"
+B.RANK_NAME = { "", "2nd", "3rd" }
+function B.Text(keys)
+    local set = B.Parse(keys)
+    local out = {}
+    for rank = 1, B.RANKS do
+        local parts = {}
+        for _, class in ipairs(B.CLASSES) do
+            local labels, all = {}, true
+            for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+                if set[spec.key] == rank then labels[#labels + 1] = spec.label else all = false end
+            end
+            if #labels > 0 then
+                local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+                local col = cc and ("|cff%02x%02x%02x"):format(cc.r * 255, cc.g * 255, cc.b * 255) or "|cffffffff"
+                parts[#parts + 1] = col .. (all and "" or (table.concat(labels, "/") .. " ")) .. ClassName(class) .. "|r"
+            end
+        end
+        if #parts > 0 then
+            out[#out + 1] = (rank > 1 and ("|cffaaaaaa" .. B.RANK_NAME[rank] .. ":|r ") or "") .. table.concat(parts, ", ")
+        end
+    end
+    return table.concat(out, "   ")
+end
+
+-- Is this item on my list? keys: "MAGE:fire,PRIEST:shadow/2".
+-- Returns the rank for my spec (the one picked on the Consumables or Enchants tab),
+-- or else the best rank among the other specs of my class with that spec's name.
+function B.Mine(keys)
+    local set = B.Parse(keys)
+    local mine = C.My().spec
+    if mine and set[mine] then return set[mine] end
+    local class = mine and mine:match("^(%u+):")
+    local best, label
+    for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+        local rank = set[spec.key]
+        if rank and (not best or rank < best) then best, label = rank, spec.label end
+    end
+    return best, label
+end
+
+-- Our spec keys for a class and a spec name of the Icy Veins addon ("beast-mastery").
+function B.MapSpec(class, name)
+    local want = tostring(name or ""):lower():gsub("[^a-z]", "")
+    local out = {}
+    for _, spec in ipairs(C.CLASS_SPECS[class] or {}) do
+        local label = spec.label:lower():gsub("[^a-z]", "")
+        if label == want or (want == "feral" and label:find("^feral")) then out[#out + 1] = spec.key end
+    end
+    return out
+end
+
+-- Fill the list from the Icy Veins addon on this PC (its Pre-Raid and Raid lists).
+-- Adds to what is there, never unticks. Returns the number of items touched, or nil and why.
+function B.Import()
+    if not ns.CanEdit() then return nil, ns.WhyNoEdit() end
+    local src = ClassCodexSource and ClassCodexSource.icyveins
+    src = type(src) == "table" and src.data
+    if type(src) ~= "table" then
+        return nil, "The Icy Veins addon (Class Codex) is not installed or not switched on for this character."
+    end
+    local touched, sets = {}, {}
+    local function Lists(t, depth, keys)
+        if type(t) ~= "table" or depth > 5 then return end
+        if type(t.lists) == "table" then
+            for _, list in ipairs(t.lists) do
+                if type(list) == "table" and list.name ~= "Affordable" and type(list.rows) == "table" then
+                    for _, row in ipairs(list.rows) do
+                        for _, entry in ipairs(type(row) == "table" and type(row.entries) == "table" and row.entries or {}) do
+                            for _, id in ipairs(type(entry) == "table" and type(entry.itemIds) == "table" and entry.itemIds or {}) do
+                                if type(id) == "number" then
+                                    sets[id] = sets[id] or B.Get(id)
+                                    for _, key in ipairs(keys) do
+                                        if not sets[id][key] then sets[id][key] = 1; touched[id] = true end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            return
+        end
+        for _, v in pairs(t) do Lists(v, depth + 1, keys) end
+    end
+    for class, specs in pairs(src) do
+        if C.CLASS_SPECS[class] and type(specs) == "table" then
+            for name, data in pairs(specs) do
+                local keys = B.MapSpec(class, name)
+                if #keys > 0 and type(data) == "table" then Lists(data.foreverGear, 0, keys) end
+            end
+        end
+    end
+    local n = 0
+    for id in pairs(touched) do Save(id, sets[id]); n = n + 1 end
+    if n > 0 then B.Touch() end
+    return n
+end
+
+function B.Clear()
+    if not ns.CanEdit() then return false end
+    ns.db.bis = {}
+    B.Touch()
+    return true
+end
+
+---------------------------------------------------------------------------
+-- Sharing the list with the guild. The newest list wins, whole.
+--   J v <stamp>                 "my list is from <stamp>" (guild, or a whisper back)
+--   J q                         "send me yours" (whisper to an officer)
+--   J d <stamp> <i> <n> <part>  the list in pieces (guild), from an officer
+-- A piece is "itemID:hex,itemID:hex": hex = the specs as bits, bit = place in
+-- B.ORDER. So B.ORDER is APPEND ONLY: a new spec goes at the end of its use here.
+---------------------------------------------------------------------------
+local function InGuild() return IsInGuild and IsInGuild() end
+
+-- "itemID:hex:hex:hex": one group of bits per rank (best, 2nd, 3rd); empty ranks at the end are left out.
+function B.Encode()
+    local parts = {}
+    for id, text in pairs(B.Store()) do
+        local masks, last = { 0, 0, 0 }, 0
+        for key, rank in pairs(B.Parse(text)) do
+            masks[rank] = masks[rank] + 2 ^ (B.PLACE[key] - 1)
+            if rank > last then last = rank end
+        end
+        if last > 0 then
+            local hex = {}
+            for rank = 1, last do hex[rank] = ("%x"):format(masks[rank]) end
+            parts[#parts + 1] = id .. ":" .. table.concat(hex, ":")
+        end
+    end
+    table.sort(parts)
+    return table.concat(parts, ",")
+end
+
+function B.Decode(text)
+    local out = {}
+    for entry in tostring(text or ""):gmatch("[^,%s]+") do
+        local id, rest = entry:match("^(%d+):([%x:]+)$")
+        if id then
+            local set, rank = {}, 0
+            for hex in rest:gmatch("%x+") do
+                rank = rank + 1
+                local mask = tonumber(hex, 16)
+                for i, key in ipairs(B.ORDER) do
+                    if rank <= B.RANKS and mask and mask % 2 ^ i >= 2 ^ (i - 1) and not set[key] then set[key] = rank end
+                end
+            end
+            local joined = Join(set)
+            if joined ~= "" then out[tonumber(id)] = joined end
+        end
+    end
+    return out
+end
+
+-- Officers: take a list from text (the same form the guild sharing uses), as made
+-- outside the game. replace = throw the old list away first; else it is added on top.
+function B.ImportText(text, replace)
+    if not ns.CanEdit() then return nil, ns.WhyNoEdit() end
+    local new = B.Decode(text)
+    local n = 0
+    for _ in pairs(new) do n = n + 1 end
+    if n == 0 then return nil, "No BiS list found in that text." end
+    if replace then ns.db.bis = {} end
+    local store = B.Store()
+    for id, keys in pairs(new) do
+        local set = B.Parse(store[id])
+        for key, rank in pairs(B.Parse(keys)) do set[key] = rank end
+        store[id] = Join(set)
+    end
+    B.Touch()
+    return n
+end
+
+local announceQueued = false
+function B.Announce()
+    if not InGuild() or not ns.CommSend then return end
+    ns.CommSend("J\tv\t" .. (ns.db.bisUpdated or 0), "GUILD")
+end
+
+-- An officer changed the list: stamp it and tell the guild a little later.
+function B.Touch()
+    ns.db.bisUpdated = time()
+    if announceQueued then return end
+    announceQueued = true
+    C_Timer.After(8, function()
+        announceQueued = false
+        B.Announce()
+    end)
+end
+
+local lastBroadcast, lastTold, lastAsked = nil, {}, {}
+function B.Broadcast()
+    if not InGuild() or not ns.AmOfficerReal() or (ns.db.bisUpdated or 0) == 0 then return false end
+    local stamp = ns.db.bisUpdated
+    if lastBroadcast and lastBroadcast.stamp == stamp and GetTime() - lastBroadcast.t < 120 then return false end
+    lastBroadcast = { stamp = stamp, t = GetTime() }
+    local text = B.Encode()
+    local pieces = {}
+    while #text > 0 do
+        local cut = #text <= 200 and #text or (text:sub(1, 200):match("^.*(),") or 200)
+        pieces[#pieces + 1] = text:sub(1, cut)
+        text = text:sub(cut + 1)
+    end
+    if #pieces == 0 then pieces[1] = "" end
+    for i, part in ipairs(pieces) do
+        ns.CommSend(("J\td\t%d\t%d\t%d\t%s"):format(stamp, i, #pieces, part), "GUILD")
+    end
+    return true
+end
+
+local inbox = {}
+function B.OnMessage(msg, channel, sender)
+    local me = ns.Key(ns.MyName())
+    local who = ns.Key(sender)
+    if not who or who == me then return end
+    local mine = ns.db.bisUpdated or 0
+    local kind = msg:sub(3, 3)
+    if kind == "v" then
+        local stamp = tonumber(msg:match("^J\tv\t(%d+)$") or "")
+        if not stamp then return end
+        if stamp > mine and ns.IsOfficer(sender) then
+            if not lastAsked[who] or GetTime() - lastAsked[who] > 60 then
+                lastAsked[who] = GetTime()
+                ns.CommSend("J\tq", "WHISPER", ns.WhisperName(sender))
+            end
+        elseif stamp < mine and channel == "GUILD" and ns.AmOfficerReal() then
+            if not lastTold[who] or GetTime() - lastTold[who] > 60 then
+                lastTold[who] = GetTime()
+                ns.CommSend("J\tv\t" .. mine, "WHISPER", ns.WhisperName(sender))
+            end
+        end
+    elseif kind == "q" then
+        if channel == "WHISPER" then B.Broadcast() end
+    elseif kind == "d" then
+        local stamp, i, n, part = msg:match("^J\td\t(%d+)\t(%d+)\t(%d+)\t(.*)$")
+        stamp, i, n = tonumber(stamp), tonumber(i), tonumber(n)
+        if not stamp or not i or not n or n > 400 or stamp <= mine or not ns.IsOfficer(sender) then return end
+        local id = who .. "#" .. stamp
+        local b = inbox[id] or { n = n, parts = {}, got = 0, t = GetTime() }
+        inbox[id] = b
+        if not b.parts[i] then b.parts[i] = part; b.got = b.got + 1 end
+        if b.got == b.n then
+            inbox[id] = nil
+            ns.db.bis = B.Decode(table.concat(b.parts))
+            ns.db.bisUpdated = stamp
+            ns.db.bisFrom = ns.Clean(sender)
+            if ns.RefreshBis then ns.RefreshBis() end
+        end
+        for k, v in pairs(inbox) do if GetTime() - v.t > 300 then inbox[k] = nil end end
+    end
+end
+
+-- Item tooltips: one line with the specs the item is on the list for. A setting, off by default.
+function B.TooltipLine(itemID)
+    if not (ns.db and ns.db.bisTooltip) then return nil end
+    if type(itemID) ~= "number" or (issecretvalue and issecretvalue(itemID)) then return nil end
+    local text = B.Text(B.Keys(itemID))
+    if text == "" then return nil end
+    return "|cffffd100BiS:|r " .. text
+end
+
+do
+    local function Add(tooltip, itemID)
+        if not tooltip or not tooltip.AddLine then return end
+        local ok, line = pcall(B.TooltipLine, itemID)
+        if ok and line then
+            tooltip:AddLine(line, 1, 1, 1, true)
+            if tooltip.Show then tooltip:Show() end
+        end
+    end
+    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+        pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(tooltip, data)
+            if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
+            Add(tooltip, data and data.id)
+        end)
+    elseif GameTooltip and GameTooltip.HookScript then
+        pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetItem", function(tooltip)
+            local _, link = tooltip:GetItem()
+            Add(tooltip, link and tonumber(link:match("item:(%d+)")))
+        end)
+    end
 end
