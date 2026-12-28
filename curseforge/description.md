@@ -21,6 +21,8 @@ A loot addon from **One Knight Stands** for WoW Forever. You decide the roll opt
 - **Raider view**: everyone else sees the +1s and loot history read only, with a small settings tab. They can't edit, award or reset anything.
 - **Consumables planner** (for every raider): pick your role and the raid length and see the best flask, elixirs, food, weapon oil or stone and potions, with lower rank alternatives, how many you need, how many you have and what the rest costs. Resistance potions are there too when a raid asks for them.
 - **Enchants** (for every raider): a suggested enchant per slot for your class and spec, the full enchant list by slot, what the materials cost, which guild enchanters know the recipe, and one click to put the materials of everything you ticked on the buy list.
+- **BiS list of your guild**: the officers keep one best in slot list per spec (best, 2nd and 3rd, in character sheet order) and it is shared with the guild. The addon ships no list of its own. The roll popup shows which specs an item is BiS for, puts a badge on the icon when it is BiS for you, and marks who already has it. Optional: the same line in item tooltips.
+- **Hidden rolls** (optional): rolls stay hidden until the roll closes, then they are revealed.
 - **Buy list**: send what is missing to the built-in buy list and buy it at the auction house. Prices come from your own check, Auctionator, TSM or Naowh.
 - **Minimap button** to open the window (drag to move, `/okl minimap` to hide).
 - **Flat, dark look** that fits EllesmereUI and similar UIs.
