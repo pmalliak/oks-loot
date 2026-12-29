@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.1
+
+- Consumables: the Blasted Lands buff row of every spec now offers all five buffs (Strength, Stamina, Agility, Intellect, Spirit). The one that fits the spec stays first; pick another from the row's item list, for example Spirit or Stamina on a mage.
+
 ## 0.24.0
 
 - Consumables: recipe costs follow the hotfixes of 11 and 17 December. Flasks now take 20 and 6 herbs, and many potions and elixirs take fewer herbs or a Crystal Vial instead of an Imbued Vial (26 recipes changed).

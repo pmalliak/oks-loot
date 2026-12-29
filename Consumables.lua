@@ -87,11 +87,14 @@ C.ROW = {
     sc_arc = R("weapon", "Staff imbue scroll", { 277502, 277500, 277501, 277494 }),
     sc_cat = R("weapon", "Familiar scroll", { 277493 }),
     -- Blasted Lands: one buff, and only one of each fits in your bags.
-    bl_tank = R("world", "Buff", { 8411, 8412, 8410 }, true),
-    bl_str = R("world", "Buff", { 8410, 8412 }, true),
-    bl_agi = R("world", "Buff", { 8412, 8410 }, true),
-    bl_int = R("world", "Buff", { 8423 }, true),
-    bl_heal = R("world", "Buff", { 8424, 8423 }, true),
+    -- Every row offers all five buffs (25 of one stat for an hour), the spec's own first:
+    -- 8410 Strength, 8411 Stamina, 8412 Agility, 8423 Intellect, 8424 Spirit. Panos wants
+    -- to pick Spirit or Stamina on his mage too (29 December 2026).
+    bl_tank = R("world", "Buff", { 8411, 8412, 8410, 8423, 8424 }, true),
+    bl_str = R("world", "Buff", { 8410, 8412, 8411, 8423, 8424 }, true),
+    bl_agi = R("world", "Buff", { 8412, 8410, 8411, 8423, 8424 }, true),
+    bl_int = R("world", "Buff", { 8423, 8424, 8411, 8412, 8410 }, true),
+    bl_heal = R("world", "Buff", { 8424, 8423, 8411, 8412, 8410 }, true),
     -- Potions share a 2 minute cooldown; runes and tea share another.
     p_heal = R("potion", "Healing", { 13446, 241650 }),
     p_mana = R("potion", "Mana", { 13444, 13443 }),
