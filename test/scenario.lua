@@ -1819,3 +1819,13 @@ do  -- a character that dropped Enchanting leaves the list; forget by name
   IsPlayerSpell, GetProfessions, GetProfessionInfo = ips, gp, gpi
 end
 print("ALL OK (enchanter list)")
+
+do  -- every Blasted Lands row offers all five buffs
+  for _, key in ipairs({ "bl_tank", "bl_str", "bl_agi", "bl_int", "bl_heal" }) do
+    local seen, n = {}, 0
+    for _, id in ipairs(ns.Cons.ROW[key].items) do if not seen[id] then seen[id] = true; n = n + 1 end end
+    check(n == 5 and seen[8424] and seen[8411] and ns.Cons.MADE[8424] and ns.Cons.MADE[8411], key .. " has five buffs with recipes")
+  end
+  check(ns.Cons.ROW.bl_int.items[1] == 8423 and ns.Cons.ROW.bl_heal.items[1] == 8424, "own buff first")
+end
+print("ALL OK (blasted lands)")
