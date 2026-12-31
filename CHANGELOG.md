@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.2
+
+- The roll popup says why you are rolling, in the line under the item name: "You reserved this item" or "Reserved by Name, Name" for a soft reserved item, "Reserve roll 2 of 2. The higher one counts." for the second roll of a double reserve, "Tie with Name. Roll again." for a tie reroll, and "Your roll was reset. Roll again." when the loot master resets your roll. The player needs 0.28.2 too to see the line.
+
 ## 0.28.1
 
 - Soft reserves: a player who reserved the same item twice rolls twice, and the higher roll counts (three reserves, three rolls). Chat says so when the item is rolled out, their popup opens again for the next roll, and the roll window shows "SR 1/2" until the second roll is in. The roll does not close early while such a roll is still owed.

@@ -1375,6 +1375,7 @@ function ns.RemoveRoll(key)
     end
     SendChat(("Roll again for %s: %s. %d sec."):format(s.link, ns.RollText(), secs), "WHISPER", ns.WhisperName(name))
     if ns.SendStart then ns.SendStart(s.link, secs, name) end
+    if ns.SendNote then ns.SendNote("A", "", name) end
     Print(("%s can roll again (%d sec)."):format(name, secs))
     Changed()
 end
@@ -1447,6 +1448,7 @@ function ns.StartRoll(link, simple)
             twice and " x2 = roll twice, the higher roll counts." or ""))
     end
     if ns.SendStart then ns.SendStart(link, secs) end
+    if ns.session.sr and ns.SendNote then ns.SendNote("R", SR.Text(ns.session.itemID)) end
     if ns.SendTable then ns.SendTable() end
     if ns.ShowRollWindow then ns.ShowRollWindow() end
 end
@@ -1599,7 +1601,10 @@ function ns.MoreRolls(m)
     local r = s.rolls[m.key]
     if not r or (r.n or 1) >= (s.sr[m.key] or 1) then return false end
     local secs = math.max(1, math.ceil(s.ends - GetTime()))
-    if ns.SendStart and ns.Key(m.name) ~= ns.Key(ns.MyName()) then ns.SendStart(s.link, secs, m.name) end
+    if ns.SendStart and ns.Key(m.name) ~= ns.Key(ns.MyName()) then
+        ns.SendStart(s.link, secs, m.name)
+        if ns.SendNote then ns.SendNote("2", ((r.n or 1) + 1) .. "/" .. s.sr[m.key], m.name) end
+    end
     return true
 end
 
@@ -1754,7 +1759,12 @@ function ns.RerollTie()
     s.ends = GetTime() + secs
     ns.Say(("Tie for %s between %s. Roll again: /roll 100. %d sec."):format(s.link, table.concat(names, ", "), secs), true)
     if ns.SendStart then
-        for _, name in ipairs(names) do ns.SendStart(s.link, secs, name) end
+        for _, name in ipairs(names) do
+            ns.SendStart(s.link, secs, name)
+            local others = {}
+            for _, other in ipairs(names) do if other ~= name then others[#others + 1] = other end end
+            if ns.SendNote then ns.SendNote("T", table.concat(others, ", "), name) end
+        end
     end
     if s.staged then ns.StageTimers(secs) end
     Changed()
