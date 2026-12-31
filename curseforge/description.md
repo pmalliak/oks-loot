@@ -12,6 +12,7 @@ A loot addon from **One Knight Stands** for WoW Forever. You decide the roll opt
 ## Features
 
 - **Your own loot options**: up to 6, each with a name, a roll range, a place in the order and a +1 pool you can switch on or off. Pass is always there.
+- **Loot presets**: keep several sets of loot rules (options, +1 pools, hidden rolls, roll time) and switch with one pick, for example Guild and Pug.
 - **Separate +1 pools**: winning an MS Need item only raises MS Need +1s.
 - **Roll popup** for raiders who have the addon. One click rolls the right range.
 - **Roll window** for the master looter: live rolls, passes, a tie warning with a Reroll button, and Award with master loot (or a reminder to trade).

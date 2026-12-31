@@ -559,6 +559,8 @@ local function RefreshOptions()
         end
     end
     op.add:SetEnabled(#opts < ns.MAX_OPTIONS)
+    ns.Presets()
+    op.preset:SetText(ns.db.preset and (ns.db.preset .. (ns.PresetChanged() and " *" or "")) or "Pick a preset")
     op.warn:SetChecked(ns.db.raidWarning)
     op.key:Refresh()
     op.popup:SetChecked(ns.db.popup)
@@ -1229,6 +1231,64 @@ local function BuildOptionsPane(op)
         row:Hide()
         op.rows[i] = row
     end
+    -- Presets, to the right of the option rows: one list to pick from, and a name
+    -- box to keep what is set now as a new one.
+    local PX = 436
+    Label(op, "Preset", PX, -34)
+    op.preset = S.Button(op, "Preset", 174, 20, function(self)
+        if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+        S.Menu(self, function(_, root)
+            root:CreateTitle("Loot presets")
+            for _, p in ipairs(ns.Presets()) do
+                local name = p.name
+                local pick = function()
+                    local ok, err = ns.PresetApply(name)
+                    if not ok and err then ns.Print(err) end
+                end
+                if root.CreateRadio then
+                    root:CreateRadio(name, function() return ns.db.preset == name end, pick)
+                else
+                    root:CreateButton((ns.db.preset == name and "|cff40ff40" or "") .. name, pick)
+                end
+            end
+            local now = ns.db.preset and ns.PresetByName(ns.db.preset)
+            if now then
+                root:CreateDivider()
+                if ns.PresetChanged() then
+                    root:CreateButton(("Save changes to %s"):format(now.name), function()
+                        local ok, err = ns.PresetSave(now.name)
+                        if not ok and err then ns.Print(err) end
+                    end)
+                    root:CreateButton(("Undo changes (back to %s)"):format(now.name), function()
+                        local ok, err = ns.PresetApply(now.name)
+                        if not ok and err then ns.Print(err) end
+                    end)
+                end
+                root:CreateButton(("Delete %s"):format(now.name), function()
+                    local ok, err = ns.PresetDelete(now.name)
+                    if not ok and err then ns.Print(err) end
+                end)
+            end
+        end)
+    end, "A preset keeps the loot options with their +1 pools, hidden rolls, the +1 switch when awarding, the raid warning and the roll time. Pick one for the raid you run, for example Guild or Pug. A star means you changed something since you picked it.")
+    op.preset:SetPoint("TOPLEFT", PX, -50)
+    op.presetName = Edit(op, 104, function() return true end)
+    op.presetName:SetPoint("TOPLEFT", PX, -78)
+    local saveAs = S.Button(op, "Save as", 64, 20, function()
+        local ok, res = ns.PresetSave(op.presetName:GetText())
+        if not ok then return ns.Print(res) end
+        op.presetName:SetText("")
+        op.presetName:ClearFocus()
+        ns.Print(("Preset saved: %s."):format(res))
+    end, "Type a name in the box and click here to keep what is set now as a preset. An existing name is overwritten.")
+    saveAs:SetPoint("LEFT", op.presetName, "RIGHT", 6, -1)
+    local pnote = S.Text(op, "GameFontDisableSmall")
+    pnote:SetPoint("TOPLEFT", PX, -104)
+    pnote:SetWidth(174)
+    pnote:SetJustifyH("LEFT")
+    if pnote.SetWordWrap then pnote:SetWordWrap(true) end
+    pnote:SetText("Keeps the options on the left, hidden rolls, the +1 switch, the raid warning and the roll time.")
+
     local y = -32 - ns.MAX_OPTIONS * 24 - 4
     op.add = S.Button(op, "Add option", 84, 20, function()
         local o, err = ns.AddOption()
