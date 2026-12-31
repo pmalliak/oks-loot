@@ -2043,3 +2043,51 @@ do  -- readable announce, tie reroll popup, !sr
   db.hideRolls, db.staged, db.rollSeconds = keepHide, keepStaged, keepSecs
 end
 print("ALL OK (announce, tie popup, !sr)")
+
+do  -- two reserves on one item: two rolls, the higher one counts
+  local SR, db = ns.SR, ns.db
+  if ns.session then ns.CancelRoll() end
+  RunTimers()
+  local raid1, lm1 = RAID, LOOTMETHOD
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" }, { "Kostas", "Dawn", "MAGE" }, { "Nikos", "Vale", "ROGUE" },
+           { "Eleni", "Reed", "PRIEST" }, { "Petros", "Hale", "DRUID" } }
+  LOOTMETHOD = { "group" }
+  local keepHide, keepStaged = db.hideRolls, db.staged
+  db.hideRolls, db.staged = false, false
+  SR.Import("Item,ItemId,From,Name\nA,19019,Boss,Eleni Reed\nA,19019,Boss,Eleni Reed\nA,19019,Boss,Petros Hale\n")
+  CHAT = {}; ADDONMSG = {}
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r")
+  local s = ns.session
+  check(CHAT[#CHAT]:find("x2 = roll twice, the higher roll counts.", 1, true), "chat explains x2: " .. CHAT[#CHAT])
+  local o1 = db.options[1]
+  local line = "%s rolls %d (1-" .. o1.max .. ")"
+  for i = 1, 60 do if #TIMERS > 0 then table.remove(TIMERS, 1)() end end
+  local n0 = #ADDONMSG
+  ns.OnSystemMessage(line:format("Eleni Reed", 30))
+  for i = 1, 60 do if #TIMERS > 0 then table.remove(TIMERS, 1)() end end
+  local again = false
+  for i = n0 + 1, #ADDONMSG do if ADDONMSG[i].m:sub(1, 2) == "S\t" then again = true end end
+  check(again and s.rolls["eleni reed"].roll == 30 and (s.rolls["eleni reed"].n or 1) == 1, "first roll in, popup sent again")
+  ns.OnSystemMessage(line:format("Petros Hale", 50))
+  ns.OnSystemMessage(line:format("Petros Hale", 99))
+  check(s.rolls["petros hale"].roll == 50 and s.rolls["petros hale"].rerolled, "one reserve: the first roll stands")
+  ns.OnSystemMessage(line:format("Eleni Reed", 77))
+  check(s.rolls["eleni reed"].roll == 77 and s.rolls["eleni reed"].n == 2, "second roll is higher and counts")
+  ns.OnSystemMessage(line:format("Eleni Reed", 100))
+  check(s.rolls["eleni reed"].roll == 77 and s.rolls["eleni reed"].rerolled, "no third roll")
+  local list = ns.SortedRolls()
+  check(list[1].name == "Eleni Reed" and list[1].roll == 77 and list[2].name == "Petros Hale", "the higher roll wins")
+  if ns.RefreshRoll then ns.RefreshRoll() end
+  ns.CancelRoll(); RunTimers()
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r")
+  s = ns.session
+  ns.OnSystemMessage(line:format("Eleni Reed", 80))
+  ns.OnSystemMessage(line:format("Eleni Reed", 20))
+  check(s.rolls["eleni reed"].roll == 80 and s.rolls["eleni reed"].n == 2, "a lower second roll changes nothing")
+  ns.CancelRoll(); RunTimers()
+  SR.Clear()
+  RAID, LOOTMETHOD = raid1, lm1
+  db.hideRolls, db.staged = keepHide, keepStaged
+end
+print("ALL OK (two reserves, two rolls)")

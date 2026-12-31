@@ -1441,7 +1441,10 @@ function ns.StartRoll(link, simple)
         ns.Say(ns.RollText())
     end
     if ns.session.sr then
-        ns.Say(("Soft reserved by: %s. Their rolls go first."):format(SR.Text(ns.session.itemID)))
+        local twice = false
+        for _, n in pairs(ns.session.sr) do if n > 1 then twice = true end end
+        ns.Say(("Soft reserved by: %s. Their rolls go first.%s"):format(SR.Text(ns.session.itemID),
+            twice and " x2 = roll twice, the higher roll counts." or ""))
     end
     if ns.SendStart then ns.SendStart(link, secs) end
     if ns.SendTable then ns.SendTable() end
@@ -1565,6 +1568,12 @@ function ns.CheckAllAnswered()
     local s = ns.session
     if not s or not s.open or s.only or s.tie then return end
     if s.staged then return end    -- the countdown decides, not everyone rolls in every stage
+    if s.sr then    -- someone with two reserves on this item still has a roll left
+        for key, n in pairs(s.sr) do
+            local r = s.rolls[key]
+            if r and (r.n or 1) < n then return end
+        end
+    end
     for _, m in ipairs(ns.Roster()) do
         local online = not UnitIsConnected or UnitIsConnected(m.unit) ~= false
         if online and not s.rolls[m.key] and not s.passed[m.key] then return end
@@ -1580,6 +1589,18 @@ function ns.CancelRoll()
         if ns.SendEnd then ns.SendEnd() end
         Changed()
     end
+end
+
+-- A player who reserved the item more than once still has rolls left: their popup
+-- opens again for the next one.
+function ns.MoreRolls(m)
+    local s = ns.session
+    if not s or not s.open or s.tie or s.only or not s.sr or not m then return false end
+    local r = s.rolls[m.key]
+    if not r or (r.n or 1) >= (s.sr[m.key] or 1) then return false end
+    local secs = math.max(1, math.ceil(s.ends - GetTime()))
+    if ns.SendStart and ns.Key(m.name) ~= ns.Key(ns.MyName()) then ns.SendStart(s.link, secs, m.name) end
+    return true
 end
 
 function ns.OnSystemMessage(msg)
@@ -1621,7 +1642,27 @@ function ns.OnSystemMessage(msg)
     if not m then return nil end
     if s.only and m.key ~= s.only then return nil end   -- reroll for one player only
     if s.rolls[m.key] then
-        if not late then s.rolls[m.key].rerolled = true end   -- the first roll stands
+        local old = s.rolls[m.key]
+        local allowed = (s.sr and not s.tie and not late and s.sr[m.key]) or 1
+        if (old.n or 1) < allowed then
+            -- Reserved more than once: one roll per reserve, the highest counts.
+            old.n = (old.n or 1) + 1
+            old.all = old.all or { old.roll }
+            old.all[#old.all + 1] = roll
+            if roll > old.roll then
+                old.roll = roll
+                if ns.BoardRoll then
+                    local o, idx = ns.OptionById(old.id)
+                    if s.staged then idx = 1 end
+                    ns.BoardRoll(m.name, idx, roll, o and o.plus and ns.GetPlus(m.name, old.id) or nil)
+                end
+            end
+            ns.MoreRolls(m)
+            ns.CheckAllAnswered()
+            Changed()
+            return old
+        end
+        if not late then old.rerolled = true end   -- the first roll stands
         Changed()
         return nil
     end
@@ -1640,6 +1681,7 @@ function ns.OnSystemMessage(msg)
         for key in pairs(s.tie) do if not s.rolls[key] and not s.passed[key] then all = false end end
         if all then ns.StopRoll() end
     else
+        ns.MoreRolls(m)
         ns.CheckAllAnswered()
     end
     Changed()
