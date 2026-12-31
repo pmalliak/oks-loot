@@ -231,6 +231,11 @@ function ns.OptionForRange(low, high)
         if high == 100 then return ns.SIMPLE, 1 end
         return nil
     end
+    if ns.session and ns.session.staged then
+        -- one option at a time: every /roll 100 counts for the option being rolled now
+        if high == 100 then return ns.db.options[ns.session.stage], 1 end
+        return nil
+    end
     for i, o in ipairs(ns.db.options) do
         if o.max == high then return o, i end
     end
@@ -531,7 +536,7 @@ end
 -- db.presets = { { name, options = {...}, hideRolls, addPlusOne, raidWarning, rollSeconds } }
 -- db.preset = the name of the one picked last.
 ---------------------------------------------------------------------------
-local PRESET_KEYS = { "hideRolls", "addPlusOne", "raidWarning", "rollSeconds" }
+local PRESET_KEYS = { "hideRolls", "addPlusOne", "raidWarning", "rollSeconds", "staged" }
 
 local function CopyOptions(list, noPlus)
     local out = {}
@@ -611,7 +616,8 @@ function ns.PresetApply(name)
     if not p then return false, "No such preset." end
     ns.db.options = CopyOptions(p.options)
     for _, k in ipairs(PRESET_KEYS) do
-        if p[k] ~= nil then ns.db[k] = p[k] end
+        if p[k] ~= nil then ns.db[k] = p[k]
+        elseif k == "staged" then ns.db[k] = false end    -- presets saved before 0.26.0
     end
     ns.db.preset = p.name
     OptionsEdited(("Loot preset picked: %s"):format(p.name))
@@ -1119,8 +1125,19 @@ function ns.RollPattern()
     return ROLL_PATTERN
 end
 
+-- The options a roll popup shows for the roll that is running.
+function ns.SessionOptions()
+    local s = ns.session
+    if s and s.simple then return { ns.SIMPLE } end
+    if s and s.staged then
+        local o = ns.db.options[s.stage]
+        if o then return { { id = o.id, label = o.label, max = 100, plus = o.plus } } end
+    end
+    return ns.db.options
+end
+
 function ns.RollText()
-    if ns.session and ns.session.simple then return "/roll 100" end
+    if ns.session and (ns.session.simple or ns.session.staged) then return "/roll 100" end
     local parts = {}
     for _, o in ipairs(ns.db.options) do parts[#parts + 1] = ("%s /roll %d"):format(o.label, o.max) end
     return table.concat(parts, ", ")
@@ -1188,15 +1205,24 @@ function ns.StartRoll(link, simple)
         return
     end
     local secs = ns.db.rollSeconds
+    -- One option at a time (db.staged): the top option is rolled first with a countdown
+    -- in chat, the next one when the master looter asks for it. Nothing is hidden then.
+    local staged = (ns.db.staged and not simple) and true or nil
     ns.session = {
         link = link, itemID = tonumber(link:match("|Hitem:(%d+)")),
         ends = GetTime() + secs, open = true, rolls = {}, ignored = 0, passed = {},
         simple = simple and true or nil,
-        hidden = ns.db.hideRolls and true or nil,   -- nobody sees a roll before the roll closes
+        staged = staged, stage = staged and 1 or nil,
+        hidden = (ns.db.hideRolls and not staged) and true or nil,   -- nobody sees a roll before the roll closes
     }
     if ns.session.hidden then ns.HoldRolls(secs) end
     if ns.OwnsItem(ns.session.itemID) then ns.OnOwn(ns.MyName()) end
-    ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
+    if staged then
+        ns.Say(("%s roll for %s: /roll 100. %d sec."):format(ns.db.options[1].label, link, secs), true)
+        ns.StageTimers(secs)
+    else
+        ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
+    end
     if ns.SendStart then ns.SendStart(link, secs) end
     if ns.SendTable then ns.SendTable() end
     if ns.ShowRollWindow then ns.ShowRollWindow() end
@@ -1249,10 +1275,58 @@ do
     if add then pcall(add, "CHAT_MSG_SYSTEM", ns.RollFilter) end
 end
 
+-- One option at a time: the countdown in chat and the end of the stage. A new stage,
+-- a stop or a cancel makes the old timers do nothing.
+function ns.StageTimers(secs)
+    local s = ns.session
+    if not s or not s.staged then return end
+    local token = {}
+    s.token = token
+    local function live() return ns.session == s and s.open and s.token == token end
+    for n = 1, math.min(5, math.floor(secs / 2)) do
+        C_Timer.After(secs - n, function() if live() then ns.Say(tostring(n)) end end)
+    end
+    C_Timer.After(secs, function() if live() then ns.StopRoll() end end)
+end
+
+-- The option that "Next" would roll, when there is one and the current stage is closed.
+function ns.NextStageOption()
+    local s = ns.session
+    if not s or not s.staged or s.open then return nil end
+    return ns.db.options[s.stage + 1]
+end
+
+function ns.NextStage()
+    local o = ns.NextStageOption()
+    if not o then return false end
+    if not ns.CanEdit() then return false end
+    local s = ns.session
+    local secs = ns.db.rollSeconds
+    s.stage = s.stage + 1
+    s.open, s.only, s.allIn = true, nil, nil
+    s.ends = GetTime() + secs
+    ns.Say(("%s roll for %s: /roll 100. %d sec."):format(o.label, s.link, secs), true)
+    if ns.SendStart then ns.SendStart(s.link, secs) end
+    ns.StageTimers(secs)
+    Changed()
+    return true
+end
+
 function ns.StopRoll()
     local s = ns.session
     if s and s.open then
+        local wasOnly = s.only
         s.open, s.only = false, nil
+        if s.staged and not wasOnly then
+            s.token = nil
+            local o = ns.db.options[s.stage]
+            local best
+            for _, r in pairs(s.rolls) do
+                if o and r.id == o.id and not r.late and (not best or r.roll > best.roll) then best = r end
+            end
+            ns.Say(("%s rolls closed. %s"):format(o and o.label or "The", best
+                and ("Highest: %s (%d)."):format(best.name, best.roll) or "Nobody rolled."))
+        end
         if s.hidden and not s.revealed then
             if ns.RevealBoard then ns.RevealBoard() end
             s.revealed = true
@@ -1267,6 +1341,7 @@ end
 function ns.CheckAllAnswered()
     local s = ns.session
     if not s or not s.open or s.only then return end
+    if s.staged then return end    -- the countdown decides, not everyone rolls in every stage
     for _, m in ipairs(ns.Roster()) do
         local online = not UnitIsConnected or UnitIsConnected(m.unit) ~= false
         if online and not s.rolls[m.key] and not s.passed[m.key] then return end
@@ -1286,7 +1361,12 @@ end
 
 function ns.OnSystemMessage(msg)
     local s = ns.session
-    if not s or not s.open then return nil end
+    if not s then return nil end
+    -- One option at a time: a roll after the countdown is still listed, marked late.
+    local late = false
+    if not s.open then
+        if s.staged then late = true else return nil end
+    end
     if IsSecret(msg) then
         if not s.warnedSecret then
             s.warnedSecret = true
@@ -1308,15 +1388,17 @@ function ns.OnSystemMessage(msg)
     if not m then return nil end
     if s.only and m.key ~= s.only then return nil end   -- reroll for one player only
     if s.rolls[m.key] then
-        s.rolls[m.key].rerolled = true   -- the first roll stands
+        if not late then s.rolls[m.key].rerolled = true end   -- the first roll stands
         Changed()
         return nil
     end
     s.passed[m.key] = nil
-    local r = { name = m.name, key = m.key, class = m.class, id = opt.id, roll = roll }
+    local r = { name = m.name, key = m.key, class = m.class, id = opt.id, roll = roll, late = late or nil }
     s.rolls[m.key] = r
+    if late then Changed(); return r end
     if ns.BoardRoll then
         local o, idx = ns.OptionById(opt.id)
+        if s.staged then idx = 1 end    -- the popup shows only the option being rolled
         ns.BoardRoll(m.name, idx, roll, o and o.plus and ns.GetPlus(m.name, opt.id) or nil)
     end
     if s.only then s.open, s.only = false, nil end   -- their reroll is in: close again
@@ -1349,15 +1431,18 @@ function ns.SortedRolls()
     end
     table.sort(list, function(a, b)
         if a.order ~= b.order then return a.order < b.order end
+        if (a.late or false) ~= (b.late or false) then return not a.late end   -- late rolls under the counted ones
         if a.plus ~= b.plus then return a.plus < b.plus end
         if a.roll ~= b.roll then return a.roll > b.roll end
         return a.name < b.name
     end)
     for _, r in ipairs(list) do r.tie = nil end
     local top, second = list[1], list[2]
-    if top and second and top.order == second.order and top.plus == second.plus and top.roll == second.roll then
+    if top and second and top.order == second.order and top.plus == second.plus and top.roll == second.roll
+        and (top.late or false) == (second.late or false) then
         for _, r in ipairs(list) do
-            if r.order == top.order and r.plus == top.plus and r.roll == top.roll then r.tie = true end
+            if r.order == top.order and r.plus == top.plus and r.roll == top.roll
+                and (r.late or false) == (top.late or false) then r.tie = true end
         end
     end
     return list
@@ -1621,6 +1706,7 @@ local function LoadDB()
     if db.minimap == nil then db.minimap = true end
     if db.rollSeconds == nil then db.rollSeconds = 30 end
     if db.hideRolls == nil then db.hideRolls = true end
+    if db.staged == nil then db.staged = false end
     if db.raidWarning == nil then db.raidWarning = true end
     if db.addPlusOne == nil then db.addPlusOne = true end
     if db.popup == nil then db.popup = true end

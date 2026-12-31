@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0
+
+- New way to roll, for pug raids: "One option at a time, countdown in chat" (Options, Rolling out, off by default, kept in presets). The top loot option is rolled first: "MS Need roll for [item]: /roll 100. 20 sec.", the last five seconds are counted down in chat, and then chat says who rolled highest. Nobody needs the addon: everyone types /roll 100. People with the addon get a popup with that one button.
+- After the countdown the roll window gets a "Roll OS Need now" button (the next option on your list) that runs the same thing for that option. The rolls you already have stay in the list, the earlier option on top.
+- A roll that comes after the countdown is still listed, under the counted rolls and marked "late", so you decide what to do with it.
+- Rolls are never hidden in this mode.
+
 ## 0.25.0
 
 - Loot presets (Options, to the right of the loot options): keep more than one set of loot rules and switch with one pick, for example one for guild raids and one for pug raids. A preset holds the loot options with their +1 pools, "Hide rolls until the roll closes", "+1 switched on when awarding", the raid warning and the roll time. You start with two: Guild is what you had, Pug is the same options with no +1 pools, no +1 when awarding and no hidden rolls. Change anything, then "Save changes" in the list, or type a name and click "Save as" for a new one. Also `/okl preset Name`.

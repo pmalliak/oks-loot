@@ -103,9 +103,8 @@ local function ItemHint(link)
 end
 ---------------------------------------------------------------------------
 local function EncodeOptions()
-    if ns.session and ns.session.simple then return ns.SIMPLE.label .. "~" .. ns.SIMPLE.max end
     local parts = {}
-    for _, o in ipairs(ns.db.options) do parts[#parts + 1] = o.label .. "~" .. o.max end
+    for _, o in ipairs(ns.SessionOptions()) do parts[#parts + 1] = o.label .. "~" .. o.max end
     return table.concat(parts, ",")
 end
 
@@ -150,13 +149,13 @@ function ns.SendStart(link, secs, target)
             local simple = ns.session and ns.session.simple
             ns.ownStart = { t = Now(), item = tostring(itemID) }
             ns.hideNext = hidden and GetTime() or nil
-            ns.ShowPopup(ns.MyName(), link, secs, simple and { ns.SIMPLE } or ns.db.options)
+            ns.ShowPopup(ns.MyName(), link, secs, ns.SessionOptions())
             if bis and ns.PopupBis then ns.PopupBis(tonumber(itemID), bis:match("^B\t%d+\t(.+)$")) end
         end
     elseif ns.ShowPopup then
         -- solo: show it to yourself, with the same buttons a group would get
         local simple = ns.session and ns.session.simple
-        ns.ShowPopup(ns.MyName(), link, secs, simple and { ns.SIMPLE } or ns.db.options)
+        ns.ShowPopup(ns.MyName(), link, secs, ns.SessionOptions())
         if bis and ns.PopupBis then ns.PopupBis(tonumber(link:match("|Hitem:(%d+)")), bis:match("^B\t%d+\t(.+)$")) end
     end
 end

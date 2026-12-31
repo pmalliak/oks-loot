@@ -185,7 +185,7 @@ local function RefreshRoll()
             row.cat:SetTextColor(c[1], c[2], c[3])
             row.plus:SetText(r.hasPool and (r.plus > 0 and ("+" .. r.plus) or "0") or "")
             row.roll:SetText(r.roll)
-            row.flag:SetText(r.tie and "|cffff6060tie|r" or (s.owns and s.owns[r.key] and "|cffffb060has it|r")
+            row.flag:SetText(r.tie and "|cffff6060tie|r" or (r.late and "|cffff9050late|r") or (s.owns and s.owns[r.key] and "|cffffb060has it|r")
                 or (r.rerolled and "|cff999999rerolled|r" or ""))
             if r.tie then anyTie = true end
             local sel = r.key == roll.selectedKey
@@ -216,8 +216,17 @@ local function RefreshRoll()
     end
     local shown = math.min(#list + #ghosts, MAX_ROLL_ROWS)
     roll.empty:SetShown(shown == 0)
-    roll.empty:SetText(s.open and "Waiting for rolls..." or (s.allIn and "Everyone passed." or "Time is up. Nobody rolled."))
-    roll:SetHeight(134 + math.max(1, shown) * (ROW_H + 2))
+    roll.empty:SetText(s.open and (s.staged and ("Waiting for %s rolls..."):format(ns.db.options[s.stage] and ns.db.options[s.stage].label or "") or "Waiting for rolls...")
+        or (s.allIn and "Everyone passed." or "Time is up. Nobody rolled."))
+    -- One option at a time: a button for the next option once this one is closed.
+    local nextOpt = ns.NextStageOption and ns.NextStageOption()
+    local extra = nextOpt and 26 or 0
+    roll.extra = extra
+    roll.next:SetShown(nextOpt ~= nil)
+    if nextOpt then roll.next:SetText(("Roll %s now"):format(nextOpt.label)) end
+    roll.note:ClearAllPoints()
+    roll.note:SetPoint("BOTTOMLEFT", 12, 36 + extra)
+    roll:SetHeight(134 + extra + math.max(1, shown) * (ROW_H + 2))
 
     local sel = Selected()
     roll.award:SetEnabled(sel ~= nil)
@@ -263,7 +272,7 @@ local function RefreshRoll()
     -- A long note wraps: the window grows so it never covers the rows.
     local nh = roll.note.GetStringHeight and roll.note:GetStringHeight()
     if type(nh) == "number" and nh > 12 then
-        roll:SetHeight(134 + math.max(1, shown) * (ROW_H + 2) + math.ceil(nh - 12))
+        roll:SetHeight(134 + (roll.extra or 0) + math.max(1, shown) * (ROW_H + 2) + math.ceil(nh - 12))
     end
 end
 
@@ -394,6 +403,10 @@ local function BuildRoll()
     roll.plusToggle = S.Toggle(roll, "+1", nil)
     roll.plusToggle:SetPoint("LEFT", roll.award, "RIGHT", 10, 0)
 
+    roll.next = S.Button(roll, "Roll next", 170, 20, function() ns.NextStage() end,
+        "Roll this item out again for the next loot option, with its own countdown in chat. The rolls you already have stay in the list.")
+    roll.next:SetPoint("BOTTOMLEFT", 10, 36)
+    roll.next:Hide()
     roll.stop = S.Button(roll, "Stop", 50, 20, function() ns.StopRoll() end, "Close the roll now.")
     roll.stop:SetPoint("BOTTOMRIGHT", -10, 10)
 
@@ -566,6 +579,7 @@ local function RefreshOptions()
     op.popup:SetChecked(ns.db.popup)
     op.board:SetChecked(ns.db.board)
     op.hide:SetChecked(ns.db.hideRolls)
+    op.staged:SetChecked(ns.db.staged and true or false)
     op.bisTip:SetChecked(ns.db.bisTooltip and true or false)
     op.plusDefault:SetChecked(ns.db.addPlusOne)
     if not op.secs:HasFocus() then op.secs:SetText(ns.db.rollSeconds) end
@@ -1287,7 +1301,7 @@ local function BuildOptionsPane(op)
     pnote:SetWidth(174)
     pnote:SetJustifyH("LEFT")
     if pnote.SetWordWrap then pnote:SetWordWrap(true) end
-    pnote:SetText("Keeps the options on the left, hidden rolls, the +1 switch, the raid warning and the roll time.")
+    pnote:SetText("Keeps the options on the left, hidden rolls, one option at a time, the +1 switch, the raid warning and the roll time.")
 
     local y = -32 - ns.MAX_OPTIONS * 24 - 4
     op.add = S.Button(op, "Add option", 84, 20, function()
@@ -1318,6 +1332,7 @@ local function BuildOptionsPane(op)
     op.secs:SetPoint("TOPLEFT", 208, y - 92)
     op.secs.restore = function() return ns.db.rollSeconds end
     op.hide = Toggle(op, "Hide rolls until the roll closes", 14, y - 118, function(_, on) ns.db.hideRolls = on end)
+    op.staged = Toggle(op, "One option at a time, countdown in chat", 14, y - 138, function(_, on) ns.db.staged = on; RefreshMain() end)
 
     Section(op, "Roll popup", RX, y, 290)
     op.popup = Toggle(op, "Show the roll popup when someone rolls out", RX + 4, y - 22, function(_, on) ns.db.popup = on end)
