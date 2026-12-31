@@ -115,6 +115,76 @@ end
 ns.EditBox = Edit
 
 ---------------------------------------------------------------------------
+-- Soft reserves window: paste the softres.it export, Import, Clear.
+---------------------------------------------------------------------------
+local srWin
+local function RefreshSR()
+    if not srWin then return end
+    local players, items, at = ns.SR.Count()
+    if items > 0 then
+        srWin.status:SetText(("|cff40ff40Loaded:|r %d players, %d items%s."):format(players, items,
+            at and date and (", imported " .. date("%d/%m %H:%M", at)) or ""))
+    else
+        srWin.status:SetText("No soft reserves loaded.")
+    end
+    srWin.clear:SetEnabled(items > 0)
+end
+
+function ns.ShowSR()
+    if not srWin then
+        srWin = Window("OKSLootSRFrame", "sr", 440, 300, "Soft reserves", 0, 60)
+        local f = srWin
+        f.status = S.Text(f, "GameFontHighlightSmall")
+        f.status:SetPoint("TOPLEFT", 12, -32)
+        local help = S.Text(f, "GameFontDisableSmall")
+        help:SetPoint("TOPLEFT", 12, -50)
+        help:SetWidth(416)
+        help:SetJustifyH("LEFT")
+        if help.SetWordWrap then help:SetWordWrap(true) end
+        help:SetText("On softres.it open your raid, copy the CSV export (the Gargul export also works), click in the box, paste with Ctrl+V and click Import. A new import replaces the old list.")
+        local hold = CreateFrame("Frame", nil, f, S.TEMPLATE)
+        hold:SetPoint("TOPLEFT", 12, -84)
+        hold:SetSize(416, 170)
+        S.Flat(hold)
+        S.Fill(hold, { 0.03, 0.035, 0.04, 1 })
+        local scroll = CreateFrame("ScrollFrame", nil, hold)
+        scroll:SetPoint("TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", -4, 4)
+        local box = CreateFrame("EditBox", nil, scroll)
+        box:SetMultiLine(true)
+        box:SetAutoFocus(false)
+        box:SetFontObject(GameFontHighlightSmall)
+        box:SetWidth(404)
+        if box.SetMaxLetters then box:SetMaxLetters(0) end
+        box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        scroll:SetScrollChild(box)
+        scroll:EnableMouseWheel(true)
+        scroll:SetScript("OnMouseWheel", function(self, d)
+            local max = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            local now = (self.GetVerticalScroll and self:GetVerticalScroll()) or 0
+            self:SetVerticalScroll(math.max(0, math.min(max, now - d * 30)))
+        end)
+        hold:EnableMouse(true)
+        hold:SetScript("OnMouseDown", function() box:SetFocus() end)
+        f.box = box
+        f.import = S.Button(f, "Import", 80, 20, function()
+            local players, items = ns.SR.Import(box:GetText() or "")
+            if not players then ns.Print(items); return end
+            box:SetText("")
+            box:ClearFocus()
+            ns.Print(("Soft reserves imported: %d players, %d items."):format(players, items))
+            RefreshSR()
+        end, "Read the pasted text. It replaces the list you had.")
+        f.import:SetPoint("BOTTOMLEFT", 12, 12)
+        f.clear = S.Button(f, "Clear", 60, 20, function() ns.SR.Clear(); RefreshSR() end,
+            "Throw the soft reserve list away, for example after the raid.")
+        f.clear:SetPoint("LEFT", f.import, "RIGHT", 6, 0)
+    end
+    srWin:Show()
+    RefreshSR()
+end
+
+---------------------------------------------------------------------------
 -- Roll window (master looter)
 ---------------------------------------------------------------------------
 local roll
@@ -185,7 +255,8 @@ local function RefreshRoll()
             row.cat:SetTextColor(c[1], c[2], c[3])
             row.plus:SetText(r.hasPool and (r.plus > 0 and ("+" .. r.plus) or "0") or "")
             row.roll:SetText(r.roll)
-            row.flag:SetText(r.tie and "|cffff6060tie|r" or (r.late and "|cffff9050late|r") or (s.owns and s.owns[r.key] and "|cffffb060has it|r")
+            row.flag:SetText(r.tie and "|cffff6060tie|r" or (r.late and "|cffff9050late|r")
+                or (r.sr and ("|cff40ff40SR" .. (r.sr > 1 and (" x" .. r.sr) or "") .. "|r")) or (s.owns and s.owns[r.key] and "|cffffb060has it|r")
                 or (r.rerolled and "|cff999999rerolled|r" or ""))
             if r.tie then anyTie = true end
             local sel = r.key == roll.selectedKey
@@ -267,6 +338,7 @@ local function RefreshRoll()
         local m = ns.FindMember(s.only)
         notes[#notes + 1] = "Waiting for " .. (m and m.name or s.only) .. " to roll again"
     end
+    if s.sr and ns.SR then notes[#notes + 1] = "Soft reserved by: " .. ns.SR.Text(s.itemID) end
     if s.ignored > 0 then notes[#notes + 1] = ("%d roll(s) with another range ignored"):format(s.ignored) end
     roll.note:SetText(table.concat(notes, ". "))
     -- A long note wraps: the window grows so it never covers the rows.
@@ -1312,6 +1384,9 @@ local function BuildOptionsPane(op)
     local def = S.Button(op, "Default options", 100, 20, function() ns.ResetOptions() end,
         "MS Need 100, MS Greed 99, OS Need 98, OS Greed 97, all with +1s.")
     def:SetPoint("LEFT", op.add, "RIGHT", 6, 0)
+    local srb = S.Button(op, "Soft reserves", 100, 20, function() ns.ShowSR() end,
+        "Import the soft reserves of a raid from softres.it. When a reserved item is rolled out, chat says who reserved it and their rolls are listed first.")
+    srb:SetPoint("LEFT", def, "RIGHT", 6, 0)
 
     -- Everything below sits in blocks with a heading and a line: two columns
     -- (left 14, right RX), then two blocks across the whole page.

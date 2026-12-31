@@ -1904,10 +1904,22 @@ do
     local function Add(tooltip, itemID)
         if not tooltip or not tooltip.AddLine then return end
         local ok, line = pcall(B.TooltipLine, itemID)
+        local shown = false
         if ok and line then
             tooltip:AddLine(line, 1, 1, 1, true)
-            if tooltip.Show then tooltip:Show() end
+            shown = true
         end
+        -- soft reserves of the list you imported (only you have that list)
+        local ok2, sr = pcall(function()
+            if type(itemID) ~= "number" or (issecretvalue and issecretvalue(itemID)) or not (ns.db and ns.SR) then return nil end
+            local text = ns.SR.Text(itemID)
+            return text ~= "" and text or nil
+        end)
+        if ok2 and sr then
+            tooltip:AddLine("|cff40ff40Soft reserved:|r " .. sr, 1, 1, 1, true)
+            shown = true
+        end
+        if shown and tooltip.Show then tooltip:Show() end
     end
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
         pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(tooltip, data)
