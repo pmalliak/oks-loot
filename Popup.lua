@@ -408,7 +408,9 @@ function ns.PopupRoll(name, idx, roll, plus)
         row.bg:SetColorTexture(S.PANEL[1] * k, S.PANEL[2] * k, S.PANEL[3] * k, 0.95)
         row.strip:SetColorTexture(c[1], c[2], c[3], 1)
         row.pill:SetColorTexture(c[1] * 0.28, c[2] * 0.28, c[3] * 0.28, 1)
-        row.opt:SetText(pop.options and pop.options[idx] and pop.options[idx].label or ("Option " .. idx))
+        -- a popup with one button (tie reroll, one option at a time) has one label for every row
+        local one = pop.options and #pop.options == 1 and pop.options[1].label
+        row.opt:SetText(pop.options and pop.options[idx] and pop.options[idx].label or one or ("Option " .. idx))
         row.opt:SetTextColor(c[1], c[2], c[3])
         row.name:SetText(name)
         if cc then row.name:SetTextColor(cc.r, cc.g, cc.b) else row.name:SetTextColor(1, 1, 1) end
