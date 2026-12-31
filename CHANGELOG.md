@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.25.0
+
+- Loot presets (Options, to the right of the loot options): keep more than one set of loot rules and switch with one pick, for example one for guild raids and one for pug raids. A preset holds the loot options with their +1 pools, "Hide rolls until the roll closes", "+1 switched on when awarding", the raid warning and the roll time. You start with two: Guild is what you had, Pug is the same options with no +1 pools, no +1 when awarding and no hidden rolls. Change anything, then "Save changes" in the list, or type a name and click "Save as" for a new one. Also `/okl preset Name`.
+
 ## 0.24.1
 
 - Consumables: the Blasted Lands buff row of every spec now offers all five buffs (Strength, Stamina, Agility, Intellect, Spirit). The one that fits the spec stays first; pick another from the row's item list, for example Spirit or Stamina on a mage.

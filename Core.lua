@@ -525,6 +525,110 @@ function ns.ResetOptions()
     OptionsEdited("Loot options reset to the defaults")
 end
 
+---------------------------------------------------------------------------
+-- Presets: named sets of the loot options and how a roll runs, for example
+-- one for guild raids and one for pug raids. Kept on this account.
+-- db.presets = { { name, options = {...}, hideRolls, addPlusOne, raidWarning, rollSeconds } }
+-- db.preset = the name of the one picked last.
+---------------------------------------------------------------------------
+local PRESET_KEYS = { "hideRolls", "addPlusOne", "raidWarning", "rollSeconds" }
+
+local function CopyOptions(list, noPlus)
+    local out = {}
+    for i, o in ipairs(list or {}) do
+        out[i] = { id = o.id, label = o.label, max = o.max, plus = (not noPlus and o.plus) and true or false }
+    end
+    return out
+end
+
+local function PresetNow(name)
+    local p = { name = name, options = CopyOptions(ns.db.options) }
+    for _, k in ipairs(PRESET_KEYS) do p[k] = ns.db[k] end
+    return p
+end
+
+function ns.Presets()
+    local db = ns.db
+    if type(db.presets) ~= "table" then
+        -- The first time: "Guild" is what is set now, "Pug" is the same options with
+        -- no +1s and nothing hidden.
+        local pug = PresetNow("Pug")
+        pug.options = CopyOptions(db.options, true)
+        pug.hideRolls, pug.addPlusOne = false, false
+        db.presets = { PresetNow("Guild"), pug }
+        db.preset = "Guild"
+    end
+    return db.presets
+end
+
+function ns.PresetByName(name)
+    if type(name) ~= "string" then return nil end
+    for i, p in ipairs(ns.Presets()) do
+        if p.name:lower() == name:lower() then return p, i end
+    end
+end
+
+-- true when what is set now differs from the picked preset.
+function ns.PresetChanged()
+    local p = ns.PresetByName(ns.db.preset)
+    if not p then return false end
+    for _, k in ipairs(PRESET_KEYS) do
+        if (p[k] or false) ~= (ns.db[k] or false) then return true end
+    end
+    local a, b = p.options, ns.db.options
+    if #a ~= #b then return true end
+    for i = 1, #a do
+        if a[i].id ~= b[i].id or a[i].label ~= b[i].label or a[i].max ~= b[i].max
+            or (a[i].plus and true or false) ~= (b[i].plus and true or false) then return true end
+    end
+    return false
+end
+
+-- Save what is set now under a name (a new preset, or over the one with that name).
+function ns.PresetSave(name)
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
+    name = Trim(((name or ns.db.preset or ""):gsub("[|\t]", "")))
+    if name == "" then return false, "Give the preset a name." end
+    if #name > 20 then name = name:sub(1, 20) end
+    local old, i = ns.PresetByName(name)
+    local list = ns.Presets()
+    if old then
+        list[i] = PresetNow(old.name)
+        name = old.name
+    else
+        if #list >= 12 then return false, "At most 12 presets. Delete one first." end
+        list[#list + 1] = PresetNow(name)
+    end
+    ns.db.preset = name
+    if ns.RefreshMain then ns.RefreshMain() end
+    return true, name
+end
+
+function ns.PresetApply(name)
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
+    if ns.session then return false, "Wait until the open roll has closed." end
+    local p = ns.PresetByName(name)
+    if not p then return false, "No such preset." end
+    ns.db.options = CopyOptions(p.options)
+    for _, k in ipairs(PRESET_KEYS) do
+        if p[k] ~= nil then ns.db[k] = p[k] end
+    end
+    ns.db.preset = p.name
+    OptionsEdited(("Loot preset picked: %s"):format(p.name))
+    if ns.RefreshMain then ns.RefreshMain() end
+    return true, p.name
+end
+
+function ns.PresetDelete(name)
+    if not ns.CanOptions() then return false, ns.WhyNoOptions() end
+    local p, i = ns.PresetByName(name)
+    if not p then return false, "No such preset." end
+    table.remove(ns.Presets(), i)
+    if ns.db.preset == p.name then ns.db.preset = nil end
+    if ns.RefreshMain then ns.RefreshMain() end
+    return true, p.name
+end
+
 -- Label for an option id, also for options that were deleted later.
 function ns.LabelFor(id)
     local o = ns.OptionById(id)
@@ -1681,6 +1785,15 @@ SlashCmdList.OKSLOOT = function(input)
             local gone = ns.Ench.Forget(rest:match("^%S+%s+(.-)%s*$"))
             Print(gone and (gone .. " is off the enchanter list.") or "Nobody with that name is on the enchanter list.")
         elseif ns.ToggleMain then ns.ToggleMain("ench") end
+    elseif cmd == "preset" or cmd == "presets" then
+        if rest == "" then
+            local names = {}
+            for _, p in ipairs(ns.Presets()) do names[#names + 1] = p.name .. (p.name == ns.db.preset and " (picked)" or "") end
+            Print("Presets: " .. table.concat(names, ", ") .. ". Pick one with /okl preset Name.")
+        else
+            local ok, res = ns.PresetApply(rest)
+            Print(ok and ("Loot preset: " .. res .. ".") or res)
+        end
     elseif cmd == "buy" then
         if ns.Market and ns.Market.ToggleBuy then ns.Market.ToggleBuy() end
     elseif cmd == "versions" or cmd == "version" or cmd == "ver" then

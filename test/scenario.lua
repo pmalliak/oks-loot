@@ -1829,3 +1829,33 @@ do  -- every Blasted Lands row offers all five buffs
   check(ns.Cons.ROW.bl_int.items[1] == 8423 and ns.Cons.ROW.bl_heal.items[1] == 8424, "own buff first")
 end
 print("ALL OK (blasted lands)")
+
+do  -- presets for the loot options
+  local db = ns.db
+  db.presets, db.preset = nil, nil
+  db.hideRolls, db.addPlusOne = true, true
+  db.options[1].plus = true
+  local list = ns.Presets()
+  check(#list == 2 and list[1].name == "Guild" and list[2].name == "Pug" and db.preset == "Guild", "two presets to start with")
+  check(not ns.PresetChanged(), "nothing changed yet")
+  local stamp = db.optUpdated
+  db.optUpdated = 0
+  check(ns.PresetApply("pug") == true and db.preset == "Pug", "pug picked")
+  local anyPlus = false
+  for _, o in ipairs(db.options) do anyPlus = anyPlus or o.plus end
+  check(not anyPlus and db.hideRolls == false and db.addPlusOne == false and db.optUpdated > 0, "pug: no +1 pools, rolls shown, shared")
+  check(db.options ~= list[2].options and db.options[1] ~= list[2].options[1], "the preset keeps its own copy")
+  db.rollSeconds = (db.rollSeconds or 30) + 5
+  check(ns.PresetChanged(), "a changed roll time shows as changed")
+  check(ns.PresetSave() == true and not ns.PresetChanged(), "saved over the picked preset")
+  check(ns.PresetApply("Guild") == true and db.options[1].plus == true and db.hideRolls == true and db.addPlusOne == true, "guild is back as it was")
+  db.rollSeconds = 45
+  local ok, name = ns.PresetSave("  Alt run  ")
+  check(ok and name == "Alt run" and #ns.Presets() == 3 and db.preset == "Alt run", "saved as a new preset")
+  check(ns.PresetApply("Guild") and db.rollSeconds ~= 45 and ns.PresetApply("alt run") and db.rollSeconds == 45, "each preset keeps its roll time")
+  check(ns.PresetDelete("Alt run") and #ns.Presets() == 2 and db.preset == nil, "deleted")
+  check(ns.PresetSave("") == false and ns.PresetApply("Nope") == false, "bad names refused")
+  ns.PresetApply("Guild")
+  db.optUpdated = stamp
+end
+print("ALL OK (presets)")
