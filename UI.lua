@@ -256,7 +256,8 @@ local function RefreshRoll()
             row.plus:SetText(r.hasPool and (r.plus > 0 and ("+" .. r.plus) or "0") or "")
             row.roll:SetText(r.roll)
             row.flag:SetText(r.tie and "|cffff6060tie|r" or (r.late and "|cffff9050late|r")
-                or (r.sr and ("|cff40ff40SR" .. (r.sr > 1 and (" x" .. r.sr) or "") .. "|r")) or (s.owns and s.owns[r.key] and "|cffffb060has it|r")
+                or (r.sr and ("|cff40ff40SR" .. (r.sr > 1 and ((r.n or 1) < r.sr and s.open
+                    and (" " .. (r.n or 1) .. "/" .. r.sr) or (" x" .. r.sr)) or "") .. "|r")) or (s.owns and s.owns[r.key] and "|cffffb060has it|r")
                 or (r.rerolled and "|cff999999rerolled|r" or ""))
             if r.tie then anyTie = true end
             local sel = r.key == roll.selectedKey

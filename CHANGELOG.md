@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.1
+
+- Soft reserves: a player who reserved the same item twice rolls twice, and the higher roll counts (three reserves, three rolls). Chat says so when the item is rolled out, their popup opens again for the next roll, and the roll window shows "SR 1/2" until the second roll is in. The roll does not close early while such a roll is still owed.
+
 ## 0.28.0
 
 - The roll-out in chat is easier to read for people without the addon. Two lines now: "Roll for [item]. 30 sec, no roll = pass." and then what to type, number first: "/roll 100 = MS Need  |  /roll 99 = MS Greed  |  ...".
