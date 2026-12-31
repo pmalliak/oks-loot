@@ -276,6 +276,55 @@ local MINE_TEXT = { "BiS", "2nd", "3rd" }
 local MINE_COLOR = { { 0.25, 1, 0.25 }, { 1, 0.82, 0 }, { 1, 0.6, 0.25 } }
 
 -- "BiS: Fire Mage, Shadow Priest" under the buttons. The popup grows by one line.
+-- Why this popup asks for a roll, in the line under the item name. The one who rolled
+-- out sends a code and names (see "N" in Comm.lua); the words are made here.
+function ns.NoteText(code, text)
+    text = text or ""
+    local function firsts(list, skip)
+        local out, more = {}, 0
+        for name in list:gmatch("[^,]+") do
+            name = name:gsub("^%s+", ""):gsub("%s+$", "")
+            local times = name:match(" x(%d+)$")
+            local short = (name:gsub(" x%d+$", ""):match("^(%S+)")) or name
+            if not (skip and skip(name:gsub(" x%d+$", ""), tonumber(times) or 1)) then
+                if #out < 3 then out[#out + 1] = short else more = more + 1 end
+            end
+        end
+        return table.concat(out, ", ") .. (more > 0 and (" +" .. more) or "")
+    end
+    if code == "T" then
+        return "|cffff8040Tie with " .. firsts(text) .. ". Roll again.|r"
+    elseif code == "2" then
+        local i, n = text:match("^(%d+)/(%d+)$")
+        return ("|cff40ff40Reserve roll %s of %s. The higher one counts.|r"):format(i or "2", n or "2")
+    elseif code == "A" then
+        return "|cffff8040Your roll was reset. Roll again.|r"
+    elseif code == "R" then
+        local me = ns.Key(ns.MyName())
+        local first = me and me:match("^(%S+)")
+        local mine
+        local others = firsts(text, function(name, times)
+            local k = ns.Key(name)
+            if k and (k == me or k == first) then mine = times; return true end
+        end)
+        if mine then
+            return "|cff40ff40You reserved this" .. (mine > 1 and (" x" .. mine .. ": roll " .. mine .. " times") or " item")
+                .. (others ~= "" and mine == 1 and (", so did " .. others) or "") .. ".|r"
+        end
+        return "|cffffd100Reserved by " .. others .. ".|r"
+    end
+    return nil
+end
+
+function ns.PopupNote(code, text)
+    if not pop or not pop:IsShown() then return end
+    local line = ns.NoteText(code, text)
+    if not line then return end
+    pop.from:SetWidth(math.max(120, (pop.w or 300) - 64))
+    pop.from:SetText(line)
+    pop.note = line
+end
+
 function ns.PopupBis(itemID, keys)
     if not pop or not pop:IsShown() or not ns.Bis then return end
     if itemID and pop.itemID and itemID ~= pop.itemID then return end

@@ -122,6 +122,19 @@ local function BisMessage(itemID)
     return msg
 end
 
+-- "N": why the popup is asking for a roll. code R = reserved by (names), 2 = one more
+-- soft reserve roll ("2/2"), T = tie with (names), A = your roll was reset.
+-- To one player (target) or to the group. Goes out after the start message.
+function ns.SendNote(code, text, target)
+    local msg = table.concat({ "N", code, ((text or ""):gsub("[\t|]", " ")):sub(1, 200) }, SEP)
+    if target then
+        Send(msg, "WHISPER", ns.WhisperName(target))
+    else
+        local ch = GroupChannel()
+        if ch then Send(msg, ch) elseif ns.PopupNote then ns.PopupNote(code, text) end
+    end
+end
+
 -- target: send the popup to one player only (a reroll).
 function ns.SendStart(link, secs, target)
     local ch = GroupChannel()
@@ -525,6 +538,11 @@ function ns.OnAddonMessage(prefix, msg, channel, sender)
             if channel == "WHISPER" then ns.OnOwn(sender) end      -- to me, the one rolling out
         elseif ns.PopupOwn and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) and MayRollOut(sender) then
             for name in msg:sub(3):gmatch("[^\t]+") do ns.PopupOwn(name) end
+        end
+    elseif kind == "N" then
+        local code, text = msg:match("^N\t(%w)\t(.*)$")
+        if code and ns.PopupNote and ns.popupFrom and ns.Key(ns.popupFrom) == ns.Key(sender) and MayRollOut(sender) then
+            ns.PopupNote(code, text)
         end
     elseif kind == "H" then
         if MayRollOut(sender) and ns.Key(sender) ~= me then ns.hideNext = GetTime() end

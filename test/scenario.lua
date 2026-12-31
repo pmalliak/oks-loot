@@ -2091,3 +2091,47 @@ do  -- two reserves on one item: two rolls, the higher one counts
   db.hideRolls, db.staged = keepHide, keepStaged
 end
 print("ALL OK (two reserves, two rolls)")
+
+do  -- the popup says why you roll
+  local mine = ns.MyName()
+  check(ns.NoteText("T", "Maria Stone, Kostas Dawn"):find("Tie with Maria, Kostas. Roll again.", 1, true), "tie note")
+  check(ns.NoteText("2", "2/3"):find("Reserve roll 2 of 3. The higher one counts.", 1, true), "second reserve roll note")
+  check(ns.NoteText("A", ""):find("Your roll was reset", 1, true), "reset note")
+  check(ns.NoteText("R", "Maria Stone x2, Kostas Dawn"):find("Reserved by Maria, Kostas.", 1, true), "reserved by others")
+  check(ns.NoteText("R", "Maria Stone, " .. mine):find("You reserved this item, so did Maria.", 1, true), "reserved by me: " .. ns.NoteText("R", "Maria Stone, " .. mine))
+  check(ns.NoteText("R", mine .. " x2"):find("You reserved this x2: roll 2 times.", 1, true), "reserved twice by me")
+  check(ns.NoteText("R", "A B, C D, E F, G H, I J"):find("Reserved by A, C, E +2.", 1, true) and ns.NoteText("Z", "x") == nil, "long lists are cut")
+  -- end to end: a reserved item sends R to the group, a tie sends T to each tied player
+  local SR, db = ns.SR, ns.db
+  if ns.session then ns.CancelRoll() end
+  RunTimers()
+  local raid1, lm1 = RAID, LOOTMETHOD
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" }, { "Kostas", "Dawn", "MAGE" }, { "Nikos", "Vale", "ROGUE" },
+           { "Eleni", "Reed", "PRIEST" }, { "Petros", "Hale", "DRUID" } }
+  LOOTMETHOD = { "group" }
+  local keepHide, keepStaged = db.hideRolls, db.staged
+  db.hideRolls, db.staged = false, false
+  SR.Import("Item,ItemId,From,Name\nA,19019,Boss,Eleni Reed\nA,19019,Boss,Eleni Reed\nA,19019,Boss,Petros Hale\n")
+  ADDONMSG = {}
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r")
+  local function drain() for i = 1, 80 do if #TIMERS > 0 then table.remove(TIMERS, 1)() end end end
+  drain()
+  local function sent(pat) for _, a in ipairs(ADDONMSG) do if a.m:find(pat) then return a end end end
+  check(sent("^N\tR\tEleni Reed x2, Petros Hale$"), "reserved note goes to the group")
+  local o1 = db.options[1]
+  ADDONMSG = {}
+  ns.OnSystemMessage(("Eleni Reed rolls 40 (1-%d)"):format(o1.max)); drain()
+  check(sent("^N\t2\t2/2$"), "second roll note goes to the player")
+  ns.OnSystemMessage(("Eleni Reed rolls 40 (1-%d)"):format(o1.max))
+  ns.OnSystemMessage(("Petros Hale rolls 40 (1-%d)"):format(o1.max))
+  ns.StopRoll(); drain()
+  ADDONMSG = {}
+  ns.RerollTie(); drain()
+  check(sent("^N\tT\tPetros Hale$") and sent("^N\tT\tEleni Reed$"), "tie note goes to each tied player")
+  ns.CancelRoll(); RunTimers()
+  SR.Clear()
+  RAID, LOOTMETHOD = raid1, lm1
+  db.hideRolls, db.staged = keepHide, keepStaged
+end
+print("ALL OK (popup says why)")
