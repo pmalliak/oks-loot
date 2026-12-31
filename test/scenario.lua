@@ -1922,3 +1922,61 @@ do  -- one option at a time, countdown in chat, late rolls
   db.staged, db.hideRolls, db.rollSeconds = false, keepHide, keepSecs
 end
 print("ALL OK (one option at a time)")
+
+do  -- soft reserves from softres.it
+  local SR, db = ns.SR, ns.db
+  if ns.session then ns.CancelRoll() end
+  RunTimers()
+  local raid1, lm1 = RAID, LOOTMETHOD
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" }, { "Kostas", "Dawn", "MAGE" }, { "Nikos", "Vale", "ROGUE" },
+           { "Eleni", "Reed", "PRIEST" }, { "Petros", "Hale", "DRUID" } }
+  LOOTMETHOD = { "group" }
+  local keepHide, keepStaged = db.hideRolls, db.staged
+  db.hideRolls, db.staged = false, false
+  check(SR.Import("hello, world") == nil and SR.Import("") == nil, "bad text refused")
+  local csv = "Item,ItemId,From,Name,Class,Spec,Note,Plus,Date\r\n"
+    .. "\"Thunderfury, Blessed Blade\",19019,Boss,Kostas Dawn,Mage,Fire,,0,\"2026-12-31 10:00:00\"\r\n"
+    .. "Thunderfury,19019,Boss,Kostas Dawn,Mage,Fire,,0,x\n"
+    .. "Thunderfury,19019,Boss,Nikos,Rogue,Combat,,0,x\n"
+    .. "Other,18803,Boss,Absent Guy,Priest,Holy,,0,x\n"
+  local players, items = SR.Import(csv)
+  check(players == 3 and items == 2, "csv read: " .. tostring(players) .. " " .. tostring(items))
+  check(SR.Text(19019) == "Kostas Dawn x2, Nikos" and SR.Text(18803) == "Absent Guy" and SR.Text(1) == "", "who reserved what")
+  CHAT = {}
+  ns.StartRoll("|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r")
+  local s = ns.session
+  check(s.sr and s.sr["kostas dawn"] == 2 and s.sr["nikos vale"] == 1, "reservers matched to raid members")
+  check(CHAT[#CHAT]:find("Soft reserved by: Kostas Dawn x2, Nikos. Their rolls go first.", 1, true), "said in chat: " .. CHAT[#CHAT])
+  local o1, o2 = db.options[1], db.options[2]
+  ns.OnSystemMessage(("Maria Stone rolls 99 (1-%d)"):format(o1.max))
+  ns.OnSystemMessage(("Kostas Dawn rolls 12 (1-%d)"):format(o2.max))
+  ns.OnSystemMessage(("Nikos Vale rolls 40 (1-%d)"):format(o2.max))
+  local list = ns.SortedRolls()
+  check(#list == 3 and list[1].name == "Nikos Vale" and list[2].name == "Kostas Dawn" and list[2].sr == 2 and list[3].name == "Maria Stone" and not list[3].sr, "reservers first, then the rest")
+  if ns.RefreshRoll then ns.RefreshRoll() end
+  ns.CancelRoll(); RunTimers()
+  ns.StartRoll("|cffa335ee|Hitem:18814::::::::60:::::|h[Choker]|h|r")
+  check(ns.session.sr == nil, "no reserve, nothing changes")
+  ns.CancelRoll(); RunTimers()
+  -- the Gargul export, through the game's decoders
+  local keepU = C_EncodingUtil
+  C_EncodingUtil = {
+    DecodeBase64 = function(t) return "Z" .. t end, DecompressString = function(t) return "J" .. t end,
+    DeserializeJSON = function(t)
+      if t ~= "JZabc" then error("bad") end
+      return { softreserves = { { name = "Maria Stone", items = { { id = 19019, order = 1 }, { id = 18803 } } } } }
+    end,
+  }
+  players, items = SR.Import("abc")
+  check(players == 1 and items == 2 and SR.Text(18803) == "Maria Stone", "gargul export read")
+  check(SR.Import("zzz") == nil and SR.Text(18803) == "Maria Stone", "a bad paste keeps the old list")
+  C_EncodingUtil = keepU
+  ns.ShowSR()
+  SR.Clear()
+  local p2, i2 = SR.Count()
+  check(i2 == 0 and SR.Text(19019) == "", "cleared")
+  RAID, LOOTMETHOD = raid1, lm1
+  db.hideRolls, db.staged = keepHide, keepStaged
+end
+print("ALL OK (soft reserves)")

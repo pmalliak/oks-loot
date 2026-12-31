@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0
+
+- Soft reserves from softres.it. Options has a "Soft reserves" button (also `/okl sr`): paste the CSV export of your raid (the Gargul export also works) and click Import.
+- When a reserved item is rolled out, chat says "Soft reserved by: ..." and in the roll window the rolls of the players who reserved it are listed first, marked SR (SR x2 for a double reserve), whatever option they rolled. Everyone else follows in the usual order, so if no reserver rolls nothing changes.
+- Hovering an item shows who reserved it, on your own screen.
+- The list stays on your account until you import another one or click Clear.
+
 ## 0.26.0
 
 - New way to roll, for pug raids: "One option at a time, countdown in chat" (Options, Rolling out, off by default, kept in presets). The top loot option is rolled first: "MS Need roll for [item]: /roll 100. 20 sec.", the last five seconds are counted down in chat, and then chat says who rolled highest. Nobody needs the addon: everyone types /roll 100. People with the addon get a popup with that one button.

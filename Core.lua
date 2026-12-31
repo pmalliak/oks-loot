@@ -1125,6 +1125,155 @@ function ns.RollPattern()
     return ROLL_PATTERN
 end
 
+---------------------------------------------------------------------------
+-- Soft reserves, imported from softres.it by whoever runs the loot. Kept on this
+-- account: db.sr = { at = time, players = n, items = { [itemID] = { "Name", ... } } }
+-- (a name twice = reserved twice). When a reserved item is rolled out, chat says
+-- who reserved it and their rolls are listed above everyone else's.
+---------------------------------------------------------------------------
+local SR = {}
+ns.SR = SR
+
+function SR.Store()
+    if type(ns.db.sr) ~= "table" or type(ns.db.sr.items) ~= "table" then ns.db.sr = { items = {} } end
+    return ns.db.sr
+end
+
+-- One CSV line into fields; "quoted, fields" may hold commas.
+local function SplitCSV(line)
+    local out, pos, len = {}, 1, #line
+    while pos <= len + 1 do
+        if line:sub(pos, pos) == '"' then
+            local buf, i = {}, pos + 1
+            while i <= len do
+                local c = line:sub(i, i)
+                if c == '"' then
+                    if line:sub(i + 1, i + 1) == '"' then buf[#buf + 1] = '"'; i = i + 2 else break end
+                else
+                    buf[#buf + 1] = c; i = i + 1
+                end
+            end
+            out[#out + 1] = table.concat(buf)
+            local comma = line:find(",", i, true)
+            pos = comma and comma + 1 or len + 2
+        else
+            local comma = line:find(",", pos, true)
+            out[#out + 1] = line:sub(pos, (comma or len + 1) - 1)
+            pos = comma and comma + 1 or len + 2
+        end
+    end
+    return out
+end
+
+local function AddReserve(items, seen, itemID, name)
+    itemID = tonumber(itemID)
+    if not itemID or itemID <= 0 or type(name) ~= "string" then return end
+    name = ns.Clean(name):gsub("[|\t]", "")
+    if name == "" then return end
+    items[itemID] = items[itemID] or {}
+    table.insert(items[itemID], name)
+    seen[name:lower()] = true
+end
+
+-- The CSV export: a heading line with at least ItemId and Name, then one line per reserve.
+function SR.ParseCSV(text)
+    local items, seen, col = {}, {}, nil
+    for line in text:gmatch("[^\r\n]+") do
+        local f = SplitCSV(line)
+        if not col then
+            col = {}
+            for i, h in ipairs(f) do col[h:gsub("%s", ""):lower()] = i end
+            if not (col.itemid and col.name) then return nil, "The first line must be the heading of the softres.it CSV export (Item,ItemId,From,Name,...)." end
+        else
+            AddReserve(items, seen, f[col.itemid], f[col.name])
+        end
+    end
+    return items, seen
+end
+
+-- The Gargul export: base64 of zlib of JSON. Read with the game's own decoders.
+function SR.ParseGargul(text)
+    local U = C_EncodingUtil
+    if not (U and U.DecodeBase64 and U.DecompressString and U.DeserializeJSON) then
+        return nil, "This text is not CSV. Use the CSV export on softres.it."
+    end
+    local ok, data = pcall(U.DecodeBase64, (text:gsub("%s", "")))
+    if ok and data then
+        local method = Enum and Enum.CompressionMethod and Enum.CompressionMethod.Zlib
+        ok, data = pcall(U.DecompressString, data, method)
+    end
+    if ok and data then ok, data = pcall(U.DeserializeJSON, data) end
+    if not ok or type(data) ~= "table" or type(data.softreserves) ~= "table" then
+        return nil, "Could not read this text. Copy the whole export from softres.it (the CSV export works best)."
+    end
+    local items, seen = {}, {}
+    for _, e in pairs(data.softreserves) do
+        if type(e) == "table" and type(e.items) == "table" then
+            for _, it in pairs(e.items) do
+                AddReserve(items, seen, type(it) == "table" and it.id or it, e.name)
+            end
+        end
+    end
+    return items, seen
+end
+
+-- Returns players, items; or nil, why.
+function SR.Import(text)
+    if not ns.CanEdit() then return nil, ns.WhyNoEdit() end
+    if type(text) ~= "string" or text:gsub("%s", "") == "" then return nil, "Paste the export from softres.it first." end
+    local items, seen
+    if text:find(",", 1, true) then items, seen = SR.ParseCSV(text) else items, seen = SR.ParseGargul(text) end
+    if not items then return nil, seen end
+    local nItems, nPlayers = 0, 0
+    for _ in pairs(items) do nItems = nItems + 1 end
+    for _ in pairs(seen) do nPlayers = nPlayers + 1 end
+    if nItems == 0 then return nil, "No reserves found in this text." end
+    ns.db.sr = { at = time(), players = nPlayers, items = items }
+    Changed()
+    return nPlayers, nItems
+end
+
+function SR.Clear()
+    ns.db.sr = { items = {} }
+    Changed()
+end
+
+function SR.Count()
+    local st = SR.Store()
+    local n = 0
+    for _ in pairs(st.items) do n = n + 1 end
+    return st.players or 0, n, st.at
+end
+
+-- Who reserved an item: { { name = "Name", n = times }, ... } in the order of the list.
+function SR.For(itemID)
+    local names = ns.db and SR.Store().items[tonumber(itemID) or 0]
+    local out, at = {}, {}
+    for _, name in ipairs(names or {}) do
+        local k = name:lower()
+        if at[k] then out[at[k]].n = out[at[k]].n + 1
+        else out[#out + 1] = { name = name, n = 1 }; at[k] = #out end
+    end
+    return out
+end
+
+function SR.Text(itemID)
+    local parts = {}
+    for _, r in ipairs(SR.For(itemID)) do parts[#parts + 1] = r.name .. (r.n > 1 and (" x" .. r.n) or "") end
+    return table.concat(parts, ", ")
+end
+
+-- [member key] = times reserved, for the roll being started.
+function SR.Keys(itemID)
+    local map, any = {}, false
+    for _, r in ipairs(SR.For(itemID)) do
+        local m = ns.FindMember(r.name)
+        local key = m and m.key or ns.Key(r.name)
+        if key then map[key] = (map[key] or 0) + r.n; any = true end
+    end
+    return any and map or nil
+end
+
 -- The options a roll popup shows for the roll that is running.
 function ns.SessionOptions()
     local s = ns.session
@@ -1217,11 +1366,15 @@ function ns.StartRoll(link, simple)
     }
     if ns.session.hidden then ns.HoldRolls(secs) end
     if ns.OwnsItem(ns.session.itemID) then ns.OnOwn(ns.MyName()) end
+    ns.session.sr = SR.Keys(ns.session.itemID)
     if staged then
         ns.Say(("%s roll for %s: /roll 100. %d sec."):format(ns.db.options[1].label, link, secs), true)
         ns.StageTimers(secs)
     else
         ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
+    end
+    if ns.session.sr then
+        ns.Say(("Soft reserved by: %s. Their rolls go first."):format(SR.Text(ns.session.itemID)))
     end
     if ns.SendStart then ns.SendStart(link, secs) end
     if ns.SendTable then ns.SendTable() end
@@ -1322,7 +1475,10 @@ function ns.StopRoll()
             local o = ns.db.options[s.stage]
             local best
             for _, r in pairs(s.rolls) do
-                if o and r.id == o.id and not r.late and (not best or r.roll > best.roll) then best = r end
+                if o and r.id == o.id and not r.late then
+                    local rs, bs = s.sr and s.sr[r.key] and true or false, best and s.sr and s.sr[best.key] and true or false
+                    if not best or (rs and not bs) or (rs == bs and r.roll > best.roll) then best = r end
+                end
             end
             ns.Say(("%s rolls closed. %s"):format(o and o.label or "The", best
                 and ("Highest: %s (%d)."):format(best.name, best.roll) or "Nobody rolled."))
@@ -1427,9 +1583,11 @@ function ns.SortedRolls()
         r.order = idx or 99
         r.hasPool = o and o.plus or false
         r.plus = r.hasPool and ns.GetPlus(r.name, r.id) or 0
+        r.sr = s.sr and s.sr[r.key] or nil
         list[#list + 1] = r
     end
     table.sort(list, function(a, b)
+        if (a.sr and true or false) ~= (b.sr and true or false) then return a.sr ~= nil end   -- soft reserves first
         if a.order ~= b.order then return a.order < b.order end
         if (a.late or false) ~= (b.late or false) then return not a.late end   -- late rolls under the counted ones
         if a.plus ~= b.plus then return a.plus < b.plus end
@@ -1439,10 +1597,10 @@ function ns.SortedRolls()
     for _, r in ipairs(list) do r.tie = nil end
     local top, second = list[1], list[2]
     if top and second and top.order == second.order and top.plus == second.plus and top.roll == second.roll
-        and (top.late or false) == (second.late or false) then
+        and (top.late or false) == (second.late or false) and (top.sr and true or false) == (second.sr and true or false) then
         for _, r in ipairs(list) do
             if r.order == top.order and r.plus == top.plus and r.roll == top.roll
-                and (r.late or false) == (top.late or false) then r.tie = true end
+                and (r.late or false) == (top.late or false) and (r.sr and true or false) == (top.sr and true or false) then r.tie = true end
         end
     end
     return list
@@ -1871,6 +2029,8 @@ SlashCmdList.OKSLOOT = function(input)
             local gone = ns.Ench.Forget(rest:match("^%S+%s+(.-)%s*$"))
             Print(gone and (gone .. " is off the enchanter list.") or "Nobody with that name is on the enchanter list.")
         elseif ns.ToggleMain then ns.ToggleMain("ench") end
+    elseif cmd == "sr" or cmd == "softres" then
+        if ns.ShowSR then ns.ShowSR() end
     elseif cmd == "preset" or cmd == "presets" then
         if rest == "" then
             local names = {}
