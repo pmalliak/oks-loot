@@ -1274,10 +1274,72 @@ function SR.Keys(itemID)
     return any and map or nil
 end
 
+-- What one player reserved: { { id = itemID, n = times }, ... } sorted by item.
+function SR.Of(name)
+    local key = ns.Key(name)
+    local out = {}
+    if not key or not ns.db then return out end
+    local m = ns.FindMember(name)
+    for itemID, names in pairs(SR.Store().items) do
+        local n = 0
+        for _, who in ipairs(names) do
+            local k = ns.Key(who)
+            local wm = k ~= key and m and ns.FindMember(who)
+            if k == key or (wm and wm.key == m.key) then n = n + 1 end
+        end
+        if n > 0 then out[#out + 1] = { id = itemID, n = n } end
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+
+-- "!sr" whispered to you, or typed in raid or party chat: the player gets a whisper
+-- with what they reserved on your list. Only whoever runs the loot answers.
+local SR_WORDS = { ["!sr"] = true, ["!softres"] = true, ["!reserve"] = true, ["!reserves"] = true }
+local srAsked = {}
+function SR.OnChat(msg, sender)
+    if IsSecret(msg) or IsSecret(sender) or type(msg) ~= "string" or type(sender) ~= "string" then return false end
+    if not SR_WORDS[Trim(msg):lower()] then return false end
+    if not ns.db or not ns.CanEdit() then return false end
+    local _, items = SR.Count()
+    if items == 0 then return false end
+    local key = ns.Key(sender)
+    local now = (GetTime and GetTime()) or 0
+    if not key or (srAsked[key] and now - srAsked[key] < 5) then return false end
+    srAsked[key] = now
+    local to = ns.WhisperName(sender)
+    local mine = SR.Of(sender)
+    if #mine == 0 then
+        SendChat("OKS Raid: you have no soft reserve on my list.", "WHISPER", to)
+        return true
+    end
+    local line = "OKS Raid: your soft reserves:"
+    for i, r in ipairs(mine) do
+        local link = (ns.ItemLink and ns.ItemLink(r.id)) or ("item " .. r.id)
+        local part = " " .. link .. (r.n > 1 and (" x" .. r.n) or "") .. (i < #mine and "," or "")
+        if #line + #part > 250 then
+            SendChat(line, "WHISPER", to)
+            line = "OKS Raid:"
+        end
+        line = line .. part
+    end
+    SendChat(line, "WHISPER", to)
+    return true
+end
+
+do
+    local f = CreateFrame("Frame")
+    for _, ev in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER" }) do
+        pcall(f.RegisterEvent, f, ev)
+    end
+    f:SetScript("OnEvent", function(_, _, msg, sender) pcall(SR.OnChat, msg, sender) end)
+end
+
 -- The options a roll popup shows for the roll that is running.
 function ns.SessionOptions()
     local s = ns.session
     if s and s.simple then return { ns.SIMPLE } end
+    if s and s.tie then return { { id = "tie", label = "Roll", max = 100, plus = false } } end   -- tie reroll: one button
     if s and s.staged then
         local o = ns.db.options[s.stage]
         if o then return { { id = o.id, label = o.label, max = 100, plus = o.plus } } end
@@ -1287,9 +1349,10 @@ end
 
 function ns.RollText()
     if ns.session and (ns.session.simple or ns.session.staged) then return "/roll 100" end
+    -- the number first: that is what people without the addon have to type
     local parts = {}
-    for _, o in ipairs(ns.db.options) do parts[#parts + 1] = ("%s /roll %d"):format(o.label, o.max) end
-    return table.concat(parts, ", ")
+    for _, o in ipairs(ns.db.options) do parts[#parts + 1] = ("/roll %d = %s"):format(o.max, o.label) end
+    return table.concat(parts, "  |  ")
 end
 
 -- Reroll for one player (wrong button): their roll is removed, they get a whisper and the popup.
@@ -1370,8 +1433,12 @@ function ns.StartRoll(link, simple)
     if staged then
         ns.Say(("%s roll for %s: /roll 100. %d sec."):format(ns.db.options[1].label, link, secs), true)
         ns.StageTimers(secs)
-    else
+    elseif simple or #ns.db.options < 2 then
         ns.Say(("Roll for %s: %s. No roll = pass. %d sec."):format(link, ns.RollText(), secs), true)
+    else
+        -- Two lines: the item first, then what to type for each option.
+        ns.Say(("Roll for %s. %d sec, no roll = pass."):format(link, secs), true)
+        ns.Say(ns.RollText())
     end
     if ns.session.sr then
         ns.Say(("Soft reserved by: %s. Their rolls go first."):format(SR.Text(ns.session.itemID)))
@@ -1469,7 +1536,7 @@ function ns.StopRoll()
     local s = ns.session
     if s and s.open then
         local wasOnly = s.only
-        s.open, s.only = false, nil
+        s.open, s.only, s.tie = false, nil, nil
         if s.staged and not wasOnly then
             s.token = nil
             local o = ns.db.options[s.stage]
@@ -1496,7 +1563,7 @@ end
 -- Everyone online has rolled or passed: no need to wait for the timer.
 function ns.CheckAllAnswered()
     local s = ns.session
-    if not s or not s.open or s.only then return end
+    if not s or not s.open or s.only or s.tie then return end
     if s.staged then return end    -- the countdown decides, not everyone rolls in every stage
     for _, m in ipairs(ns.Roster()) do
         local online = not UnitIsConnected or UnitIsConnected(m.unit) ~= false
@@ -1534,13 +1601,23 @@ function ns.OnSystemMessage(msg)
     local who, roll, low, high = msg:match(ns.RollPattern())
     if not who then return nil end
     roll, low, high = tonumber(roll), tonumber(low), tonumber(high)
-    local opt = ns.OptionForRange(low, high)
+    local m = ns.FindMember(who)
+    local opt
+    if s.tie and not late then
+        -- Tie reroll: only the tied players, on /roll 100 (their old range counts too).
+        -- The roll stays in the option they had.
+        local id = m and s.tie[m.key]
+        if not id then return nil end
+        opt = ns.OptionById(id)
+        if opt and (low ~= 1 or (high ~= 100 and high ~= opt.max)) then opt = nil end
+    else
+        opt = ns.OptionForRange(low, high)
+    end
     if not opt then
         s.ignored = s.ignored + 1
         Changed()
         return nil
     end
-    local m = ns.FindMember(who)
     if not m then return nil end
     if s.only and m.key ~= s.only then return nil end   -- reroll for one player only
     if s.rolls[m.key] then
@@ -1558,7 +1635,13 @@ function ns.OnSystemMessage(msg)
         ns.BoardRoll(m.name, idx, roll, o and o.plus and ns.GetPlus(m.name, opt.id) or nil)
     end
     if s.only then s.open, s.only = false, nil end   -- their reroll is in: close again
-    ns.CheckAllAnswered()
+    if s.tie then
+        local all = true
+        for key in pairs(s.tie) do if not s.rolls[key] and not s.passed[key] then all = false end end
+        if all then ns.StopRoll() end
+    else
+        ns.CheckAllAnswered()
+    end
     Changed()
     return r
 end
@@ -1609,18 +1692,29 @@ end
 function ns.RerollTie()
     local s = ns.session
     if not s then return end
-    local names = {}
+    local names, tied = {}, {}
     for _, r in ipairs(ns.SortedRolls()) do
         if r.tie then
             names[#names + 1] = r.name
-            s.rolls[r.key] = nil
-            if ns.BoardRemove then ns.BoardRemove(r.name) end
+            tied[r.key] = r.id
         end
     end
     if #names < 2 then return end
-    s.open = true
-    s.ends = GetTime() + ns.db.rollSeconds
-    ns.Say(("Tie for %s between %s. Roll again, same range."):format(s.link, table.concat(names, ", ")), true)
+    for key in pairs(tied) do
+        if ns.BoardRemove then ns.BoardRemove(s.rolls[key].name) end
+        s.rolls[key] = nil
+    end
+    -- Only the tied players roll, all on /roll 100, and each gets a popup with one Roll
+    -- button. Their new roll stays in the option they had.
+    local secs = math.min(ns.db.rollSeconds, 20)
+    s.tie = tied
+    s.open, s.only, s.allIn = true, nil, nil
+    s.ends = GetTime() + secs
+    ns.Say(("Tie for %s between %s. Roll again: /roll 100. %d sec."):format(s.link, table.concat(names, ", "), secs), true)
+    if ns.SendStart then
+        for _, name in ipairs(names) do ns.SendStart(s.link, secs, name) end
+    end
+    if s.staged then ns.StageTimers(secs) end
     Changed()
 end
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0
+
+- The roll-out in chat is easier to read for people without the addon. Two lines now: "Roll for [item]. 30 sec, no roll = pass." and then what to type, number first: "/roll 100 = MS Need  |  /roll 99 = MS Greed  |  ...".
+- Reroll tie: only the tied players roll, all on /roll 100, and each of them gets a popup with one Roll button. Their new roll stays in the option they had. It closes as soon as all of them have rolled (20 seconds at most), and nobody else can roll in between.
+- Soft reserves: a raider can whisper you `!sr`, or type `!sr` in raid or party chat, and gets a whisper with the items they reserved on your list.
+
 ## 0.27.0
 
 - Soft reserves from softres.it. Options has a "Soft reserves" button (also `/okl sr`): paste the CSV export of your raid (the Gargul export also works) and click Import.

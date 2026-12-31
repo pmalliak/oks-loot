@@ -28,7 +28,7 @@ local LINK = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
 ns.StartRoll(LINK)   -- (the roll-out key calls this with the item under the mouse)
 check(ns.session and ns.session.open, "roll started")
 check(has("RAID_WARNING Roll for "), "announced")
-check(has("MS Need /roll 100, MS Greed /roll 99, OS Need /roll 98, OS Greed /roll 97"), "roll text")
+check(has("/roll 100 = MS Need  |  /roll 99 = MS Greed  |  /roll 98 = OS Need  |  /roll 97 = OS Greed"), "roll text")
 local start = lastAddon()
 check(start.ch == "RAID" and start.m == "S\t30\tMS Need~100,MS Greed~99,OS Need~98,OS Greed~97\t19019", "start msg " .. start.m)
 
@@ -1980,3 +1980,66 @@ do  -- soft reserves from softres.it
   db.hideRolls, db.staged = keepHide, keepStaged
 end
 print("ALL OK (soft reserves)")
+
+do  -- readable announce, tie reroll popup, !sr
+  local SR, db = ns.SR, ns.db
+  if ns.session then ns.CancelRoll() end
+  RunTimers()
+  local raid1, lm1 = RAID, LOOTMETHOD
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" }, { "Kostas", "Dawn", "MAGE" }, { "Nikos", "Vale", "ROGUE" },
+           { "Eleni", "Reed", "PRIEST" }, { "Petros", "Hale", "DRUID" } }
+  LOOTMETHOD = { "group" }
+  local keepHide, keepStaged, keepSecs = db.hideRolls, db.staged, db.rollSeconds
+  db.hideRolls, db.staged, db.rollSeconds = false, false, 30
+  SR.Clear()
+  CHAT = {}
+  local LINK4 = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
+  ns.StartRoll(LINK4)
+  local o1, o2 = db.options[1], db.options[2]
+  check(#CHAT == 2 and CHAT[1]:find("Roll for ", 1, true) and CHAT[1]:find("30 sec, no roll = pass.", 1, true)
+    and CHAT[2]:find(("/roll %d = %s  |  /roll %d = %s"):format(o1.max, o1.label, o2.max, o2.label), 1, true), "two lines, number first: " .. tostring(CHAT[2]))
+  local s = ns.session
+  ns.OnSystemMessage(("Eleni Reed rolls 70 (1-%d)"):format(o2.max))
+  ns.OnSystemMessage(("Petros Hale rolls 70 (1-%d)"):format(o2.max))
+  ns.OnSystemMessage(("Nikos Vale rolls 20 (1-%d)"):format(o2.max))
+  ns.StopRoll(); RunTimers()
+  local list = ns.SortedRolls()
+  check(list[1].tie and list[2].tie and not list[3].tie, "two tied")
+  ADDONMSG = {}; CHAT = {}
+  ns.RerollTie(); 
+  check(s.open and s.tie and s.tie["eleni reed"] == o2.id and s.rolls["eleni reed"] == nil and s.rolls["nikos vale"], "tie reroll open for the two")
+  check(CHAT[1]:find("Roll again: /roll 100. 20 sec.", 1, true), "tie said in chat: " .. CHAT[1])
+  local opts = ns.SessionOptions()
+  check(#opts == 1 and opts[1].label == "Roll" and opts[1].max == 100, "tie popup has one Roll button")
+  local m0 = #ADDONMSG
+  for i = 1, 40 do if #TIMERS > 0 then table.remove(TIMERS, 1)() end end
+  local whispers = 0
+  for _, a in ipairs(ADDONMSG) do if a.m:find("^S\t20\tRoll~100\t") then whispers = whispers + 1 end end
+  check(whispers == 2, "each tied player gets the popup: " .. whispers)
+  ns.OnSystemMessage("Maria Stone rolls 100 (1-100)")
+  check(s.rolls["maria stone"] == nil, "others cannot roll in a tie reroll")
+  ns.OnSystemMessage("Eleni Reed rolls 33 (1-50)")
+  check(s.rolls["eleni reed"] == nil, "another range ignored")
+  ns.OnSystemMessage("Eleni Reed rolls 33 (1-100)")
+  check(s.open and s.rolls["eleni reed"].id == o2.id, "roll 100 counts for the option they had")
+  ns.OnSystemMessage(("Petros Hale rolls 90 (1-%d)"):format(o2.max))
+  check(not s.open and s.tie == nil, "closes when both have rolled")
+  list = ns.SortedRolls()
+  check(list[1].name == "Petros Hale" and list[2].name == "Eleni Reed" and list[3].name == "Nikos Vale" and not list[1].tie, "tie broken")
+  ns.CancelRoll(); RunTimers()
+  -- !sr
+  SR.Import("Item,ItemId,From,Name\nA,19019,Boss,Kostas Dawn\nB,18803,Boss,Kostas\nA,19019,Boss,Kostas Dawn\n")
+  CHAT = {}
+  check(SR.OnChat("hello", "Kostas-Dawn") == false and SR.OnChat(SECRET, "Kostas-Dawn") == false and #CHAT == 0, "other chat ignored")
+  check(SR.OnChat(" !SR ", "Kostas-Dawn") == true and #CHAT == 1 and CHAT[1]:find("WHISPER", 1, true) and CHAT[1]:find("your soft reserves:", 1, true) and CHAT[1]:find("x2", 1, true), "reserves whispered: " .. tostring(CHAT[1]))
+  check(SR.OnChat("!sr", "Kostas-Dawn") == false and #CHAT == 1, "not twice in a row")
+  check(SR.OnChat("!sr", "Maria-Stone") == true and CHAT[2]:find("no soft reserve", 1, true), "nothing reserved")
+  local two = SR.Of("Kostas Dawn")
+  check(#two == 2 and two[1].id == 18803 and two[2].id == 19019 and two[2].n == 2, "first name alone still matches")
+  SR.Clear()
+  check(SR.OnChat("!sr", "Nikos-Vale") == false, "no list, no answer")
+  RAID, LOOTMETHOD = raid1, lm1
+  db.hideRolls, db.staged, db.rollSeconds = keepHide, keepStaged, keepSecs
+end
+print("ALL OK (announce, tie popup, !sr)")
