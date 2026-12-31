@@ -1859,3 +1859,66 @@ do  -- presets for the loot options
   db.optUpdated = stamp
 end
 print("ALL OK (presets)")
+
+do  -- one option at a time, countdown in chat, late rolls
+  local db = ns.db
+  if ns.session then ns.CancelRoll() end
+  RunTimers()
+  local keepHide, keepSecs = db.hideRolls, db.rollSeconds
+  local raid1, lm1 = RAID, LOOTMETHOD
+  local me = RAID[1]
+  RAID = { me, { "Maria", "Stone", "WARRIOR" }, { "Kostas", "Dawn", "MAGE" }, { "Nikos", "Vale", "ROGUE" },
+           { "Eleni", "Reed", "PRIEST" }, { "Petros", "Hale", "DRUID" } }
+  LOOTMETHOD = { "group" }
+  db.staged, db.hideRolls, db.rollSeconds = true, true, 20
+  local o1, o2 = db.options[1], db.options[2]
+  local LINK3 = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
+  CHAT = {}; ADDONMSG = {}
+  ns.StartRoll(LINK3)
+  local s = ns.session
+  check(s and s.staged and s.stage == 1 and not s.hidden and not ns.RollsHidden(), "staged roll started, nothing hidden")
+  check(CHAT[#CHAT]:find(o1.label .. " roll for", 1, true) and CHAT[#CHAT]:find("/roll 100. 20 sec.", 1, true), "first option announced: " .. CHAT[#CHAT])
+  local opts = ns.SessionOptions()
+  check(#opts == 1 and opts[1].label == o1.label and opts[1].max == 100, "popup gets one button")
+  ns.OnSystemMessage("Kostas Dawn rolls 55 (1-99)")
+  check(next(s.rolls) == nil, "only /roll 100 counts")
+  ns.OnSystemMessage("Kostas Dawn rolls 55 (1-100)")
+  check(s.open, "the stage stays open until the countdown ends")
+  RunTimers()
+  local all = table.concat(CHAT, "\n")
+  check(not s.open and all:find(" 5\n", 1, true) and all:find(" 1\n", 1, true), "countdown said in chat")
+  check(CHAT[#CHAT]:find(o1.label .. " rolls closed. Highest: Kostas Dawn (55).", 1, true), "close announced: " .. CHAT[#CHAT])
+  local start
+  for _, a in ipairs(ADDONMSG) do if a.m:sub(1, 2) == "S\t" then start = a.m end end
+  check(start and start:find("\t" .. o1.label .. "~100\t", 1, true), "start message has the one option: " .. tostring(start))
+  ns.OnSystemMessage("Maria Stone rolls 80 (1-100)")
+  local list = ns.SortedRolls()
+  check(#list == 2 and list[1].name == "Kostas Dawn" and list[2].name == "Maria Stone" and list[2].late and list[2].id == o1.id, "late roll listed under the counted one")
+  check(ns.NextStageOption() == o2, "next option offered")
+  local n = #CHAT
+  check(ns.NextStage() and s.open and s.stage == 2 and CHAT[n + 1]:find(o2.label .. " roll for", 1, true), "second option rolled out")
+  check(ns.NextStageOption() == nil, "no next while open")
+  ns.OnSystemMessage("Nikos Vale rolls 99 (1-100)")
+  ns.OnSystemMessage("Kostas Dawn rolls 100 (1-100)")
+  list = ns.SortedRolls()
+  check(#list == 3 and list[1].name == "Kostas Dawn" and list[1].roll == 55 and list[3].name == "Nikos Vale" and list[3].id == o2.id, "first option still wins, first roll stands")
+  ns.StopRoll()
+  check(CHAT[#CHAT]:find(o2.label .. " rolls closed. Highest: Nikos Vale (99).", 1, true), "second close announced: " .. CHAT[#CHAT])
+  local c = #CHAT
+  RunTimers()
+  check(#CHAT == c, "stopped: old countdown says nothing")
+  if ns.RefreshRoll then ns.RefreshRoll() end
+  ns.CancelRoll(); RunTimers()
+  RAID, LOOTMETHOD = raid1, lm1
+  -- presets keep the switch
+  db.presets, db.preset = nil, nil
+  ns.Presets()
+  db.staged = false
+  check(ns.PresetChanged() and ns.PresetApply("Guild") and db.staged == true, "preset keeps one option at a time")
+  db.presets[1].staged = nil
+  ns.PresetApply("Guild")
+  check(db.staged == false, "old preset: switch off")
+  db.presets, db.preset = nil, nil
+  db.staged, db.hideRolls, db.rollSeconds = false, keepHide, keepSecs
+end
+print("ALL OK (one option at a time)")
