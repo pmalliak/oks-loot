@@ -131,6 +131,23 @@ local function RefreshSR()
         srWin.status:SetText(tbl .. "no soft reserves loaded.")
     end
     srWin.clear:SetEnabled(items > 0)
+    -- a loaded list is shown; the paste box comes back with "Paste a new list"
+    if items == 0 then srWin.paste = true end
+    local listView = items > 0 and not srWin.paste
+    srWin.hold:SetShown(not listView)
+    srWin.import:SetShown(not listView)
+    srWin.listHold:SetShown(listView)
+    srWin.swap:SetShown(items > 0)
+    srWin.swap:SetText(listView and "Paste a new list" or "Show the list")
+    if listView then
+        local lines = {}
+        for _, r in ipairs(ns.SR.List()) do
+            lines[#lines + 1] = ("|cffffd100%s|r |cff999999(%d)|r\n   %s"):format(r.name, r.n, r.who)
+        end
+        srWin.listText:SetText(table.concat(lines, "\n"))
+        local h = srWin.listText.GetStringHeight and srWin.listText:GetStringHeight() or 0
+        srWin.listChild:SetHeight(math.max(148, (tonumber(h) or 0) + 8))
+    end
 end
 ns.RefreshSR = RefreshSR
 
@@ -190,19 +207,50 @@ function ns.ShowSR()
         hold:EnableMouse(true)
         hold:SetScript("OnMouseDown", function() box:SetFocus() end)
         f.box = box
+        f.hold = hold
+        -- the loaded list: item, how many reserves, who. Mouse wheel scrolls.
+        local lh = CreateFrame("Frame", nil, f, S.TEMPLATE)
+        lh:SetPoint("TOPLEFT", 12, -124)
+        lh:SetSize(416, 156)
+        S.Flat(lh)
+        S.Fill(lh, { 0.03, 0.035, 0.04, 1 })
+        local ls = CreateFrame("ScrollFrame", nil, lh)
+        ls:SetPoint("TOPLEFT", 4, -4)
+        ls:SetPoint("BOTTOMRIGHT", -4, 4)
+        local child = CreateFrame("Frame", nil, ls)
+        child:SetSize(404, 148)
+        ls:SetScrollChild(child)
+        local lt = S.Text(child, "GameFontHighlightSmall")
+        lt:SetPoint("TOPLEFT", 2, -2)
+        lt:SetWidth(398)
+        lt:SetJustifyH("LEFT")
+        if lt.SetJustifyV then lt:SetJustifyV("TOP") end
+        if lt.SetWordWrap then lt:SetWordWrap(true) end
+        ls:EnableMouseWheel(true)
+        ls:SetScript("OnMouseWheel", function(self, d)
+            local max = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            local now = (self.GetVerticalScroll and self:GetVerticalScroll()) or 0
+            self:SetVerticalScroll(math.max(0, math.min(max, now - d * 30)))
+        end)
+        f.listHold, f.listChild, f.listText = lh, child, lt
         f.import = S.Button(f, "Import", 80, 20, function()
             local players, items = ns.SR.Import(box:GetText() or "")
             if not players then ns.Print(items); return end
             box:SetText("")
             box:ClearFocus()
+            f.paste = nil
             ns.Print(("Soft reserves imported: %d players, %d items."):format(players, items))
             RefreshSR()
         end, "Read the pasted text. It replaces the list you had.")
         f.import:SetPoint("BOTTOMLEFT", 12, 12)
         f.clear = S.Button(f, "Clear", 60, 20, function() ns.SR.Clear(); RefreshSR() end,
             "Throw the soft reserve list away, for example after the raid.")
-        f.clear:SetPoint("LEFT", f.import, "RIGHT", 6, 0)
+        f.clear:SetPoint("BOTTOMLEFT", 98, 12)
+        f.swap = S.Button(f, "Paste a new list", 120, 20, function() f.paste = not f.paste; RefreshSR() end,
+            "Switch between the list of who reserved what and the box for pasting a new softres.it export.")
+        f.swap:SetPoint("BOTTOMRIGHT", -12, 12)
     end
+    srWin.paste = nil
     srWin:Show()
     RefreshSR()
 end

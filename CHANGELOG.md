@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.3
+
+- Soft reserves window: after an import it shows the list, item by item with who reserved it (x2 = reserved twice). The mouse wheel scrolls. "Paste a new list" brings the paste box back.
+
 ## 0.30.2
 
 - Fixed: the softres.it CSV export was refused ("The first line must be the heading..."). The site now names its columns "Item ID" and "Raider Name"; both the new and the old heading are read.
