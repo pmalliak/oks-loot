@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.1
+
+- Enchants tab: nine enchants that are in the game data but cannot be learned yet are gone from the lists and the suggestions. Their formulas only drop in Ahn'Qiraj: Gloves Threat, Shadow Power, Frost Power, Fire Power, Healing Power and Superior Agility, and Cloak Stealth, Subtlety and Dodge. They come back when the raid opens.
+
 ## 0.29.0
 
 - Enchants tab: the suggested enchants of every spec now follow the level 60 enchant tables of Wowhead's Forever class guides (read on 1 January 2027).
