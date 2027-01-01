@@ -637,7 +637,7 @@ local function EnchTooltip(owner, row)
     local e = row.e
     if not e then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    local missing = FillEnchTooltip(GameTooltip, e, row.sug and "Change (the button to the right) picks another one for this slot." or (not row.e.rep) and "Click: tick it for the buy list." or nil)
+    local missing = FillEnchTooltip(GameTooltip, e, row.alt and "Also suggested for this slot. Use (the button to the right) picks it." or row.sug and "Change (the button to the right) picks another one for this slot." or (not row.e.rep) and "Click: tick it for the buy list." or nil)
     GameTooltip:Show()
     -- a material name still loading: draw again by itself while the mouse stays
     if missing and not owner.waiting and (owner.tries or 0) < 20 then
@@ -665,7 +665,7 @@ local function SlotMenu(owner, row)
             if root.SetScrollMode then pcall(root.SetScrollMode, root, 400) end
             local function add(e)
                 local text = (e.id == row.e.id and "|cff40ff40" or "") .. e.name .. "|r"
-                    .. (e.id == row.suggested and "  |cffffd100(suggested)|r" or "") .. "   " .. CostText(e, true)
+                    .. (E.IsOption(spec, row.slot, e.id) and "  |cffffd100(suggested)|r" or "") .. "   " .. CostText(e, true)
                 local line = root:CreateButton(text, function() set(e) end)
                 -- what it gives and what it costs, while the mouse is on the line
                 if line and line.SetTooltip then
@@ -790,7 +790,10 @@ local function BuildEnch(p)
         row.pick:SetScript("OnEnter", function(self) p.hover = self; EnchTooltip(self, row) end)
         row.pick:SetScript("OnLeave", function(self) if p.hover == self then p.hover = nil end; self.tries = nil; GameTooltip:Hide() end)
         -- Suggested view: a real button, so it is plain that the enchant can be changed.
-        row.change = S.Button(row, "Change", 56, 18, function(self) if row.e and row.sug then SlotMenu(self, row) end end,
+        row.change = S.Button(row, "Change", 56, 18, function(self)
+            if not (row.e and row.sug) then return end
+            if row.alt then E.Pick(C.My().spec, row.slot, row.e.id); ns.RefreshEnch() else SlotMenu(self, row) end
+        end,
             "Pick another enchant for this slot. The list shows what each one costs, and its tooltip what it gives.")
         row.change:SetPoint("LEFT", 252, 0)
         row.cost = S.Text(row, "GameFontHighlightSmall", "RIGHT"); row.cost:SetPoint("LEFT", 300, 0); row.cost:SetWidth(100)
@@ -902,6 +905,10 @@ function ns.RefreshEnch()
     if sugView then
         for _, r in ipairs(E.Suggested(my.spec)) do
             lines[#lines + 1] = { e = r.e, slot = r.slot, sug = true, suggested = r.suggested }
+            -- the other suggested options of the slot, each with a Use button
+            for _, o in ipairs(r.others) do
+                lines[#lines + 1] = { e = o, slot = r.slot, sug = true, alt = true, suggested = r.suggested }
+            end
         end
     else
         for _, slot in ipairs(E.GROUPS) do
@@ -928,7 +935,7 @@ function ns.RefreshEnch()
     for i = 1, EROWS do
         local row, r = p.rows[i], lines[i + p.offset]
         local isHead = r and r.head
-        row.e, row.slot, row.sug, row.suggested, row.headSlot = nil, nil, nil, nil, nil
+        row.e, row.slot, row.sug, row.suggested, row.headSlot, row.alt = nil, nil, nil, nil, nil, nil
         for _, w in ipairs({ row.on, row.slotText, row.pick, row.cost, row.who }) do w:SetShown((r and not isHead) and true or false) end
         row.change:SetShown((r and r.sug) and true or false)
         row.fold:SetShown(isHead and true or false)
@@ -937,13 +944,14 @@ function ns.RefreshEnch()
             row.head:SetText(r.text)
             row:Show()
         elseif r then
-            row.e, row.slot, row.sug, row.suggested = r.e, r.slot, r.sug, r.suggested
+            row.e, row.slot, row.sug, row.suggested, row.alt = r.e, r.slot, r.sug, r.suggested, r.alt
             row.on:SetChecked(mine.want[r.e.id] and true or false)
-            row.on:SetShown(not r.e.rep)   -- nothing to buy for a reputation reward
+            row.on:SetShown(not r.e.rep and not r.alt)   -- nothing to buy for a reputation reward; "or" rows are picked with Use
+            row.change:SetText(r.alt and "Use" or "Change")
             local state = r.sug and E.GearState(r.slot)
-            row.slotText:SetText(not r.sug and "" or state == "has" and (r.slot .. " |cff40ff40done|r")
+            row.slotText:SetText(not r.sug and "" or r.alt and "|cff999999   or|r" or state == "has" and (r.slot .. " |cff40ff40done|r")
                 or state == "none" and ("|cff888888" .. r.slot .. "|r") or r.slot)
-            local changed = r.sug and r.e.id ~= r.suggested
+            local changed = r.sug and not r.alt and not E.IsOption(my.spec, r.slot, r.e.id)
             row.name:SetText(r.e.name .. (changed and " |cff999999(yours)|r" or ""))
             row.cost:SetText(CostText(r.e, true))
             row.pick:SetWidth(r.sug and 134 or 190)
