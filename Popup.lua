@@ -321,6 +321,7 @@ function ns.PopupNote(code, text)
     local line = ns.NoteText(code, text)
     if not line then return end
     pop.from:SetWidth(math.max(120, (pop.w or 300) - 64))
+    if pop.one then line = "|cffffd100" .. pop.one .. " roll.|r " .. line end
     pop.from:SetText(line)
     pop.note = line
 end
@@ -668,7 +669,10 @@ function ns.ShowPopup(from, link, secs, options, keep)
         link = ns.session.link
     end
     ShowItem(link)
-    pop.from:SetText("Rolled out by " .. (ns.Clean(from):match("^(%S+)") or from)
+    -- One option only (one option at a time, or a single loot option): the button just
+    -- says Roll, and the line under the item says what the roll is for.
+    pop.one = (#options == 1 and options[1].label ~= "Roll") and options[1].label or nil
+    pop.from:SetText((pop.one and ("|cffffd100" .. pop.one .. " roll|r, by ") or "Rolled out by ") .. (ns.Clean(from):match("^(%S+)") or from)
         .. (pop.hidden and "  |cff8cbfffrolls hidden until it closes|r" or ""))
 
     local count = #options + 1
@@ -686,7 +690,7 @@ function ns.ShowPopup(from, link, secs, options, keep)
             b.tint = o and (COLORS[i] or COLORS[#COLORS]) or PASS_COLOR
             Paint(b, false)
             if o then
-                b:SetText(o.label)
+                b:SetText(pop.one and "Roll" or o.label)
                 b:SetScript("OnClick", function()
                     if pop.demo then ns.PopupRoll(ns.MyName(), i, math.random(1, o.max), 0) else RandomRoll(1, o.max) end
                     if pop.live then pop.chosen = true; Status("You rolled " .. o.label) else pop:Hide() end

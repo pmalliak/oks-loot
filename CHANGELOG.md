@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.5
+
+- Roll popup with a single option (one option at a time, or only one loot option set): the button just says "Roll". The line under the item says what the roll is for, for example "MS Need roll, by Ishii".
+
 ## 0.30.4
 
 - Consumables: the mage's Scroll of Cat Familiar is counted with your wipes per hour, like elixirs and food, because the cat is gone when you die. Six hours with two wipes an hour is 12 scrolls, not 6.

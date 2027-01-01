@@ -2084,6 +2084,16 @@ do  -- auto loot receiver: a Me button and a name box
   check(ns.db.autoLootTo == "" and row.name:GetText() == "" and row.hint:IsShown(), "Me gives the loot to yourself")
   ns.db.autoLootTo = keep; row:Refresh()
 end
+do  -- a popup with one option: the button says Roll, the line under the item says what for
+  local pf = OKSLootPopupFrame
+  ns.ShowPopup("Maria Stone", "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r", 20, { { id = "ms", label = "MS Need", max = 100, plus = true } })
+  check(pf.buttons[1].text._text == "Roll" and pf.buttons[2].text._text == "Pass" and pf.from:GetText():find("MS Need roll", 1, true), "one option: Roll button, option named: " .. tostring(pf.from:GetText()))
+  ns.PopupNote("T", "Kostas Dawn")
+  check(pf.from:GetText():find("MS Need roll", 1, true) and pf.from:GetText():find("Tie with Kostas", 1, true), "a note keeps the option name")
+  ns.ShowPopup("Maria Stone", "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r", 20, ns.db.options)
+  check(pf.buttons[1].text._text == ns.db.options[1].label and pf.from:GetText():find("Rolled out by Maria", 1, true), "several options: unchanged")
+  pf:Hide()
+end
 print("ALL OK (soft reserves)")
 
 do  -- readable announce, tie reroll popup, !sr
