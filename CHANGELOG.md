@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.4
+
+- Consumables: the mage's Scroll of Cat Familiar is counted with your wipes per hour, like elixirs and food, because the cat is gone when you die. Six hours with two wipes an hour is 12 scrolls, not 6.
+
 ## 0.30.3
 
 - Soft reserves window: after an import it shows the list, item by item with who reserved it (x2 = reserved twice). The mouse wheel scrolls. "Paste a new list" brings the paste box back.

@@ -85,7 +85,7 @@ C.ROW = {
     sc_fire = R("weapon", "Staff imbue scroll", { 277500, 277502, 277497, 277494 }),
     sc_frost = R("weapon", "Staff imbue scroll", { 277501, 277502, 277496, 277494 }),
     sc_arc = R("weapon", "Staff imbue scroll", { 277502, 277500, 277501, 277494 }),
-    sc_cat = R("weapon", "Familiar scroll", { 277493 }),
+    sc_cat = R("weapon", "Familiar scroll", { 277493 }),   -- the cat is gone when you die (dies, set below)
     -- Blasted Lands: one buff, and only one of each fits in your bags.
     -- Every row offers all five buffs (25 of one stat for an hour), the spec's own first:
     -- 8410 Strength, 8411 Stamina, 8412 Agility, 8423 Intellect, 8424 Spirit. Panos wants
@@ -190,6 +190,7 @@ local SPEC = {
 }
 local EXTRA_ALL = "p_rejuv p_allres p_stone p_elem "
     .. "b_sapper b_bomb b_dyn b_nade b_mana u_repair u_dummy u_cables u_glider u_tele"
+C.ROW.sc_cat.dies = true
 C.SPECS = {}        -- ["WARRIOR:prot"] = { key, class, label, rows = { { key, on } } }
 C.CLASS_SPECS = {}  -- [class] = { spec, ... } in talent order
 for class, list in pairs(SPEC) do
@@ -378,7 +379,8 @@ function C.NeedFor(g, info, my)
     if not minutes then return math.max(1, math.ceil(my.hours * math.max(my.wph or 0, C.MIN_PULLS) - 0.001)) end
     -- Elixirs and food end when you die, so they never last longer than the time between wipes.
     local wph = my.wph or 0
-    if (g.kind == "elixir" or g.kind == "food") and wph > 0 then minutes = math.min(minutes, 60 / wph) end
+    -- The same goes for a row marked dies (the mage's cat familiar).
+    if (g.kind == "elixir" or g.kind == "food" or g.dies) and wph > 0 then minutes = math.min(minutes, 60 / wph) end
     local n = math.max(1, math.ceil(my.hours * 60 / minutes - 0.001))
     if (info.charges or 1) > 1 then n = math.ceil(n / info.charges) end   -- one oil is good for several uses
     return n
