@@ -1415,20 +1415,18 @@ do
     local boots
     for _, r in ipairs(E.Suggested("MAGE:fire")) do if r.slot == "Boots" then boots = r end end
     check(boots.e.id == -252487 and #boots.others == 1 and boots.others[1].id == 1328948, "the other option rides along")
-    local main, alt
+    local n, main = 0
     p.offset = 99; ns.RefreshEnch()
     for _, row in ipairs(p.rows) do
-      if row:IsShown() and row.slot == "Boots" then if row.alt then alt = row else main = row end end
+      if row:IsShown() and row.slot == "Boots" then n = n + 1; main = row end
     end
-    check(main and alt and alt.e.id == 1328948 and alt.change:GetText() == "Use" and not alt.on:IsShown()
-      and main.change:GetText() == "Change", "an \"or\" row with a Use button under the boots row")
-    alt.change:GetScript("OnClick")(alt.change)
-    check(my.pick["MAGE:fire"].Boots == 1328948, "Use picks the other option")
-    main, alt = nil, nil
+    check(n == 1 and main.e.id == -252487 and main.change:GetText() == "Change", "one boots row, no \"or\" row")
+    E.Pick("MAGE:fire", "Boots", 1328948); ns.RefreshEnch()
+    main = nil
     for _, row in ipairs(p.rows) do
-      if row:IsShown() and row.slot == "Boots" then if row.alt then alt = row else main = row end end
+      if row:IsShown() and row.slot == "Boots" then main = row end
     end
-    check(main.e.id == 1328948 and alt.e.id == -252487 and not main.name:GetText():find("yours", 1, true), "they swap places, neither is marked as your own pick")
+    check(main.e.id == 1328948 and not main.name:GetText():find("yours", 1, true), "the other suggested option is not marked as your own pick")
     my.pick["MAGE:fire"] = nil; p.offset = 0
   end
   GetInventoryItemLink, C_Item.GetItemInfoInstant = gil, gii

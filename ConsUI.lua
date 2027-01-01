@@ -905,10 +905,6 @@ function ns.RefreshEnch()
     if sugView then
         for _, r in ipairs(E.Suggested(my.spec)) do
             lines[#lines + 1] = { e = r.e, slot = r.slot, sug = true, suggested = r.suggested }
-            -- the other suggested options of the slot, each with a Use button
-            for _, o in ipairs(r.others) do
-                lines[#lines + 1] = { e = o, slot = r.slot, sug = true, alt = true, suggested = r.suggested }
-            end
         end
     else
         for _, slot in ipairs(E.GROUPS) do

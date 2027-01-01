@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.2
+
+- Enchants tab: the "or" rows are gone. A slot is one row again; where more than one enchant is suggested, the Change list marks each of them as suggested.
+
 ## 0.29.1
 
 - Enchants tab: nine enchants that are in the game data but cannot be learned yet are gone from the lists and the suggestions. Their formulas only drop in Ahn'Qiraj: Gloves Threat, Shadow Power, Frost Power, Fire Power, Healing Power and Superior Agility, and Cloak Stealth, Subtlety and Dodge. They come back when the raid opens.
