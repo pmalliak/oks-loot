@@ -121,14 +121,17 @@ local srWin
 local function RefreshSR()
     if not srWin then return end
     local players, items, at = ns.SR.Count()
+    -- each +1 table has its own list: say which table this one belongs to
+    local tbl = "|cffffd100" .. ns.TableName() .. "|r: "
     if items > 0 then
-        srWin.status:SetText(("|cff40ff40Loaded:|r %d players, %d items%s."):format(players, items,
+        srWin.status:SetText(tbl .. ("|cff40ff40loaded,|r %d players, %d items%s."):format(players, items,
             at and date and (", imported " .. date("%d/%m %H:%M", at)) or ""))
     else
-        srWin.status:SetText("No soft reserves loaded.")
+        srWin.status:SetText(tbl .. "no soft reserves loaded.")
     end
     srWin.clear:SetEnabled(items > 0)
 end
+ns.RefreshSR = RefreshSR
 
 function ns.ShowSR()
     if not srWin then

@@ -784,6 +784,7 @@ function ns.SetActiveTable(id, quiet)
         db.activeTable = id
     end
     Changed()
+    if ns.RefreshSR then ns.RefreshSR() end
     if not quiet and ns.SendTable then ns.SendTable() end
     return true
 end
@@ -840,6 +841,7 @@ function ns.RemoveTable(id)
     if ns.db.activeTable == id then ns.SetActiveTable("main", true) end
     table.remove(ns.db.tables, i)
     ns.db.tableData[id] = nil
+    if ns.SR then ns.SR.Prune() end
     ns.db.tablesUpdated = (GetServerTime and GetServerTime()) or time()
     local entry = ns.Log("+1 table removed: " .. t.name)
     if snap and snap ~= "" then entry.had = snap end
@@ -862,6 +864,7 @@ function ns.ApplyTables(list, ts)
     end
     if not keep[db.activeTable] then db.activeTable = "main" end
     LoadTable(db.activeTable)
+    if ns.SR then ns.SR.Prune() end
     db.tablesUpdated = ts
     return true
 end
@@ -1127,16 +1130,38 @@ end
 
 ---------------------------------------------------------------------------
 -- Soft reserves, imported from softres.it by whoever runs the loot. Kept on this
--- account: db.sr = { at = time, players = n, items = { [itemID] = { "Name", ... } } }
+-- account, one list per +1 table (the list follows the table that is picked):
+-- db.srBy[tableId] = { at = time, players = n, items = { [itemID] = { "Name", ... } } }
 -- (a name twice = reserved twice). When a reserved item is rolled out, chat says
 -- who reserved it and their rolls are listed above everyone else's.
 ---------------------------------------------------------------------------
 local SR = {}
 ns.SR = SR
 
+local function SRTable()
+    local db = ns.db
+    if type(db.srBy) ~= "table" then db.srBy = {} end
+    local id = ns.TableById(db.activeTable) and db.activeTable or "main"
+    -- the single list of 0.27 to 0.29 goes to the table that is picked now
+    if type(db.sr) == "table" then
+        if type(db.sr.items) == "table" and next(db.sr.items) and not db.srBy[id] then db.srBy[id] = db.sr end
+        db.sr = nil
+    end
+    return db.srBy, id
+end
+
 function SR.Store()
-    if type(ns.db.sr) ~= "table" or type(ns.db.sr.items) ~= "table" then ns.db.sr = { items = {} } end
-    return ns.db.sr
+    local by, id = SRTable()
+    if type(by[id]) ~= "table" or type(by[id].items) ~= "table" then by[id] = { items = {} } end
+    return by[id]
+end
+
+-- Lists of tables that are gone.
+function SR.Prune()
+    local by = SRTable()
+    for id in pairs(by) do
+        if not ns.TableById(id) then by[id] = nil end
+    end
 end
 
 -- One CSV line into fields; "quoted, fields" may hold commas.
@@ -1228,13 +1253,15 @@ function SR.Import(text)
     for _ in pairs(items) do nItems = nItems + 1 end
     for _ in pairs(seen) do nPlayers = nPlayers + 1 end
     if nItems == 0 then return nil, "No reserves found in this text." end
-    ns.db.sr = { at = time(), players = nPlayers, items = items }
+    local by, id = SRTable()
+    by[id] = { at = time(), players = nPlayers, items = items }
     Changed()
     return nPlayers, nItems
 end
 
 function SR.Clear()
-    ns.db.sr = { items = {} }
+    local by, id = SRTable()
+    by[id] = nil
     Changed()
 end
 
