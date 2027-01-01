@@ -122,6 +122,7 @@ local function RefreshSR()
     if not srWin then return end
     local players, items, at = ns.SR.Count()
     -- each +1 table has its own list: say which table this one belongs to
+    srWin.table:SetText("Table: " .. ns.TableName())
     local tbl = "|cffffd100" .. ns.TableName() .. "|r: "
     if items > 0 then
         srWin.status:SetText(tbl .. ("|cff40ff40loaded,|r %d players, %d items%s."):format(players, items,
@@ -135,18 +136,37 @@ ns.RefreshSR = RefreshSR
 
 function ns.ShowSR()
     if not srWin then
-        srWin = Window("OKSLootSRFrame", "sr", 440, 300, "Soft reserves", 0, 60)
+        srWin = Window("OKSLootSRFrame", "sr", 440, 326, "Soft reserves", 0, 60)
         local f = srWin
+        -- which +1 table the list belongs to: pick it here, same as on the +1s tab
+        f.table = S.Button(f, "Table: Main", 250, 20, function(self)
+            if MenuUtil and MenuUtil.CreateContextMenu then
+                S.Menu(self, function(_, root)
+                    root:CreateTitle("Soft reserves of table")
+                    for _, t in ipairs(ns.db.tables) do
+                        local st = ns.db.srBy and ns.db.srBy[t.id]
+                        local n = st and st.players or 0
+                        root:CreateButton((t.id == ns.db.activeTable and "|cff40ff40" or "") .. t.name .. "|r"
+                            .. (n > 0 and ("  |cff999999(%d players)|r"):format(n) or "  |cff999999(empty)|r"),
+                            function() ns.SetActiveTable(t.id) end)
+                    end
+                end)
+            else
+                local _, i = ns.TableById(ns.db.activeTable)
+                ns.SetActiveTable(ns.db.tables[(i or 0) % #ns.db.tables + 1].id)
+            end
+        end, "Each +1 table has its own soft reserves. Pick the table of tonight's raid: this is the same pick as the Table button on the +1s tab, so the +1s switch with it.")
+        f.table:SetPoint("TOPLEFT", 12, -30)
         f.status = S.Text(f, "GameFontHighlightSmall")
-        f.status:SetPoint("TOPLEFT", 12, -32)
+        f.status:SetPoint("TOPLEFT", 12, -58)
         local help = S.Text(f, "GameFontDisableSmall")
-        help:SetPoint("TOPLEFT", 12, -50)
+        help:SetPoint("TOPLEFT", 12, -76)
         help:SetWidth(416)
         help:SetJustifyH("LEFT")
         if help.SetWordWrap then help:SetWordWrap(true) end
         help:SetText("On softres.it open your raid, copy the CSV export (the Gargul export also works), click in the box, paste with Ctrl+V and click Import. A new import replaces the old list. Raiders can whisper you !sr, or type !sr in raid chat, and get a whisper with what they reserved.")
         local hold = CreateFrame("Frame", nil, f, S.TEMPLATE)
-        hold:SetPoint("TOPLEFT", 12, -98)
+        hold:SetPoint("TOPLEFT", 12, -124)
         hold:SetSize(416, 156)
         S.Flat(hold)
         S.Fill(hold, { 0.03, 0.035, 0.04, 1 })

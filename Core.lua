@@ -1206,9 +1206,15 @@ function SR.ParseCSV(text)
     for line in text:gmatch("[^\r\n]+") do
         local f = SplitCSV(line)
         if not col then
+            -- softres.it has used both "Item,ItemId,From,Name,..." and
+            -- "Item Name,Item ID,From,Raider Name,...": take either.
             col = {}
-            for i, h in ipairs(f) do col[h:gsub("%s", ""):lower()] = i end
-            if not (col.itemid and col.name) then return nil, "The first line must be the heading of the softres.it CSV export (Item,ItemId,From,Name,...)." end
+            for i, h in ipairs(f) do
+                h = h:gsub("^\239\187\191", ""):gsub("[%s_\"]", ""):lower()
+                if h == "itemid" or h == "id" then col.itemid = col.itemid or i
+                elseif h == "name" or h == "raidername" or h == "raider" or h == "player" or h == "playername" or h == "character" then col.name = col.name or i end
+            end
+            if not (col.itemid and col.name) then return nil, "The first line must be the heading of the softres.it CSV export (Item Name,Item ID,From,Raider Name,...)." end
         else
             AddReserve(items, seen, f[col.itemid], f[col.name])
         end
