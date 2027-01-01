@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.0
+
+- Soft reserves are kept per +1 table now. Each table has its own list, and picking another table switches the list with it.
+- The Soft reserves window says which table its list belongs to. Import and Clear work on that table only.
+- The list you had before this version stays with the table that is picked when you first open the addon.
+- Removing a table removes its soft reserves too.
+
 ## 0.29.2
 
 - Enchants tab: the "or" rows are gone. A slot is one row again; where more than one enchant is suggested, the Change list marks each of them as suggested.

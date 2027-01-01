@@ -2016,6 +2016,26 @@ do  -- soft reserves from softres.it
   SR.Clear()
   local p2, i2 = SR.Count()
   check(i2 == 0 and SR.Text(19019) == "", "cleared")
+  -- one list per +1 table: the list follows the table that is picked
+  do
+    local was = db.activeTable
+    ns.SetActiveTable("main", true)
+    check(SR.Import("Item,ItemId,From,Name,Class,Spec,Note,Plus,Date\nThunderfury,19019,Baron,Maria Stone,Warrior,Fury,,0,x"), "list for the first table")
+    local id = ns.AddTable("SR test raid")
+    check(id and ns.SetActiveTable(id, true) and SR.Text(19019) == "" and select(2, SR.Count()) == 0, "a new table starts with no reserves")
+    check(SR.Import("Item,ItemId,From,Name,Class,Spec,Note,Plus,Date\nThunderfury,19019,Baron,Kostas Dawn,Mage,Fire,,0,x"), "list for the second table")
+    check(SR.Text(19019) == "Kostas Dawn", "the second table has its own list")
+    ns.SetActiveTable("main", true)
+    check(SR.Text(19019) == "Maria Stone", "back on the first table, its list is back")
+    check(OKSLootSRFrame.status:GetText():find(ns.TableName(), 1, true), "the window names the table")
+    ns.RemoveTable(id)
+    check(db.srBy[id] == nil and db.srBy.main, "a removed table takes its list with it")
+    -- the single list of older versions moves to the table in use
+    db.srBy = nil; db.sr = { at = 1, players = 1, items = { [19019] = { "Nikos Vale" } } }
+    check(SR.Text(19019) == "Nikos Vale" and db.sr == nil and db.srBy.main, "old single list kept")
+    SR.Clear()
+    ns.SetActiveTable(was, true)
+  end
   RAID, LOOTMETHOD = raid1, lm1
   db.hideRolls, db.staged = keepHide, keepStaged
 end
