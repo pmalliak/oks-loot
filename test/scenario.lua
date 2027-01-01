@@ -1139,6 +1139,17 @@ do
   end
   check(has("MAGE:fire", "sc_fire") == true and has("MAGE:fire", "sc_cat") == true, "fire mage: greater flame imbue and cat familiar, ticked")
   check(has("MAGE:frost", "sc_frost") == true and has("MAGE:arcane", "sc_arc") == true, "frost and arcane imbues")
+  -- the cat familiar is lost on death: counted like an elixir, by the wipes per hour
+  do
+    local my = C.My()
+    local h0, w0 = my.hours, my.wph
+    local cat = { minutes = 60, charges = 1 }
+    my.hours, my.wph = 6, 0
+    check(C.NeedFor(C.ROW.sc_cat, cat, my) == 6 and C.NeedFor(C.ROW.sc_fire, cat, my) == 6, "no wipes: one scroll an hour")
+    my.wph = 2
+    check(C.NeedFor(C.ROW.sc_cat, cat, my) == 12 and C.NeedFor(C.ROW.sc_fire, cat, my) == 6, "wipes cost cat scrolls, not weapon imbues")
+    my.hours, my.wph = h0, w0
+  end
   check(C.ROW.sc_fire.items[1] == 277500 and C.ROW.sc_frost.items[1] == 277501 and C.ROW.sc_cat.items[1] == 277493, "scroll item ids")
   check(has("WARLOCK:destro", "sc_fire") == nil, "only mages get them")
 end
