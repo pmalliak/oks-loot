@@ -1202,7 +1202,7 @@ end
 
 -- The CSV export: a heading line with at least ItemId and Name, then one line per reserve.
 function SR.ParseCSV(text)
-    local items, seen, col = {}, {}, nil
+    local items, seen, col, names = {}, {}, nil, nil
     for line in text:gmatch("[^\r\n]+") do
         local f = SplitCSV(line)
         if not col then
@@ -1211,15 +1211,22 @@ function SR.ParseCSV(text)
             col = {}
             for i, h in ipairs(f) do
                 h = h:gsub("^\239\187\191", ""):gsub("[%s_\"]", ""):lower()
-                if h == "itemid" or h == "id" then col.itemid = col.itemid or i
+                if h == "itemname" or h == "item" then col.item = col.item or i
+                elseif h == "itemid" or h == "id" then col.itemid = col.itemid or i
                 elseif h == "name" or h == "raidername" or h == "raider" or h == "player" or h == "playername" or h == "character" then col.name = col.name or i end
             end
             if not (col.itemid and col.name) then return nil, "The first line must be the heading of the softres.it CSV export (Item Name,Item ID,From,Raider Name,...)." end
         else
             AddReserve(items, seen, f[col.itemid], f[col.name])
+            -- the item's name as the site wrote it, for the list in the window
+            local id, label = tonumber(f[col.itemid]), col.item and f[col.item]
+            if id and items[id] and type(label) == "string" and label ~= "" then
+                names = names or {}
+                names[id] = ns.Clean(label):gsub("[|\t]", "")
+            end
         end
     end
-    return items, seen
+    return items, seen, names
 end
 
 -- The Gargul export: base64 of zlib of JSON. Read with the game's own decoders.
@@ -1252,15 +1259,15 @@ end
 function SR.Import(text)
     if not ns.CanEdit() then return nil, ns.WhyNoEdit() end
     if type(text) ~= "string" or text:gsub("%s", "") == "" then return nil, "Paste the export from softres.it first." end
-    local items, seen
-    if text:find(",", 1, true) then items, seen = SR.ParseCSV(text) else items, seen = SR.ParseGargul(text) end
+    local items, seen, names
+    if text:find(",", 1, true) then items, seen, names = SR.ParseCSV(text) else items, seen = SR.ParseGargul(text) end
     if not items then return nil, seen end
     local nItems, nPlayers = 0, 0
     for _ in pairs(items) do nItems = nItems + 1 end
     for _ in pairs(seen) do nPlayers = nPlayers + 1 end
     if nItems == 0 then return nil, "No reserves found in this text." end
     local by, id = SRTable()
-    by[id] = { at = time(), players = nPlayers, items = items }
+    by[id] = { at = time(), players = nPlayers, items = items, names = names }
     Changed()
     return nPlayers, nItems
 end
@@ -1276,6 +1283,22 @@ function SR.Count()
     local n = 0
     for _ in pairs(st.items) do n = n + 1 end
     return st.players or 0, n, st.at
+end
+
+-- The whole list of the table in use, for the window:
+-- { { id = itemID, name = "Item name", who = "Name, Name x2", n = reserves }, ... } sorted by item name.
+function SR.List()
+    local st = SR.Store()
+    local out = {}
+    for id, names in pairs(st.items) do
+        local name = (st.names and st.names[id]) or (C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(id)) or ("Item " .. id)
+        out[#out + 1] = { id = id, name = name, who = SR.Text(id), n = #names }
+    end
+    table.sort(out, function(a, b)
+        if a.name ~= b.name then return a.name < b.name end
+        return a.id < b.id
+    end)
+    return out
 end
 
 -- Who reserved an item: { { name = "Name", n = times }, ... } in the order of the list.

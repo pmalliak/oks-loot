@@ -2023,6 +2023,17 @@ do  -- soft reserves from softres.it
       .. "Regent's Veil,278550,Onyxia,Alyssandra Ashenblade,Paladin,Protection,,0,2026-12-31 10:55:34\n"
       .. "Key to the Kingdom,228166,Onyxia,Betrunkener Onkel,Priest,Shadow,,0,2026-12-31 11:08:15\n")
     check(pl == 3 and it == 2 and SR.Text(228166) == "Admir\195\161l Kuzan, Betrunkener Onkel", "today's softres.it heading read: " .. tostring(pl) .. " " .. tostring(SR.Text(228166)))
+    -- the window lists who reserved what; the paste box is one click away
+    ns.ShowSR()
+    local L = SR.List()
+    check(#L == 2 and L[1].name == "Key to the Kingdom" and L[1].n == 2 and L[2].name == "Regent's Veil" and L[2].who == "Alyssandra Ashenblade", "list by item name")
+    local w = OKSLootSRFrame
+    check(w.listHold:IsShown() and not w.hold:IsShown() and not w.import:IsShown() and w.swap:IsShown()
+      and w.listText:GetText():find("Key to the Kingdom", 1, true) and w.listText:GetText():find("Betrunkener Onkel", 1, true), "the window shows the list")
+    w.swap:GetScript("OnClick")(w.swap)
+    check(w.hold:IsShown() and w.import:IsShown() and not w.listHold:IsShown() and w.swap:GetText() == "Show the list", "Paste a new list brings the box back")
+    SR.Clear(); ns.RefreshSR()
+    check(w.hold:IsShown() and not w.swap:IsShown(), "no list: the paste box")
     SR.Clear()
   end
   -- one list per +1 table: the list follows the table that is picked
