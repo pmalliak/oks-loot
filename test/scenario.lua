@@ -1241,6 +1241,18 @@ print("ALL OK (own popup at once)")
 do
   local E, M, C = ns.Ench, ns.Market, ns.Cons
   check(#E.LIST == 172 and E.BY_ID[20034].name == "Crusader" and E.BY_ID[20034].slot == "Weapon", "enchant list")
+  -- the nine Ahn'Qiraj enchants: still a bit in the mask, in no list and no suggestion
+  do
+    local n, listed = 0, false
+    for _, e in ipairs(E.LIST) do if e.later then n = n + 1 end end
+    for _, e in ipairs(E.BY_SLOT.Gloves) do if e.id == 25079 or e.id == 25072 then listed = true end end
+    for _, slots in pairs(E.OPTIONS) do
+      for _, list in pairs(slots) do
+        for _, id in ipairs(list) do if E.NOT_YET[id] then listed = true end end
+      end
+    end
+    check(n == 9 and not E.BY_ID[25084] and not listed and E.LIST[E.LIST[1].bit].bit == 1, "enchants nobody can learn yet are left out")
+  end
   local seen = {}
   for _, e in ipairs(E.LIST) do
     check(not seen[e.id] and #e.mats > 0, "enchant " .. e.id .. " once, with materials")
@@ -1321,7 +1333,7 @@ do
   check(E.GearState("2H Weapon") == "missing" and E.GearState("Weapon") == "none" and E.GearState("Shield") == "none", "weapon kinds")
   wipe(my.want)
   E.AutoTick("MAGE:fire")
-  check(my.want[1249057] and my.want[1219580] and not my.want[25084] and not my.want[22749] and not my.want[20025], "ticks only what has no enchant")
+  check(my.want[1249057] and my.want[1219580] and not my.want[20014] and not my.want[22749] and not my.want[20025], "ticks only what has no enchant")
   wipe(my.want)
   -- bind on pickup materials are said and never bought
   local holy = E.BY_ID[1213622]   -- Gloves - Holy Power: Stratholme Holy Water, Frayed Abomination Stitching
@@ -1345,7 +1357,7 @@ do
   E.Pick("MAGE:fire", "Legs", -252487)
   w3, _, _, c3 = E.Shopping()
   check(c3 == 1 and w3[252487] == 2 and E.Qty(kit) == 2, "same kit on legs and gloves = 2")
-  E.Pick("MAGE:fire", "Gloves", 25078)
+  E.Pick("MAGE:fire", "Gloves", 13948)
   E.Pick("MAGE:fire", "Legs", -18330)
   -- librams: head and legs, a quest; what binds on pickup is not bought, the fee counts
   local focus = E.BY_ID[-18330]
@@ -1394,7 +1406,7 @@ do
   check(not my.fold.Boots and p.rows[2]:IsShown(), "slot unfolds")
   -- untouched, the suggested view ticks by gear
   my.view = "sug"; p.slotFilter = nil; wipe(my.want); my.touched = nil; C.My().spec = "MAGE:fire"; ns.RefreshEnch()
-  check(my.want[1249057] and not my.want[25084] and p.rows[1].change:IsShown(), "suggested view ticks by gear, Change button shows")
+  check(my.want[1249057] and not my.want[20014] and p.rows[1].change:IsShown(), "suggested view ticks by gear, Change button shows")
   -- more than one suggestion for a slot: fire mage boots = Mystic Rugged kit or Speed, both shown
   do
     my.pick["MAGE:fire"] = nil; ns.RefreshEnch()

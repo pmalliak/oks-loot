@@ -964,14 +964,25 @@ E.LIST = {
     { 13637, "Boots", "Lesser Agility", 11083, 1 },
     { 7863, "Boots", "Minor Stamina", 10940, 4 },
 }
+-- In the game data, but nobody can learn them yet: their formulas have no source on
+-- Forever (on Wowhead, 1 January 2027, the only drops listed are the Classic ones
+-- from Ahn'Qiraj bosses). They keep their place in E.LIST, because the position is
+-- the bit in the "I know it" mask, and are left out of every list and pick.
+-- To bring one back when its raid opens, take it out of this table.
+E.NOT_YET = { [25072] = true, [25073] = true, [25074] = true, [25078] = true, [25079] = true, [25080] = true,
+    [25083] = true, [25084] = true, [25086] = true }
 E.BY_ID, E.BY_SLOT = {}, {}
 for i, e in ipairs(E.LIST) do
     local row = { id = e[1], slot = e[2], name = e[3], bit = i, mats = {} }
     for n = 4, #e, 2 do row.mats[#row.mats + 1] = { id = e[n], n = e[n + 1] } end
     E.LIST[i] = row
-    E.BY_ID[row.id] = row
     E.BY_SLOT[row.slot] = E.BY_SLOT[row.slot] or {}
-    table.insert(E.BY_SLOT[row.slot], row)
+    if E.NOT_YET[row.id] then
+        row.later = true
+    else
+        E.BY_ID[row.id] = row
+        table.insert(E.BY_SLOT[row.slot], row)
+    end
 end
 
 -- Leatherworking armor kits: items anyone can buy and use on a chest, legs, gloves
@@ -1120,14 +1131,20 @@ E.OPTIONS = {
     ["DRUID:resto"] = { Weapon = { 1248757, 22750 }, ["2H Weapon"] = { 1248757, 1248636 }, ["Off-Hand"] = { 1219578, 1219579 }, Head = { -11645, -18330 }, Necklace = { 1249058, 1249057 }, Cloak = { 20014, 20015 }, Chest = { 20025, -252487 }, Legs = { -11645 }, Bracer = { 23802, 1248498 }, Gloves = { -252487, 25079 }, Boots = { 1328948, 20024, -252487 } },
     -- Wowhead's Elemental page has no level 60 table yet: our own picks stay here.
     ["SHAMAN:ele"] = { Weapon = { 22749 }, ["2H Weapon"] = { 1219580 }, ["Off-Hand"] = { 1219577 }, Shield = { 1220623 },
-        Head = { -18330 }, Shoulder = { -18182 }, Necklace = { 1249057 }, Cloak = { 25084 }, Chest = { 20025 },
+        Head = { -18330 }, Shoulder = { -18182 }, Necklace = { 1249057 }, Cloak = { 20014 }, Chest = { 20025 },
         Legs = { -18330 }, Bracer = { 1220624 }, Gloves = { 1248645 }, Boots = { 1328948 } },
 }
 -- The first option of each slot is the one picked until you change it.
 E.SUGGEST = {}
 for key, slots in pairs(E.OPTIONS) do
     E.SUGGEST[key] = {}
-    for slot, list in pairs(slots) do E.SUGGEST[key][slot] = list[1] end
+    for slot, list in pairs(slots) do
+        -- what is not in the game yet (E.NOT_YET) is never suggested
+        for i = #list, 1, -1 do
+            if not E.BY_ID[list[i]] then table.remove(list, i) end
+        end
+        E.SUGGEST[key][slot] = list[1]
+    end
 end
 
 -- Per character: which enchants are ticked, and the pick per spec and slot.
