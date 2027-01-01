@@ -2039,6 +2039,15 @@ do  -- soft reserves from softres.it
   RAID, LOOTMETHOD = raid1, lm1
   db.hideRolls, db.staged = keepHide, keepStaged
 end
+do  -- auto loot receiver: a Me button and a name box
+  local row = OKSLootMainFrame.optPane.auto
+  local keep = ns.db.autoLootTo
+  ns.db.autoLootTo = "Maria Stone"; row:Refresh()
+  check(row.name:GetText() == "Maria Stone" and not row.hint:IsShown(), "the name box shows the receiver")
+  row.me:GetScript("OnClick")(row.me)
+  check(ns.db.autoLootTo == "" and row.name:GetText() == "" and row.hint:IsShown(), "Me gives the loot to yourself")
+  ns.db.autoLootTo = keep; row:Refresh()
+end
 print("ALL OK (soft reserves)")
 
 do  -- readable announce, tie reroll popup, !sr

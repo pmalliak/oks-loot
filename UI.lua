@@ -1205,12 +1205,24 @@ local function AutoLootRow(parent, x, y)
     local to = S.Text(parent, "GameFontHighlightSmall")
     to:SetPoint("LEFT", row.q, "RIGHT", 8, 0)
     to:SetText("to")
-    row.name = Edit(parent, 140, function(text)
+    -- "Me": one click gives the loot to yourself (an empty name means you, on every character)
+    row.me = S.Button(parent, "Me", 34, 18, function()
+        ns.db.autoLootTo = ""
+        row.name:ClearFocus()
+        row:Refresh()
+    end, "Auto give the loot to yourself. To give it to someone else, type the player's name in the box on the right.")
+    row.me:SetPoint("LEFT", to, "RIGHT", 8, 0)
+    row.name = Edit(parent, 120, function(text)
         ns.db.autoLootTo = ns.Clean(text or "")
+        row:Refresh()
         return true
     end)
-    row.name:SetPoint("LEFT", to, "RIGHT", 8, 0)
+    row.name:SetPoint("LEFT", row.me, "RIGHT", 6, 0)
     row.name.restore = function() return ns.db.autoLootTo or "" end
+    -- grey hint in the empty box
+    row.hint = S.Text(row.name, "GameFontDisableSmall")
+    row.hint:SetPoint("LEFT", 6, 0)
+    row.hint:SetText("or a player's name")
     row.boe = S.Toggle(parent, "and all BoE", function(_, on) ns.db.autoLootBoE = on end)
     row.boe:SetPoint("LEFT", row.name, "RIGHT", 12, 0)
     function row:Refresh()
@@ -1218,7 +1230,12 @@ local function AutoLootRow(parent, x, y)
         self.boe:SetChecked(ns.db.autoLootBoE)
         self.q:SetText(ns.AutoLootQualityText())
         if not self.name:HasFocus() then self.name:SetText(ns.db.autoLootTo or "") end
+        local mine = (ns.db.autoLootTo or "") == ""
+        self.hint:SetShown(mine and not self.name:HasFocus())
+        if S.Select then S.Select(self.me, mine) end
     end
+    row.name:HookScript("OnEditFocusGained", function() row.hint:Hide() end)
+    row.name:HookScript("OnEditFocusLost", function() row:Refresh() end)
     return row
 end
 
