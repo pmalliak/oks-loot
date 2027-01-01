@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.2
+
+- Fixed: the softres.it CSV export was refused ("The first line must be the heading..."). The site now names its columns "Item ID" and "Raider Name"; both the new and the old heading are read.
+- Soft reserves window: a Table button at the top. Pick the +1 table there and the window shows, imports and clears that table's soft reserves. The list shows how many players each table has.
+
 ## 0.30.1
 
 - Auto give loot: a "Me" button next to the name box. One click sends the loot to yourself; to send it to someone else, type the player's name in the box.

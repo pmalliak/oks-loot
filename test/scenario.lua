@@ -2016,6 +2016,15 @@ do  -- soft reserves from softres.it
   SR.Clear()
   local p2, i2 = SR.Count()
   check(i2 == 0 and SR.Text(19019) == "", "cleared")
+  -- the heading softres.it exports today (from Panos's screenshot, 1 January 2027)
+  do
+    local pl, it = SR.Import("\239\187\191Item Name,Item ID,From,Raider Name,Raider Class,Raider Spec,Raider Note,Extra Reserves,Date\n"
+      .. "Key to the Kingdom,228166,Onyxia,Admir\195\161l Kuzan,Mage,Frost,,0,2026-12-31 11:53:03\n"
+      .. "Regent's Veil,278550,Onyxia,Alyssandra Ashenblade,Paladin,Protection,,0,2026-12-31 10:55:34\n"
+      .. "Key to the Kingdom,228166,Onyxia,Betrunkener Onkel,Priest,Shadow,,0,2026-12-31 11:08:15\n")
+    check(pl == 3 and it == 2 and SR.Text(228166) == "Admir\195\161l Kuzan, Betrunkener Onkel", "today's softres.it heading read: " .. tostring(pl) .. " " .. tostring(SR.Text(228166)))
+    SR.Clear()
+  end
   -- one list per +1 table: the list follows the table that is picked
   do
     local was = db.activeTable
@@ -2028,6 +2037,11 @@ do  -- soft reserves from softres.it
     ns.SetActiveTable("main", true)
     check(SR.Text(19019) == "Maria Stone", "back on the first table, its list is back")
     check(OKSLootSRFrame.status:GetText():find(ns.TableName(), 1, true), "the window names the table")
+    check(OKSLootSRFrame.table:GetText() == "Table: " .. ns.TableName(), "the window has a table button")
+    OKSLootSRFrame.table:GetScript("OnClick")(OKSLootSRFrame.table)   -- no menu API in the harness: steps to the next table
+    ns.SetActiveTable(id, true); ns.RefreshSR()
+    check(OKSLootSRFrame.table:GetText() == "Table: SR test raid" and OKSLootSRFrame.status:GetText():find("1 players", 1, true), "it follows the picked table")
+    ns.SetActiveTable("main", true)
     ns.RemoveTable(id)
     check(db.srBy[id] == nil and db.srBy.main, "a removed table takes its list with it")
     -- the single list of older versions moves to the table in use
