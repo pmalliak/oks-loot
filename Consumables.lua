@@ -1085,48 +1085,50 @@ end
 E.BY_SLOT.Shoulder = E.MANTLES
 local MANTLE = -18182
 
--- Suggestions: one enchant per slot for a kind of character. Our own picks for
--- level 60 raiding, a starting point only: every row can be changed in the tab.
-local STR = { Weapon = 20034, ["2H Weapon"] = 1248668, Necklace = 1249019, Cloak = 1219587, Chest = 20025,
-    Bracer = 20010, Gloves = 1248640, Boots = 1328948, Legs = LIB_HASTE, Head = LIB_HASTE, Shoulder = MANTLE }
-local AGI = { Weapon = 23800, ["2H Weapon"] = 27837, Necklace = 1249059, Cloak = 1219587, Chest = 20025,
-    Bracer = 1248599, Gloves = 25080, Boots = 1328948, Legs = LIB_HASTE, Head = LIB_HASTE, Shoulder = MANTLE }
-local TANK = { Weapon = 20034, Shield = 1219581, Necklace = 1249060, Cloak = 25086, Chest = 20025,
-    Bracer = 20011, Gloves = 25072, Boots = 1328948, Legs = KIT_TANK, Head = LIB_DODGE, Shoulder = MANTLE }
-local CAST = { Weapon = 22749, ["2H Weapon"] = 1219580, ["Off-Hand"] = 1219577, Necklace = 1249057, Cloak = 25084,
-    Chest = 20025, Bracer = 1220624, Gloves = 25073, Boots = 1328948, Legs = LIB_SP, Head = LIB_SP, Shoulder = MANTLE }
-local HEAL = { Weapon = 22750, ["2H Weapon"] = 1248636, ["Off-Hand"] = 1219579, Necklace = 1249058, Cloak = 25084,
-    Chest = 20025, Bracer = 23802, Gloves = 25079, Boots = 1328948, Legs = LIB_SP, Head = LIB_SP, Shoulder = MANTLE }
--- base table, then what differs: a spell for a slot, or false for a slot the spec has no use for
-local function Mix(base, diff)
-    local t = {}
-    for k, v in pairs(base) do t[k] = v end
-    for k, v in pairs(diff or {}) do t[k] = v or nil end
-    return t
-end
-local SHIELD_CRIT = 1220623
-E.SUGGEST = {
-    ["WARRIOR:arms"] = STR, ["WARRIOR:fury"] = STR, ["WARRIOR:prot"] = TANK,
-    ["PALADIN:holy"] = Mix(HEAL, { ["Off-Hand"] = false, Shield = SHIELD_CRIT }),
-    ["PALADIN:prot"] = Mix(TANK, { Weapon = 22749 }),
-    ["PALADIN:ret"] = STR,
-    ["PRIEST:disc"] = HEAL, ["PRIEST:holy"] = HEAL, ["PRIEST:shadow"] = CAST,
-    ["DRUID:balance"] = Mix(CAST, { Gloves = 1248645 }),
-    ["DRUID:cat"] = AGI,
-    ["DRUID:bear"] = Mix(AGI, { Cloak = 25086, Bracer = 20011, Gloves = 25072, Legs = KIT_TANK, Head = LIB_DODGE, Shoulder = MANTLE }),
-    ["DRUID:resto"] = HEAL,
-    ["HUNTER:bm"] = AGI, ["HUNTER:mm"] = AGI, ["HUNTER:surv"] = AGI,
-    ["MAGE:arcane"] = Mix(CAST, { Gloves = 1213626 }),
-    ["MAGE:fire"] = Mix(CAST, { Gloves = 25078 }),
-    ["MAGE:frost"] = Mix(CAST, { Gloves = 25074 }),
-    ["ROGUE:assa"] = Mix(AGI, { Weapon = 20034, ["2H Weapon"] = false }),
-    ["ROGUE:combat"] = Mix(AGI, { Weapon = 20034, ["2H Weapon"] = false }),
-    ["ROGUE:sub"] = Mix(AGI, { Weapon = 20034, ["2H Weapon"] = false }),
-    ["SHAMAN:ele"] = Mix(CAST, { Gloves = 1248645, Shield = SHIELD_CRIT }),
-    ["SHAMAN:enh"] = STR,
-    ["SHAMAN:resto"] = Mix(HEAL, { Shield = SHIELD_CRIT }),
-    ["WARLOCK:affli"] = CAST, ["WARLOCK:demo"] = CAST, ["WARLOCK:destro"] = CAST,
+-- Suggestions per spec and slot, best first. Which enchant goes where follows the
+-- level 60 enchant tables of Wowhead's Forever class guides (read 1 January 2027);
+-- where a guide gives more than one option for a slot, all of them are listed.
+-- A slot a guide says nothing about has no row. Negative ids are kits, librams
+-- and mantles. Every row can be changed in the tab.
+E.OPTIONS = {
+    ["WARRIOR:arms"] = { Weapon = { 20034 }, ["2H Weapon"] = { 20034, 20030 }, Head = { -18329, -11645 }, Shoulder = { -18182, -18172 }, Necklace = { 1249019 }, Cloak = { 1219587 }, Chest = { 20025 }, Legs = { -18329, -11645 }, Bracer = { 20010 }, Gloves = { 1248640, 20013 }, Boots = { 1328948, 20023 } },
+    ["WARRIOR:fury"] = { Weapon = { 20034 }, ["2H Weapon"] = { 20034 }, Head = { -18329 }, Shoulder = { -18182 }, Necklace = { 1249019 }, Cloak = { 1219587 }, Chest = { 20025 }, Legs = { -18329 }, Bracer = { 20010 }, Gloves = { 20013 }, Boots = { 1328948 } },
+    ["WARRIOR:prot"] = { Weapon = { 23800, 1248760, 20034 }, Shield = { 1219581, 20017, 13689, 1220623 }, Head = { -11642, -11645 }, Shoulder = { -18182, -18172 }, Necklace = { 1249060, 1249059, 1249019 }, Cloak = { 1219587, 20015 }, Chest = { -279258, 20026, 20025 }, Legs = { -279258, -11642, -11645 }, Bracer = { 20011, 1248665, 20010 }, Gloves = { -279258, 20012, 1248640 }, Boots = { -279258, 20020, 20023, 1328948 } },
+    ["PALADIN:holy"] = { Weapon = { 1248805 }, ["2H Weapon"] = { 1248636, 1248805 }, ["Off-Hand"] = { 1219579 }, Shield = { 1219579 }, Head = { -18330 }, Necklace = { 1249058 }, Cloak = { 20014 }, Chest = { 20028, -252487 }, Legs = { -18330 }, Bracer = { 23802, 1248498 }, Gloves = { -252487, 13948 }, Boots = { -252487, 1328948 } },
+    ["PALADIN:prot"] = { Weapon = { 23800, 1248760, 13898, 22749 }, Shield = { 13689, 1219581, 20017 }, Head = { -11642, -11645, -18330 }, Shoulder = { -18182, -18172 }, Necklace = { 1249060, 1249059, 1249057 }, Cloak = { 1219587, 20015 }, Chest = { -279258, 20026, -252487 }, Legs = { -279258, -11642, -18330 }, Bracer = { 1248665, 20011, 1220624 }, Gloves = { -279258, 20012, 1213622 }, Boots = { -279258, 20020, -252487, 1328948 } },
+    ["PALADIN:ret"] = { Weapon = { 20034 }, ["2H Weapon"] = { 20034, 1219580 }, Head = { -18329, -18330 }, Necklace = { 1249057, 1249019 }, Cloak = { 1219587 }, Chest = { 20025 }, Legs = { -18329, -18330 }, Bracer = { 1220624, 20010 }, Gloves = { 1213622, 13948, 20013 }, Boots = { 20023, -252487 } },
+    ["HUNTER:bm"] = { Weapon = { 13898, 23800 }, ["2H Weapon"] = { 27837 }, Head = { -18329 }, Necklace = { 1249059 }, Cloak = { 1219587 }, Chest = { 20025 }, Legs = { -18329 }, Bracer = { 1248599 }, Gloves = { 20012 }, Boots = { 20023 } },
+    ["HUNTER:mm"] = { Weapon = { 13898, 23800 }, ["2H Weapon"] = { 27837 }, Head = { -11645 }, Necklace = { 1249059 }, Cloak = { 1219587 }, Chest = { 20025 }, Legs = { -11645 }, Bracer = { 1248599 }, Gloves = { 20012 }, Boots = { 20023 } },
+    ["HUNTER:surv"] = { Weapon = { 13898, 23800 }, ["2H Weapon"] = { 27837 }, Head = { -18329 }, Necklace = { 1249059 }, Cloak = { 1219587 }, Chest = { 20025 }, Legs = { -18329 }, Bracer = { 1248599 }, Gloves = { 13948 }, Boots = { 20023 } },
+    ["ROGUE:assa"] = { Weapon = { 20034, 23800 }, Head = { -11645, -18329 }, Necklace = { 1249059 }, Cloak = { 1219587 }, Chest = { 20025, -252488 }, Legs = { -11645, -18329 }, Bracer = { 1248599 }, Gloves = { 20012 }, Boots = { 1328948, 20023 } },
+    ["ROGUE:combat"] = { Weapon = { 20034, 23800 }, Head = { -11645, -18329 }, Necklace = { 1249059 }, Cloak = { 1219587 }, Chest = { 20025, -252488 }, Legs = { -11645, -18329 }, Bracer = { 1248599 }, Gloves = { 20012 }, Boots = { 1328948, 20023 } },
+    ["ROGUE:sub"] = { Weapon = { 20034, 23800 }, Head = { -11645, -18329 }, Necklace = { 1249059 }, Cloak = { 1219587 }, Chest = { 20025, -252488 }, Legs = { -11645, -18329 }, Bracer = { 1248599 }, Gloves = { 20012 }, Boots = { 1328948, 20023 } },
+    ["PRIEST:disc"] = { Weapon = { 1248757 }, ["2H Weapon"] = { 1248757, 1248636 }, ["Off-Hand"] = { 1219579 }, Head = { -11645, -18330 }, Necklace = { 1249058 }, Cloak = { 20014 }, Chest = { 20025, -252487 }, Legs = { -11645 }, Bracer = { 23802, 1248498 }, Gloves = { 13948, -252487 }, Boots = { 1328948, -252487 } },
+    ["PRIEST:holy"] = { Weapon = { 1248757 }, ["2H Weapon"] = { 1248757, 1248636 }, ["Off-Hand"] = { 1219578, 1219579 }, Head = { -11645, -18330 }, Necklace = { 1249058 }, Cloak = { 20014 }, Chest = { 20025, -252487 }, Legs = { -11645, -18330 }, Bracer = { 23802, 1248498 }, Gloves = { 13948, -252487 }, Boots = { 1328948, -252487 } },
+    ["PRIEST:shadow"] = { Weapon = { 22749, 1248757 }, ["2H Weapon"] = { 1219580 }, ["Off-Hand"] = { 1219579 }, Head = { -18330 }, Shoulder = { -18173 }, Necklace = { 1249057 }, Cloak = { 20014 }, Chest = { -252487 }, Legs = { -18330, -252487 }, Bracer = { 1220624 }, Gloves = { -252487 }, Boots = { -252487, 1328948 } },
+    ["SHAMAN:enh"] = { Weapon = { 20034 }, ["2H Weapon"] = { 20034, 1219580 }, Head = { -18329 }, Necklace = { 1249019 }, Cloak = { 1219587 }, Chest = { 20025 }, Legs = { -18329 }, Bracer = { 20010, 1220624 }, Gloves = { 1248640 }, Boots = { 20023, 1328948 } },
+    ["SHAMAN:resto"] = { Weapon = { 1248757, 22750 }, ["2H Weapon"] = { 1248636 }, ["Off-Hand"] = { 1219579 }, Head = { -18330 }, Necklace = { 1249058, 1249057 }, Cloak = { 20014, 20015 }, Chest = { 20025, -252487 }, Legs = { -18330 }, Bracer = { 23802, 1248498 }, Gloves = { -252487, 25079 }, Boots = { 1328948 } },
+    ["MAGE:arcane"] = { Weapon = { 1248805 }, ["2H Weapon"] = { 1219580, 1248805 }, ["Off-Hand"] = { 1219579 }, Head = { -18330 }, Necklace = { 1249057 }, Chest = { -252487, 20028 }, Legs = { -18330, -252487 }, Bracer = { 1220624, 1248661 }, Gloves = { -252487, 1213626, 13948 }, Boots = { -252487, 1328948 } },
+    ["MAGE:fire"] = { Weapon = { 1248805 }, ["2H Weapon"] = { 1219580, 1248805 }, ["Off-Hand"] = { 1219579 }, Head = { -18330 }, Necklace = { 1249057 }, Chest = { -252487 }, Legs = { -18330, -252487 }, Bracer = { 1220624 }, Gloves = { -252487, 13948 }, Boots = { -252487, 1328948 } },
+    ["MAGE:frost"] = { Weapon = { 1248805 }, ["2H Weapon"] = { 1219580 }, ["Off-Hand"] = { 1219579 }, Head = { -18330 }, Necklace = { 1249057 }, Chest = { 20028 }, Legs = { -18330 }, Bracer = { 1220624 }, Gloves = { 13948 }, Boots = { 1328948 } },
+    ["WARLOCK:affli"] = { Weapon = { 22749, 1248805 }, ["2H Weapon"] = { 1219580, 1248607 }, ["Off-Hand"] = { 1219577 }, Head = { -18330 }, Necklace = { 1249057 }, Cloak = { 20015, 20014 }, Chest = { -252487, 20028 }, Legs = { -18330, -252487 }, Bracer = { 1220624, 1248498 }, Gloves = { -252487 }, Boots = { 1328948, -252487 } },
+    ["WARLOCK:demo"] = { Weapon = { 22749, 1248805 }, ["2H Weapon"] = { 1219580, 1248607 }, ["Off-Hand"] = { 1219577 }, Head = { -18330, -18329 }, Necklace = { 1249057 }, Cloak = { 20015, 20014 }, Chest = { -252487, 20028 }, Legs = { -18330, -18329, -252487 }, Bracer = { 1220624, 1248498 }, Gloves = { 13948, -252487 }, Boots = { 1328948, -252487 } },
+    ["WARLOCK:destro"] = { Weapon = { 22749, 1248805 }, ["2H Weapon"] = { 1219580, 1248607 }, ["Off-Hand"] = { 1219577 }, Head = { -18330, -18329 }, Necklace = { 1249057 }, Cloak = { 20015, 20014 }, Chest = { -252487, 20028 }, Legs = { -18330, -18329, -252487 }, Bracer = { 1220624, 1248498 }, Gloves = { 13948, -252487 }, Boots = { 1328948, -252487 } },
+    ["DRUID:balance"] = { Weapon = { 1248805, 22749 }, ["2H Weapon"] = { 1219580, 1248607 }, Head = { -18330 }, Necklace = { 1249057 }, Chest = { -252487 }, Legs = { -18330 }, Bracer = { 1220624 }, Gloves = { 1213626, 1248645 }, Boots = { -252487 } },
+    ["DRUID:cat"] = { ["2H Weapon"] = { 20030 }, Head = { -11645 }, Shoulder = { -18182 }, Necklace = { 1249059 }, Cloak = { 1219587 }, Chest = { 20025 }, Legs = { -11645 }, Bracer = { 1248599 }, Gloves = { 20012 }, Boots = { 20023 } },
+    ["DRUID:bear"] = { Weapon = { 1248760 }, ["2H Weapon"] = { 1248760, 27837, 20030 }, Head = { -11645 }, Shoulder = { -18182 }, Necklace = { 1249060, 1249019 }, Cloak = { 20015, 1219587 }, Chest = { -279258, -15564, 20026, 20025 }, Legs = { -279258, -15564, -11645 }, Bracer = { 1248665, 20011, 20010 }, Gloves = { -279258, -15564, -252488, 1248640 }, Boots = { -279258, -15564, -252488, 1328948 } },
+    ["DRUID:resto"] = { Weapon = { 1248757, 22750 }, ["2H Weapon"] = { 1248757, 1248636 }, ["Off-Hand"] = { 1219578, 1219579 }, Head = { -11645, -18330 }, Necklace = { 1249058, 1249057 }, Cloak = { 20014, 20015 }, Chest = { 20025, -252487 }, Legs = { -11645 }, Bracer = { 23802, 1248498 }, Gloves = { -252487, 25079 }, Boots = { 1328948, 20024, -252487 } },
+    -- Wowhead's Elemental page has no level 60 table yet: our own picks stay here.
+    ["SHAMAN:ele"] = { Weapon = { 22749 }, ["2H Weapon"] = { 1219580 }, ["Off-Hand"] = { 1219577 }, Shield = { 1220623 },
+        Head = { -18330 }, Shoulder = { -18182 }, Necklace = { 1249057 }, Cloak = { 25084 }, Chest = { 20025 },
+        Legs = { -18330 }, Bracer = { 1220624 }, Gloves = { 1248645 }, Boots = { 1328948 } },
 }
+-- The first option of each slot is the one picked until you change it.
+E.SUGGEST = {}
+for key, slots in pairs(E.OPTIONS) do
+    E.SUGGEST[key] = {}
+    for slot, list in pairs(slots) do E.SUGGEST[key][slot] = list[1] end
+end
 
 -- Per character: which enchants are ticked, and the pick per spec and slot.
 function E.My()
@@ -1140,7 +1142,14 @@ function E.My()
     return e
 end
 
--- The suggested rows of a spec: { { slot, e (the enchant), suggested (spellID) }, ... }
+-- The suggested rows of a spec: { { slot, e (the enchant), suggested (spellID), options, others }, ... }
+function E.IsOption(specKey, slot, id)
+    for _, o in ipairs(((E.OPTIONS[specKey] or {})[slot]) or {}) do
+        if o == id then return true end
+    end
+    return false
+end
+
 -- One-hand weapon enchants also go on a two-hander: its Change list offers both.
 E.ALSO = { ["2H Weapon"] = "Weapon" }
 function E.AlsoList(slot)
@@ -1154,7 +1163,12 @@ function E.Suggested(specKey)
     for _, slot in ipairs(E.SLOTS) do
         if sug[slot] then
             local e = E.BY_ID[pick[slot] or sug[slot]] or E.BY_ID[sug[slot]]
-            if e then rows[#rows + 1] = { slot = slot, e = e, suggested = sug[slot] } end
+            -- options: everything suggested for the slot; others: the ones not picked
+            local options, others = (E.OPTIONS[specKey] or {})[slot] or { sug[slot] }, {}
+            for _, id in ipairs(options) do
+                if e and id ~= e.id and E.BY_ID[id] then others[#others + 1] = E.BY_ID[id] end
+            end
+            if e then rows[#rows + 1] = { slot = slot, e = e, suggested = sug[slot], options = options, others = others } end
         end
     end
     return rows

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.29.0
+
+- Enchants tab: the suggested enchants of every spec now follow the level 60 enchant tables of Wowhead's Forever class guides (read on 1 January 2027).
+- Where a guide gives more than one option for a slot, all of them are suggested: the first one is picked, the others sit under it as "or" rows with a Use button. Example: fire mage boots show the Mystic Rugged kit and Speed.
+- In the Change list every suggested option is marked.
+- A slot the guide says nothing about has no suggested row any more (for example shoulders for most specs).
+- Elemental shaman keeps the earlier suggestions: its Wowhead page has no level 60 table yet.
+- Not in the addon's list, so not suggested: scopes, shield spikes, counterweights and Fiery Blaze.
+
 ## 0.28.2
 
 - The roll popup says why you are rolling, in the line under the item name: "You reserved this item" or "Reserved by Name, Name" for a soft reserved item, "Reserve roll 2 of 2. The higher one counts." for the second roll of a double reserve, "Tie with Name. Roll again." for a tie reroll, and "Your roll was reset. Roll again." when the loot master resets your roll. The player needs 0.28.2 too to see the line.

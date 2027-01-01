@@ -1248,10 +1248,14 @@ do
   end
   for key in pairs(C.SPECS) do
     check(E.SUGGEST[key], "suggestions for " .. key)
-    for slot, spell in pairs(E.SUGGEST[key]) do
-      local e = E.BY_ID[spell]
-      check(e and (e.slot == slot or (e.kit and E.KIT_SLOTS[slot]) or (e.quest and E.LIB_SLOTS[slot])), key .. " " .. slot .. " suggestion fits that slot")
-      check((slot ~= "Legs" and slot ~= "Head") or e.kit or e.quest, "head and legs take a kit or a libram")
+    for slot, list in pairs(E.OPTIONS[key]) do
+      check(E.SUGGEST[key][slot] == list[1] and #list <= 4, key .. " " .. slot .. " first option is the pick")
+      for _, spell in ipairs(list) do
+        local e = E.BY_ID[spell]
+        check(e and (e.slot == slot or e.slot == E.ALSO[slot] or (slot == "Shield" and e.slot == "Off-Hand") or (e.kit and E.KIT_SLOTS[slot]) or (e.quest and E.LIB_SLOTS[slot])),
+          key .. " " .. slot .. " suggestion " .. spell .. " fits that slot")
+        check((slot ~= "Legs" and slot ~= "Head") or e.kit or e.quest, "head and legs take a kit or a libram")
+      end
     end
   end
   check(not E.SUGGEST["ROGUE:combat"]["2H Weapon"] and E.SUGGEST["PALADIN:holy"].Shield, "slots per spec")
@@ -1332,6 +1336,8 @@ do
   local _, kc, ku = E.Cost(kit)
   check(kit.kit and kc == 5000 and not ku and #E.KITS == 15, "kit priced as the item")
   C.My().spec = "MAGE:fire"
+  -- Wowhead's fire mage list has the kit on chest, gloves and boots: two of them off for this count
+  E.Pick("MAGE:fire", "Chest", 20028); E.Pick("MAGE:fire", "Boots", 1328948)
   E.Pick("MAGE:fire", "Gloves", -252487)
   my.want[-252487] = true
   local w3, _, _, c3 = E.Shopping()
@@ -1360,8 +1366,8 @@ do
     C_Reputation = oldC
     check(E.RepText(chroma):find("Exalted") ~= nil, "standing shown even when the game does not report reputation")
   end
-  check(#E.MANTLES == 6 and E.SUGGEST["MAGE:fire"].Shoulder == -18182 and next(w5) == nil and c5 == 0, "mantles cost nothing on the buy list")
-  E.AutoTick("MAGE:fire")
+  check(#E.MANTLES == 6 and E.SUGGEST["WARRIOR:arms"].Shoulder == -18182 and not E.SUGGEST["MAGE:fire"].Shoulder and next(w5) == nil and c5 == 0, "mantles cost nothing on the buy list")
+  E.AutoTick("WARRIOR:arms")
   check(not my.want[-18182], "a reputation reward is never ticked by itself")
   wipe(my.want)
   PRICES[11733], PRICES[11754] = 10000, 20000
@@ -1389,6 +1395,30 @@ do
   -- untouched, the suggested view ticks by gear
   my.view = "sug"; p.slotFilter = nil; wipe(my.want); my.touched = nil; C.My().spec = "MAGE:fire"; ns.RefreshEnch()
   check(my.want[1249057] and not my.want[25084] and p.rows[1].change:IsShown(), "suggested view ticks by gear, Change button shows")
+  -- more than one suggestion for a slot: fire mage boots = Mystic Rugged kit or Speed, both shown
+  do
+    my.pick["MAGE:fire"] = nil; ns.RefreshEnch()
+    local o = E.OPTIONS["MAGE:fire"].Boots
+    check(o[1] == -252487 and o[2] == 1328948 and E.IsOption("MAGE:fire", "Boots", 1328948), "fire mage boots: kit and speed both suggested")
+    local boots
+    for _, r in ipairs(E.Suggested("MAGE:fire")) do if r.slot == "Boots" then boots = r end end
+    check(boots.e.id == -252487 and #boots.others == 1 and boots.others[1].id == 1328948, "the other option rides along")
+    local main, alt
+    p.offset = 99; ns.RefreshEnch()
+    for _, row in ipairs(p.rows) do
+      if row:IsShown() and row.slot == "Boots" then if row.alt then alt = row else main = row end end
+    end
+    check(main and alt and alt.e.id == 1328948 and alt.change:GetText() == "Use" and not alt.on:IsShown()
+      and main.change:GetText() == "Change", "an \"or\" row with a Use button under the boots row")
+    alt.change:GetScript("OnClick")(alt.change)
+    check(my.pick["MAGE:fire"].Boots == 1328948, "Use picks the other option")
+    main, alt = nil, nil
+    for _, row in ipairs(p.rows) do
+      if row:IsShown() and row.slot == "Boots" then if row.alt then alt = row else main = row end end
+    end
+    check(main.e.id == 1328948 and alt.e.id == -252487 and not main.name:GetText():find("yours", 1, true), "they swap places, neither is marked as your own pick")
+    my.pick["MAGE:fire"] = nil; p.offset = 0
+  end
   GetInventoryItemLink, C_Item.GetItemInfoInstant = gil, gii
   C.My().spec = nil; my.touched = nil; wipe(my.want); ns.RefreshEnch()
   ns.db.ench.known = {}
