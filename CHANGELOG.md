@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.1
+
+- Auto give loot: a "Me" button next to the name box. One click sends the loot to yourself; to send it to someone else, type the player's name in the box.
+
 ## 0.30.0
 
 - Soft reserves are kept per +1 table now. Each table has its own list, and picking another table switches the list with it.
